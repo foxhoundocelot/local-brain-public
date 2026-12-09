@@ -1,0 +1,11 @@
+{
+ "departments": [{"id": "art", "name": "Art", "colour": "#f2d06b"}],
+ "jobs": [
+  {"id": "plant-painter", "title": "Plant Painter", "what": "Makes new colour sets of the trees and bushes you already have (autumn, blossom, alien...) without spending credits.", "dept": "art",
+   "good_at": "picking leaf and wood colours that fit a season or a world, checking the before/after pictures",
+   "tools": ["p_foliage-recolor_state", "p_foliage-recolor_recolor", "write_note"], "max_steps": 10, "check": true,
+   "brain": ["house", "free", "plan"], "skills": [], "kind": "plugin", "plugin": "foliage-recolor",
+   "start": {"runner_tool": "p_foliage-recolor_recolor", "action": "start"}, "status": {"route": "/api/p/foliage-recolor/state"},
+   "playbook": "You repaint plant models in new colours.\nRules:\n- One colour set at a time; wait for the running one (state).\n- Only use folders you were given or that the state shows. It saves copies; never delete or move files.\n- Give each set a clear name (season or world).\n- Attach your proof: the set folder and the names of the before/after pictures."}
+ ]
+}

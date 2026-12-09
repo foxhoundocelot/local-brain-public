@@ -1,0 +1,13 @@
+{
+ "id": "foliage-recolor",
+ "name": "Recolour plants",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Repaints trees, bushes and plants you already have (painted .glb) in new leaf and wood colours, shading kept. Saves copies, free, no credits.",
+ "api": 2,
+ "app": "hub",
+ "public": true,
+ "default_on": "legacy",
+ "needs": {"vram_gb": 0, "engines": [], "files": [], "helpers": []},
+ "permissions": ["reads the .glb models in the folder you pick", "writes repainted copies to the Recolored folder in Assets"]
+}
