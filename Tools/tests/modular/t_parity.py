@@ -45,7 +45,8 @@ NEW_ROUTES = {'GET /api/e/style', 'POST /api/e/style', 'GET /api/e/plans', 'POST
               'GET /api/e/pipelines', 'POST /api/e/pipelines',                                     # phase 4
               'GET /api/x/heartbeat', 'POST /api/x/heartbeat',                                     # Dec 8: service heartbeat (94j)
               'GET /api/x/activity',                                                               # Dec 8: what runs on each PC (89zzzzzza)
-              'GET /api/x/kiosk-push', 'POST /api/x/kiosk-push'}                                                                 # Dec 8: what runs on each PC (89zzzzzza)
+              'GET /api/x/kiosk-push', 'POST /api/x/kiosk-push',                                                                 # Dec 8: what runs on each PC (89zzzzzza)
+              'GET /api/e/gemini', 'POST /api/e/gemini'}                                           # Dec 8: Gemini API brain setup card (94k)
 NEW_BG = {0, 1}          # Dec 8: 89zzzzzza_activity adds one background loop (the hub's process scan)
 NEW_SCRIPTS = {'/ui/style.js', '/ui/pipelines.js'}
 check('same hidden pages', a['hidden'] == b['hidden'], (a['hidden'], b['hidden']))

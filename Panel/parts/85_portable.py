@@ -132,6 +132,7 @@ def features_pages_hidden():
 
 # ----- paid services (decision 10): nothing paid runs without an entry here -----
 UNLOCKS = {'claude': '/adviser, Claude reviews of assets and cards, the Coder agent, Hybrid mode answers',
+           'gemini_api': "Gemini on your Pro plan's monthly API credits: Hybrid mode answers and Auto, stops at your monthly budget",
            'deepseek': 'a cheap paid model as the last step of Auto',
            'custom': 'an extra model in the chat list and in Hybrid mode'}
 def _mask(k): return ('••••' + k[-4:]) if k and len(k) > 8 else ('set' if k else '')

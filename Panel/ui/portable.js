@@ -132,11 +132,34 @@
   }
 
   // ------------------------------------------------------------------ Paid services
+  // Dec 8 (gemini-api, parts\94k_gemini_api.py): the Gemini API card gets its setup steps, the month's spend against the
+  // budget, a same-key warning, Test key, the budget box and a model picker with prices.
+  function gemCard(g) {
+    return `<div class="card" style="margin:6px 0;padding:8px">
+      <div class="acts" style="justify-content:space-between;margin:0"><b style="color:${g.over ? 'var(--bad)' : ''}">${esc(g.spent_text)}${g.over ? ' - budget used up, it is skipped until the 1st' : ''}</b><span class="small dim">${esc(g.month)}</span></div>
+      ${g.same_key ? `<div class="small" style="color:var(--bad);margin:4px 0"><b>Warning:</b> ${esc(g.same_key_text)}</div>` : ''}
+      ${g.hybrid ? '' : '<div class="small dim">Mode is not Hybrid: Auto and Local first will not use it until you switch to Hybrid (you can still pick it in Chat).</div>'}
+      <ol class="small" style="margin:6px 0 6px 18px;padding:0">${g.steps.map(st => `<li>${esc(st.text)}${st.link ? ` <a href="${esc(st.link)}" target="_blank" rel="noopener">${esc(st.label)}</a>` : ''}</li>`).join('')}</ol>
+      <div class="acts" style="gap:6px;flex-wrap:wrap;margin:0">
+        <button class="btn sm go" data-gtest>Test key</button>
+        <label class="small">Monthly budget $<input type="number" data-gbudget min="0" max="1000" step="0.5" value="${esc(g.budget)}" style="width:70px"></label><button class="btn sm" data-gbsave>Save budget</button>
+        <select data-gmodel>${g.models.map(m => `<option value="${esc(m.id)}"${m.id === g.model ? ' selected' : ''}>${esc(m.label)}</option>`).join('')}${g.models.some(m => m.id === g.model) ? '' : `<option value="${esc(g.model)}" selected>${esc(g.model)} (not in the price table)</option>`}</select>
+        <button class="btn sm" data-gmsave>Use this model</button><span class="small" data-gsay></span></div>
+      <div class="small dim" style="margin-top:4px">${esc(g.note)}${g.last_test ? ' Last test: ' + esc(g.last_test) + '.' : ''}</div></div>`;
+  }
+  function gemWire(el) {
+    const s = el.querySelector('[data-gsay]'); if (!s) return;
+    const go = async (body, btn) => { if (btn) btn.disabled = true; say(s, 'Working...');
+      try { say(s, (await api('/api/e/gemini', body)).message); setTimeout(loadPaid, 2500); } catch (e) { say(s, e.message, 1); } if (btn) btn.disabled = false; };
+    el.querySelector('[data-gtest]').onclick = e => go({action: 'test'}, e.target);
+    el.querySelector('[data-gbsave]').onclick = e => go({action: 'budget', usd: el.querySelector('[data-gbudget]').value}, e.target);
+    el.querySelector('[data-gmsave]').onclick = e => go({action: 'model', model: el.querySelector('[data-gmodel]').value}, e.target);
+  }
   async function loadPaid() {
     const el = $e('paidBody'); if (!el) return; let d; try { d = await api('/api/e/paid'); } catch (e) { el.textContent = e.message; return; }
     el.innerHTML = `<p class="note">${esc(d.note)} Mode now: <b>${esc(d.mode)}</b>.</p>` + d.services.map(s => `<div class="card"><div class="acts" style="justify-content:space-between;margin:0"><b>${esc(s.name)}</b><span class="small dim">${s.key ? 'key ' + esc(s.key) : 'no key'}</span></div>
-      <div class="small">Unlocks: ${esc(s.unlocks)}</div><div class="small dim">${esc(s.note)}</div>
-      <div class="acts" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input type="password" data-pkey="${esc(s.id)}" placeholder="paste your API key" style="min-width:260px"><input type="text" data-pmodel="${esc(s.id)}" value="${esc(s.model)}" placeholder="model">
+      <div class="small">Unlocks: ${esc(s.unlocks)}</div><div class="small dim">${esc(s.note)}</div>${s.gem ? gemCard(s.gem) : ''}
+      <div class="acts" style="gap:6px;flex-wrap:wrap;margin-top:6px"><input type="password" data-pkey="${esc(s.id)}" placeholder="paste your API key" style="min-width:260px"><input type="${s.gem ? 'hidden' : 'text'}" data-pmodel="${esc(s.id)}" value="${esc(s.model)}" placeholder="model">
       <button class="btn sm go" data-psave="${esc(s.id)}">Save</button><button class="btn sm" data-pclear="${esc(s.id)}">Remove key</button>${s.custom ? `<button class="btn sm" data-pdel="${esc(s.id)}">Delete</button>` : ''}
       ${s.keys_page ? `<a class="small" href="${esc(s.keys_page)}" target="_blank" rel="noopener">get a key</a>` : ''}<span class="small" data-psay="${esc(s.id)}"></span></div></div>`).join('') +
       `<div class="card"><h3 style="margin-top:0">Add another service (OpenAI-style API)</h3><div class="acts" style="gap:6px;flex-wrap:wrap"><input type="text" id="pcName" placeholder="name"><input type="text" id="pcBase" placeholder="https://api.example.com/v1" style="min-width:260px"><input id="pcKey" type="password" placeholder="API key"><input type="text" id="pcModel" placeholder="model"><button class="btn sm go" id="pcAdd">Add</button><span class="small" id="pcSay"></span></div></div>
@@ -145,6 +168,7 @@
     el.querySelectorAll('[data-psave]').forEach(b => b.onclick = () => sv(b.dataset.psave, el.querySelector(`[data-pkey="${b.dataset.psave}"]`).value));
     el.querySelectorAll('[data-pclear]').forEach(b => b.onclick = () => sv(b.dataset.pclear, ''));
     el.querySelectorAll('[data-pdel]').forEach(b => b.onclick = async () => { try { await api('/api/e/paid', {action: 'remove', id: b.dataset.pdel}); loadPaid(); } catch (e) { alert(e.message); } });
+    gemWire(el);
     $e('pcAdd').onclick = async () => { try { say($e('pcSay'), (await api('/api/e/paid', {action: 'add', name: $e('pcName').value, base: $e('pcBase').value, key: $e('pcKey').value, model: $e('pcModel').value})).message); loadPaid(); } catch (e) { say($e('pcSay'), e.message, 1); } };
   }
 

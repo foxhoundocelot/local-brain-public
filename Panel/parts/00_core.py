@@ -245,6 +245,9 @@ DEFAULT_PRESETS = {
   {"id": "claude", "name": "Claude (your plan's API credits)", "where": "online", "kind": "openai", "base": "https://api.anthropic.com/v1", "paid": True,
    "default_model": "claude-sonnet-5-5", "keys_page": "https://console.anthropic.com/settings/keys",
    "note": "Claude through an API key from the Console organization linked to your Claude plan: the plan's monthly API credits pay for it (they reset monthly and do not roll over). Keep auto-reload off in the Console so it never charges your card. Models: claude-sonnet-5-5 (default), claude-haiku-5-5 (cheapest), claude-opus-5-5 (strongest)."},
+  {"id": "gemini_api", "name": "Gemini API (your Pro plan's $10 credits)", "where": "online", "kind": "openai", "base": "https://generativelanguage.googleapis.com/v1beta/openai", "paid": True,
+   "default_model": "gemini-3.8-flash", "keys_page": "https://aistudio.google.com/apikey",
+   "note": "Gemini through the $10 of API credits that come with your Google AI Pro plan each month (separate from your Antigravity limit). Paid: used only in Hybrid mode or when you pick it. Local-Brain stops by itself at your monthly budget (Paid services page); also set a spend cap in AI Studio. Use a key from the billed project, not your free Google AI Studio key."},
   {"id": "deepseek", "name": "DeepSeek (paid, cheap)", "where": "online", "kind": "openai", "base": "https://api.deepseek.com/v1", "paid": True,
    "keys_page": "https://platform.deepseek.com", "note": "Pay per use from a prepaid balance, no subscription. Not free. Only used when you pick it, or last in Auto."}
  ]

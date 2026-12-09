@@ -49,7 +49,7 @@ def providers_state():
     return out
 
 # ----------------------------------------------------------------------------- one-shot calls to a chat model (planner, picture check)
-PROVIDER_ORDER = ('nvidia', 'openrouter', 'google', 'groq', 'cerebras', 'claude', 'deepseek')      # free ones first, paid last
+PROVIDER_ORDER = ('nvidia', 'openrouter', 'google', 'groq', 'cerebras', 'claude', 'gemini_api', 'deepseek')      # free ones first, paid last
 def hosted_with_key(order=PROVIDER_ORDER):
     have = CFG.get('providers', {})
     for pid in order:
@@ -71,9 +71,9 @@ def hosted_ready(order=PROVIDER_ORDER):
 # Auto mode's router: which kind of request is this, and which services suit it best. Rules, not a model call, so it
 # costs nothing and adds no delay. Each route is an order of preference; services without a key are skipped.
 ROUTES = {
- 'quick': {'order': ('groq', 'cerebras', 'google', 'nvidia', 'openrouter', 'claude', 'deepseek'), 'why': 'a short question, so the fastest service goes first'},
- 'deep':  {'order': ('nvidia', 'openrouter', 'google', 'claude', 'deepseek', 'groq', 'cerebras'), 'why': 'a longer or harder request, so the biggest model goes first'},
- 'code':  {'order': ('nvidia', 'claude', 'deepseek', 'openrouter', 'google', 'groq', 'cerebras'), 'why': 'a coding request, so the strongest coding models go first'},
+ 'quick': {'order': ('groq', 'cerebras', 'google', 'nvidia', 'openrouter', 'claude', 'gemini_api', 'deepseek'), 'why': 'a short question, so the fastest service goes first'},
+ 'deep':  {'order': ('nvidia', 'openrouter', 'google', 'claude', 'gemini_api', 'deepseek', 'groq', 'cerebras'), 'why': 'a longer or harder request, so the biggest model goes first'},
+ 'code':  {'order': ('nvidia', 'claude', 'gemini_api', 'deepseek', 'openrouter', 'google', 'groq', 'cerebras'), 'why': 'a coding request, so the strongest coding models go first'},
  'plan':  {'order': PROVIDER_ORDER, 'why': 'planning assets, so the biggest model goes first'},
 }
 def route(messages):
