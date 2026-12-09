@@ -170,7 +170,7 @@ SCHED_CHANGES = ('sched_scan', 'sched_save', 'sched_add', 'sched_del', 'sched_cf
 def sched_op(did, op, a):
     if op == 'sched_list':
         d = sched_data()
-        return {'cfg': d['cfg'], 'shifts': sched_upcoming(60), 'sleep': sched_sleep(), 'vision': bool(vision_files())}
+        return {'cfg': d['cfg'], 'shifts': sched_upcoming(60), 'sleep': sched_sleep(), 'vision': bool(vision_available())}
     if op == 'sched_cfg':
         with SCHED_LOCK:
             d = sched_data(); c = d['cfg']
@@ -185,7 +185,7 @@ def sched_op(did, op, a):
     if op == 'sched_scan':
         name = sched_data()['cfg']['name']
         if not name: return {'error': 'Set the name to look for on the schedule first.'}
-        if not vision_files(): return {'error': 'The vision checker is not downloaded on the hub yet (Models page).'}
+        if not vision_available(): return {'error': 'No vision checker: set the vision PC on the hub (Services page).'}
         if not phone_count(did): return {'error': 'Daily limit for this phone reached.'}
         try: raw = base64.b64decode(str(a.get('img') or ''), validate=True)
         except Exception: return {'error': 'That picture did not arrive in one piece.'}

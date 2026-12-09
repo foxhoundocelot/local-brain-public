@@ -7,6 +7,7 @@
 #       lb-tagteam  the big chat model parked on a PC's cards (tag team)
 #       lb-queue    Run-Queue's own P40 picture / shape steps, and ComfyUI on the Dell when it has jobs
 #       lb-runner   the Claude-Tasks runner lanes
+#       lb-vision   picture questions on the vision PC's LM Studio (Dec 8, the vision checker moved off the 1660)
 #     Every 30 s; a held file gets done_by = now + 10 min (a heartbeat: if Local-Brain stops, its holds go stale 25 min
 #     later). When the job ends the file goes back to idle. Not in --demo.
 #   - respects the chats' holds (switch callosum_respect, default on): a card a chat holds live (am5:5060, or am5:*) gets no
@@ -116,6 +117,10 @@ def p40_slot_why():
 def cb_panel_holds():
     """{file: (holds, doing)} for Local-Brain's own jobs right now"""
     out = {'lb-cards': ([], []), 'lb-tagteam': ([], []), 'lb-queue': ([], []), 'lb-runner': ([], [])}
+    try:                                                 # Dec 8: picture questions on the vision PC (LM Studio on the MSI Thin)
+        if VISION.get('pc_busy'): out['lb-vision'] = ([vision_pc_res()], ['picture question on %s (%s)' % (CFG.get('vision_pc'), CFG.get('vision_pc_model'))])
+        else: out['lb-vision'] = ([], [])
+    except NameError: pass
     with PIC_LOCK:
         held = [(nid, 0, h) for nid, h in PIC_NODE.items()] + [(k[0], k[1], h) for k, h in PIC_CARD.items()]
     for nid, n, h in held:

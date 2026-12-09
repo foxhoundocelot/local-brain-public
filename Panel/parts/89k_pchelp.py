@@ -456,7 +456,7 @@ def pch_state_pub(h):
     r = {'local': local, 'owner': is_owner(), 'hub': hs, 'hub_name': pch_hub_name(), 'pcs': pch_targets(), 'approved': pch_approved_list(),
          'tasks': pch_tasks() if is_owner() else [], 'calls': list(PCH_STATE['calls'])[:40], 'work': pch_work(), 'busy': bool(PCH_STATE['busy']),
          'agent_running': AGENT.get('running'), 'agents_on': bool(CFG.get('agents_on', True)), 'llm_up': svc_running('llama') if not DEMO else True,
-         'vision': bool(vision_files()) if not DEMO else True, 'demo': DEMO}
+         'vision': bool(vision_available()) if not DEMO else True, 'demo': DEMO}
     try: r['unity'] = unity_loop_state()                       # 89l_unityloop.py
     except NameError: pass
     return r
