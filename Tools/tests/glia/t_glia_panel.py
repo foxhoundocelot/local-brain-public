@@ -19,7 +19,7 @@ ns['DEMO'] = False
 ns['port_open'] = lambda port: False
 CFG, GL, NODES = ns['CFG'], ns['GL'], ns['NODES']
 CFG['nodes_on'] = True
-ok('Glia part loaded, the three recipes found', set(ns['glia_recipes']()) == {'test-hello', 'blender-script', 'blender-render'}, sorted(ns['glia_recipes']()))
+ok('Glia part loaded, the three recipes found', set(ns['glia_recipes']()) >= {'test-hello', 'blender-script', 'blender-render'}, sorted(ns['glia_recipes']()))   # Dec 8: workload branches add more
 ok('Glia routes, door routes, runner tool, page script registered',
    ('GET', '/api/x/glia') in ns['EXT']['routes'] and ('POST', '/neuron/g/glres') in ns['EXT']['door'] and 'glia' in ns['EXT']['runner'] and '/x/glia.js' in ns['EXT']['scripts'])
 ok('runner: every Glia action runs in the free lane (never waits behind a long task)', ns['runner_lane']({'tool': 'glia', 'action': 'submit'}) == 'free' and ns['runner_lane']({'tool': 'glia'}) == 'free')
@@ -229,7 +229,7 @@ ok('after a restart the running part is still running with its token', bp2['stat
 
 # ---- state / phone / runner
 s = ns['glia_state']()
-ok('state: recipes, jobs, PC lanes with W and A', len(s['recipes']) == 3 and s['jobs'] and all('a' in p for p in s['pcs']) and s['kwh'] == 0.14)
+ok('state: recipes, jobs, PC lanes with W and A', len(s['recipes']) >= 3 and s['jobs'] and all('a' in p for p in s['pcs']) and s['kwh'] == 0.14)
 ph = ns['phone_op']('dev', 'glia', {})
 ok('phone op glia answers jobs and PCs', 'jobs' in ph and 'pcs' in ph)
 ok('phone glia_do is a change (blocked on a look-only phone away from home)', 'glia_do' in ns['PHONE_CHANGES'])

@@ -1,0 +1,31 @@
+{
+ "departments": [
+  {
+   "id": "operations",
+   "name": "Operations"
+  }
+ ],
+ "jobs": [
+  {
+   "id": "build-test-runner",
+   "title": "Build & Test Runner",
+   "what": "Builds the watched Unity projects and runs their EditMode and PlayMode tests after every new commit, then reports pass or fail.",
+   "dept": "operations",
+   "good_at": "Unity batch builds, EditMode / PlayMode test runs, reading test results, telling which commit broke the tests",
+   "tools": [
+    "unity_ci",
+    "workloads"
+   ],
+   "max_steps": 10,
+   "check": true,
+   "brain": [
+    "house",
+    "free",
+    "plan"
+   ],
+   "skills": [],
+   "playbook": "Read the state first (unity_ci action state). Only build repos that are on the watch list; never add, remove or change watched repos unless the owner asked. Start a run with unity_ci action start (or workloads start unity-ci) and follow it with workloads status; one run per repo at a time. Never start Unity any other way and never change a project folder (no pull, checkout or reset). Report pass or fail with the test counts, the failed test names, the commit and the results folder, and attach the history line (unity_ci action history) as proof.",
+   "workload": "unity-ci"
+  }
+ ]
+}
