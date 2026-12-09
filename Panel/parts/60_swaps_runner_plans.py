@@ -848,8 +848,7 @@ def hub_run(req, tag=''):
         ps1 = J(d, re.sub(r'[^\w-]', '', cid) + '.ps1')
         with open(ps1, 'w', encoding='utf-8-sig') as fh:
             fh.write("$ProgressPreference='SilentlyContinue'; try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }\r\n" + script)
-        env = dict(os.environ)
-        if not p40: env['CUDA_VISIBLE_DEVICES'] = '-1'
+        env = cuda_env(want=None if p40 else '-1')      # Dec 8: a hub script never sees a blocked card
         try:
             pr = subprocess.Popen(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, creationflags=NOWIN, cwd=os.path.expanduser('~'), encoding='utf-8', errors='replace',

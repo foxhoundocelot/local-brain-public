@@ -123,6 +123,65 @@ def role_mem_gb(role, default=0):
 def old_tesla(name):
     """Tesla P- / M- / K-series: compute-only cards that need full precision and no async allocator in ComfyUI"""
     return bool(re.search(r'Tesla [KMP]\d', str(name or '')))
+# Dec 8 (crash-check chat): BLOCKED CARDS. The Dell's GTX 1660 SUPER sits on a bad riser: compute on it has blue-screened the Dell
+# (0x116 on Nov 20, Nov 24 and Dec 8, the last one from the vision checker). A blocked card is hidden from every program the panel
+# starts: CUDA_VISIBLE_DEVICES then lists only the other cards, by UUID (so it survives cards moving slots), whatever a caller asked
+# for. The list = LB_BLOCKED_CARDS in the machine environment (Panel\Block-1660.bat sets it; read from the registry, so a panel
+# restart sees it without a reboot) + this process's environment + site.json hub.blocked_cards. Entries are parts of a card's
+# name, e.g. "1660". Nothing blocked = the old behaviour (every card visible).
+_CARDS_CACHE = {'at': 0.0, 'cards': []}
+_ENV_KEY = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+def machine_env(name):
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _ENV_KEY) as k: return str(winreg.QueryValueEx(k, name)[0] or '')
+    except Exception: return ''
+def blocked_tokens():
+    toks = machine_env('LB_BLOCKED_CARDS').split(',') + str(os.environ.get('LB_BLOCKED_CARDS', '')).split(',')
+    v = site('hub.blocked_cards', None)
+    toks += v if isinstance(v, list) else str(v or '').split(',')
+    return sorted({str(t).strip().lower() for t in toks if str(t).strip()})
+def card_blocked(name, toks=None):
+    n = str(name or '').lower()
+    return any(re.search(r'(?<![\w])%s(?![\w])' % re.escape(t), n) for t in (blocked_tokens() if toks is None else toks))
+def cuda_cards(max_age=60):
+    """[{'index', 'name', 'uuid'}] in PCI order (nvidia-smi's own order), cached a minute"""
+    if time.time() - _CARDS_CACHE['at'] < max_age and _CARDS_CACHE['cards']: return _CARDS_CACHE['cards']
+    cards = []
+    if DEMO: cards = [{'index': i, 'name': n, 'uuid': 'GPU-demo-%d' % i} for i, n in enumerate(('GeForce GTX 1660 SUPER', 'Tesla P40', 'Tesla M40'))]
+    elif SMI:
+        for line in run([SMI, '--query-gpu=index,name,uuid', '--format=csv,noheader'], 10).splitlines():
+            p = [x.strip() for x in line.split(',')]
+            if len(p) >= 3 and p[0].isdigit() and p[2].startswith('GPU-'): cards.append({'index': int(p[0]), 'name': p[1], 'uuid': p[2]})
+    _CARDS_CACHE.update(at=time.time(), cards=cards)
+    return cards
+def index_blocked(idx):
+    """is the card with this nvidia-smi index a blocked one? (unknown index on a PC with blocks -> True, to be safe)"""
+    toks = blocked_tokens()
+    if not toks: return False
+    c = next((c for c in cuda_cards() if str(c['index']) == str(idx).strip()), None)
+    return True if c is None else card_blocked(c['name'], toks)
+def cuda_env(env=None, want=None):
+    """the environment for a CUDA program: want None = every allowed card, '-1' = none, or nvidia-smi index(es) to allow.
+    Never shows a blocked card. Use this instead of popping CUDA_VISIBLE_DEVICES / CUDA_DEVICE_ORDER."""
+    env = dict(os.environ if env is None else env)
+    toks = blocked_tokens()
+    if want is not None and str(want).strip() == '-1':
+        env['CUDA_VISIBLE_DEVICES'] = '-1'; return env
+    if not toks:
+        if want is None: env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+        else: env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'; env['CUDA_VISIBLE_DEVICES'] = ','.join(str(x).strip() for x in (want if isinstance(want, (list, tuple)) else [want]))
+        return env
+    cards = cuda_cards()
+    env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
+    if not cards:                                     # nvidia-smi did not answer: keep the machine-wide mask Block-1660.bat set, else no cards
+        env['CUDA_VISIBLE_DEVICES'] = machine_env('CUDA_VISIBLE_DEVICES') or '-1'; return env
+    ok = [c for c in cards if not card_blocked(c['name'], toks)]
+    if want is not None:
+        w = {str(x).strip() for x in (want if isinstance(want, (list, tuple)) else str(want).split(','))}
+        ok = [c for c in ok if str(c['index']) in w]
+    env['CUDA_VISIBLE_DEVICES'] = ','.join(c['uuid'] for c in ok) or '-1'
+    return env
 if not site("gpu_roles"):
     try: gpu_roles_scan()
     except Exception as e: plog('card roles: scan failed: %r' % e)
@@ -135,9 +194,9 @@ def comfy_cmd():
     card = gpu_role('pictures')                                     # E2: the pictures card, whatever it is
     if not card: return None, 'There is no graphics card for pictures on this PC (Services page: Scan again). Pictures go to the Neurons.'
     idx = card['index']
-    env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', PYTHONUNBUFFERED='1')
+    if index_blocked(idx): return None, 'The pictures card (%s) is a blocked card (Block-1660.bat / site.json hub.blocked_cards): ComfyUI does not start on it.' % card.get('name')
+    env = cuda_env(dict(os.environ, PYTHONUNBUFFERED='1'), [idx])      # Dec 8: never a blocked card
     args = [py, 'main.py', '--listen', '127.0.0.1', '--port', '8188']
-    env['CUDA_VISIBLE_DEVICES'] = str(idx)
     if old_tesla(card.get('name')): args += ['--force-fp32', '--disable-cuda-malloc']   # Tesla P40 / M40: full precision, TCC mode
     return (args, COMFY_DIR, env), None
 
@@ -287,7 +346,7 @@ def gpu_loop():
 
 def llama_devices(exe):
     """v46d: llama.cpp's card list. Newer builds print it to stderr, so read both, with no CUDA_VISIBLE_DEVICES mask in the way."""
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: the same mask the launches use, so CUDAn names match (blocked cards hidden)
     try:
         r = subprocess.run([exe, '--list-devices'], capture_output=True, text=True, timeout=30, env=env, creationflags=NOWIN)
         listing = (r.stdout or '') + (r.stderr or '')
@@ -307,7 +366,7 @@ def llama_cmd():
     if shared: p40 = None                                # one card: "both" means the chat AI has the whole card
     args = [exe, '-m', J(LLM_DIR, model), '-c', 'CTX', '--host', '127.0.0.1', '--port', '8080', '-ngl', '99', '--jinja', '--metrics']
     env = dict(os.environ, DISABLE_TELEMETRY='true', BLENDER_MCP_DISABLE_TELEMETRY='true', MCP_DISABLE_TELEMETRY='true', UV_OFFLINE='1')
-    env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env(env)                               # Dec 8: blocked cards hidden (was: mask popped)
     if os.path.isfile(J(ROOT, 'mcp.json')): args += ['--mcp-servers-config', J(ROOT, 'mcp.json')]
     dev = llm_device(); dev = GPU['target'] if dev == 'auto' else dev
     both = dev == 'both' and p40 and m40 and not port_open(8188)
@@ -403,7 +462,7 @@ def vision_cmd():
     if not VISION['dev']: return None, _sn('llama.cpp does not see the ⟨SMALL⟩.')
     args = [exe, '-m', f[0], '--mmproj', f[1], '-c', '4096', '-np', '1', '-ngl', '99', '--device', VISION['dev'],
             '--host', '127.0.0.1', '--port', str(VISION_PORT), '--jinja']
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: blocked cards hidden
     return (args, LLAMA_DIR, env), None
 SERVICES['vision'] = {'title': 'Vision checker', 'what': _sn('Qwen3-VL 4B on the ⟨SMALL⟩: looks at pictures and test-room shots. Steps aside by itself when Unity or Blender need the card'),
                       'port': VISION_PORT, 'cmd': vision_cmd, 'log': J(PLOGS, 'vision-console.log')}
@@ -437,7 +496,7 @@ def embed_cmd():
     # 'chat' (default) | 'small' (the 1660 - only once the riser is fixed) | 'cpu'. A card with less than EMBED_NEED_MIB free -> the CPU.
     args = [exe, '-m', f[0], '--embedding', '--pooling', 'last', '--host', '127.0.0.1', '--port', str(EMBED_PORT),
             '-c', '4096', '-b', '1024', '-ub', '1024', '--parallel', '2']
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: blocked cards hidden
     try:      # the device list goes to stderr in newer llama.cpp builds, so read both
         r = subprocess.run([exe, '--list-devices'], capture_output=True, text=True, timeout=30, env=env, creationflags=NOWIN)
         listing = (r.stdout or '') + (r.stderr or '')
