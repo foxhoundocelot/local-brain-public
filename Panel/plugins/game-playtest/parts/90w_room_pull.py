@@ -2,6 +2,7 @@
 # Builds on parts\90s_room.py (the room, seats, turns) and parts\90u_board.py (presets, pictures, Dispatch).
 #
 #   - Eyes (@eyes, also @thin / @vision): Gemma 4 12B (Q4_K_M, spills into RAM) in LM Studio on the MSI Thin (a Neuron, CFG room_eyes_pc / room_eyes_model).
+#     Dec 8: answers a defect checklist per picture first (CFG room_eyes_check): free text flagged every clean shot as broken.
 #     A free seat that SEES: it gets the newest room pictures (up to 4, made smaller) with a short slice of the talk. When it is
 #     online it also writes the picture descriptions every seat reads (the Dell's own vision checker is the fallback).
 #     Measured Dec 4 (thinking off; with it on E4B spent all its tokens thinking): E4B ~80 s a picture but weak; Qwen3-VL 8B ~150 s,
@@ -24,7 +25,18 @@
 #     pattern (KC-open-list, KC-ISSUES, bug_report), when the room does not have that version yet.
 import shutil as _pull_shutil, io as _pull_io, math as _pull_math, urllib.request as _pull_url
 CFG.setdefault('room_eyes_pc', site('cluster.eyes_pc', '') or '')   # the PC with LM Studio for Eyes (site.json cluster.eyes_pc; Dec 4 modular-core)
-CFG.setdefault('room_eyes_model', 'google/gemma-4-12b')         # Dec 4 test on the Thin: best of E4B / Qwen3-VL 8B / 12B on contact sheets
+CFG.setdefault('room_eyes_model', 'google/gemma-4-12b')         # Dec 4 test on the Thin: best of E4B / Qwen3-VL 8B / 12B on contact sheets.
+                                                                 # Dec 8 defect bench (Tools	ests\eyes-bench): with the checklist below Gemma 4 12B 4/6 defects,
+                                                                 # 0/9 false alarms, ~100 s; Qwen3-VL 8B ('qwen/qwen3-vl-8b') 3/6, 0/9, ~80 s. Free text: 9/9 false alarms.
+CFG.setdefault('room_eyes_check', True)                          # Dec 8: Eyes answers the defect checklist for each picture first (off = the old free-text look)
+EYES_CHECK = ('For EACH picture, first write one checklist line: "Picture <name>: world_black=true/false, minimap_broken=true/false, '
+              'camera_blocked=true/false, people_inside_each_other=true/false, big_plain_surface=true/false". world_black = the whole game '
+              'view (not the HUD) is black or empty; minimap_broken = the minimap in the top right is black, dark red or empty instead of a map; '
+              'camera_blocked = a wall or object right in front of the camera cuts across or blocks much of the view; people_inside_each_other = '
+              'two or more characters overlap or stand inside each other; big_plain_surface = a big untextured single-colour surface fills most '
+              'of the view. The game has a cartoon style with simple flat colours: plain grass or walls are normal, not a bug. People walking past '
+              'the camera are not a bug. After the checklist lines, say in plain short sentences only the problems you marked true (or that '
+              'nothing looks broken), then answer what the room asked.')
 CFG.setdefault('room_pull_share', True)
 CFG.setdefault('room_pull_shots', [J(ROOT, 'Claude-Tasks'), 'N:\\KC Screenshots', 'N:\\KC Screenshots\\_claude-tests'])
 CFG.setdefault('room_pull_notes', [J(ROOT, 'Handoff')])
@@ -481,6 +493,7 @@ def room_eyes_prompt(R):
             '"[Name] text". Answer as yourself only, in plain short sentences, without a "[Eyes]" prefix. Say what you actually see and anything '
             'that looks wrong or broken (missing, grey or untextured parts, holes, things floating or sunk, wrong size, things blocking the '
             'view, text you can read). If the pictures do not show what was asked, say so; never guess.')
+    if CFG.get('room_eyes_check', True) and room_pics(R): sysm += ' ' + EYES_CHECK
     if R.get('brief'): sysm += ' This room is "%s": %s' % (R.get('name') or R['id'], R['brief'])
     if (R.get('roles') or {}).get('eyes'): sysm += ' Your role in this room: %s.' % R['roles']['eyes'].rstrip('.')
     pics = room_pics(R)[-ROOM_PIC_N:]
