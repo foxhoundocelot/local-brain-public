@@ -1,0 +1,9 @@
+{"departments": [{"id": "operations", "name": "Operations"}],
+ "jobs": [{"id": "drive-health-watcher", "title": "Drive Health Watcher",
+   "what": "Checks the health of every drive on every PC and warns in plain words before a drive dies.",
+   "dept": "operations",
+   "good_at": "reading SMART / disk health, spotting worn or failing drives early, saying which PC and drive need a backup or a replacement",
+   "tools": ["drivehealth", "workloads"],
+   "max_steps": 10, "check": true, "brain": ["house", "free", "plan"], "skills": [],
+   "playbook": "Start with drivehealth state. Run drivehealth check (wait: true) only when asked or when the last check is over a day old; it is read only and skips offline and paused PCs, never try to get around that. Report each amber or red drive with its PC, model, the warning in plain words and what to do (back it up now / plan a replacement / check airflow). Name PCs without smartctl and give the plain install hint; never install anything yourself. Attach proof: the state text or the history points you used.",
+   "workload": "drive-health"}]}
