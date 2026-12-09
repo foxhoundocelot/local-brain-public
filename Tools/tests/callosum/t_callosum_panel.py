@@ -3,7 +3,7 @@
 # card (and am5:* off the whole PC), a stale hold or an lb-* file does not, the switch turns it off; the P40 slot waits for a
 # chat's dell:p40; Local-Brain's own jobs are posted as lb-* files and cleared when they end; the page route answers.
 # Run: python Tools\tests\callosum\t_callosum_panel.py
-import os, sys, json, time, datetime as dt
+import os, sys, json, time, glob, datetime as dt
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, '..', 'stack-fixes'))
 from lbtest import load
@@ -121,6 +121,45 @@ ok('route and script registered', ('GET', '/api/x/callosum') in ns['EXT']['route
 ok('runner tool callosum is read-only', 'callosum' in ns['EXT']['runner'] and ns['RUNNER_READ_ONLY']['callosum']({}))
 ok('background loop registered', ns['cb_loop'] in ns['EXT']['bg'])
 ok('page script exists', os.path.isfile(J(ns['HERE'], 'ui', 'x_callosum.js')))
+
+# ---- Dec 8: per-part bookings on the panel side
+for f in glob.glob(J(ns['CB_DIR'], 'chats', '*.json')): os.remove(f)
+ns['CB']['cache'] = (0, None)
+chat('c-one', ['z440:cpu'], 20)
+ok('a chat on 1 of 2 CPU shares: Local-Brain may still use the CPU', ns['cb_chat_holder']('z440:cpu') is None)
+chat('lb-glia', ['z440:cpu'], 20)
+ok('... once the CPU is full (chat + Local-Brain), the chat is named', (ns['cb_chat_holder']('z440:cpu') or {}).get('chat') == 'c-one')
+chat('c-one', ['z440:m40'], 20)
+ok('a card is still one at a time', (ns['cb_chat_holder']('z440:m40') or {}).get('chat') == 'c-one')
+chat('c-one', [], 20); C.release('lb-glia', root=ns['CB_DIR']); ns['CB']['cache'] = (0, None)
+bp = ns['cb_part_blocker']
+chat('kc-chat', ['am5:5060'], 20)
+ok('runner part check: a chat\'s card blocks another chat\'s job', 'kc-chat' in bp('AM5-PC', '5060', 'paint-chat'))
+ok('... not the same chat\'s own job', bp('AM5-PC', '5060', 'kc-chat') == '')
+ok('... and not another part of that PC', bp('AM5-PC', '2060s', 'paint-chat') == '')
+chat('kc-chat', ['am5:cpu'], 20)
+ok('runner part check: CPU 1 of 2 shares used by a chat: free', bp('AM5-PC', 'cpu', 'x', 0, 2) == '')
+ok('runner part check: plus one runner job = full', 'slot' in bp('AM5-PC', 'cpu', 'x', 1, 2))
+C.post('w-chat', ['am5:*'], 'driver update', C.now_dt() + dt.timedelta(minutes=20), 'x', 'whole PC: driver update', ns['CB_DIR']); ns['CB']['cache'] = (0, None)
+ok('runner part check: a whole-PC booking blocks every part', 'whole PC' in bp('AM5-PC', 'igpu', 'x'))
+C.release('w-chat', root=ns['CB_DIR']); C.release('kc-chat', root=ns['CB_DIR']); ns['CB']['cache'] = (0, None)
+# slots.json and the runner's parts on the board
+ns['runner_state'] = lambda: {'lanes': [{'lane': 'STORAGE-PC', 'busy': 'u1 (node_run)'}, {'lane': 'STORAGE-PC#u2', 'busy': 'u2 (node_run)'}],
+                              'unity': {'STORAGE-PC': {'slots': 2}, 'AM5-PC': {'slots': 1}}}
+ns['runner_parts_now'] = lambda: {'STORAGE-PC': [['unity'], ['unity'], ['cpu']]}
+ns['cb_post_tick'](force=True)
+sj = json.load(open(J(ns['CB_DIR'], 'slots.json'), encoding='utf-8'))
+ok('slots.json written from the runner\'s Unity slots', sj.get('z440') == {'unity': 2} and sj.get('am5') == {'unity': 1}, sj)
+ok('chats\' claims now see 2 Unity slots on the Z440', C.slots('z440:unity', ns['CB_DIR']) == 2)
+ok('lb-runner posts each build\'s Unity slot and the CPU job, never the whole PC',
+   lb('lb-runner').get('holds') == ['dell:runner', 'z440:unity', 'z440:unity#2', 'z440:cpu'], lb('lb-runner').get('holds'))
+ok('two runner builds fill the Z440: a chat\'s claim is refused', not C.claim('kc-chat', ['z440:unity'], mins=5, root=ns['CB_DIR'])[0])
+ok('... but the Z440\'s other parts are free to book', C.claim('kc-chat', ['z440:m40', 'z440:blender'], mins=5, root=ns['CB_DIR'])[0])
+s = ns['cb_state']()
+z = next((p for p in s.get('pcs') or [] if p['pc'] == 'z440'), {})
+ok('page: one plain line per PC, partly in use with what is free', z.get('state') == 'partly' and 'Still free:' in z.get('text', ''), z)
+ns['runner_state'] = lambda: {'lanes': []}; ns['runner_parts_now'] = lambda: {}
+C.release('kc-chat', root=ns['CB_DIR'])
 
 print('\n%d/%d passed' % (sum(R), len(R)))
 sys.exit(0 if all(R) else 1)

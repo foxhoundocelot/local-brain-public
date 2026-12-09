@@ -382,6 +382,16 @@ RUNNER_FREE_MAX = 4                  # free tasks at once
 # from starting ahead of it. With 1 slot everything is exactly as before.
 RUNNER_UNITY_MAX = 3                 # Unity builds at once on one PC, at the very most
 RUNNER_UNITY = {}                    # running request tag -> its Unity project key ('' = Unity, project unknown; None = not Unity)
+# Dec 8 (per-part bookings, the owner: "don't let chats hold an entire PC, just parts of it"): a node_run for another PC may say
+# which parts of that PC it uses: "uses": ["cpu"], ["3060"], ["unity", "igpu"] (part names as on the Callosum board, with or
+# without "<pc>:"). Such a job shares the PC with other jobs whose parts it does not need: cpu has runner_cpu_shares (default 2)
+# shares, unity the PC's Unity slots, every other part 1. A job without "uses" takes the whole PC, exactly as before; a Unity
+# build without "uses" counts as using the unity part only (the Unity slots above). A job that names its parts also waits
+# while a chat holds one of them live on the Callosum board (the request's own "chat" does not count). At most
+# RUNNER_UNITY_MAX jobs at once on one PC.
+RUNNER_PARTS = {}                    # running request tag -> (parts, Unity key): parts None = the whole PC
+RUNNER_WAIT = {}                     # waiting request tag -> why (a part job blocked by a chat's hold), for the status
+RUNNER_PART_RE = re.compile(r'^[a-z0-9._-]{1,24}$')
 RUNNER_UNITY_RE = re.compile(r'(?i)unity(\.exe)?\b')
 RUNNER_PROJ_RE = re.compile(r'''(?i)-projectPath\s+("[^"]+"|'[^']+'|\S+)''')
 # audit A9 (Nov 27): more pure reads join the free lane, so they never wait behind an hour-long Blender / node_run / backup
@@ -474,6 +484,58 @@ def runner_unity_slots(pc):
     low = min(by.values())
     return n, ('%d GB RAM, %d cores / %d threads, %d GB free' % (ram, cores, threads, free)) + (
         '' if low >= RUNNER_UNITY_MAX else ': held back by ' + ' and '.join(k for k, v in by.items() if v == low))
+def runner_uses(req):
+    """Dec 8: the parts a node_run for another PC says it uses (a frozenset of part names), or None = not said: the whole PC"""
+    if not isinstance(req, dict) or req.get('tool') != 'node_run' or node_is_hub(req.get('node')): return None
+    u = req.get('uses')
+    if isinstance(u, str): u = [x for x in re.split(r'[\s,]+', u) if x]
+    if not isinstance(u, list) or not u: return None
+    out = set()
+    for x in u:
+        x = str(x or '').strip().lower()
+        x = re.sub(r'#[1-9]$', '', x.split(':', 1)[1] if ':' in x else x)
+        if not RUNNER_PART_RE.match(x): return None                 # "*", "all", junk: the whole PC
+        out.add(x)
+    return frozenset(out) or None
+def runner_part_cap(pc, part):
+    """how many jobs may use this part of a PC at once (Unity: the PC's Unity slots)"""
+    if part == 'unity': return runner_unity_slots(pc)[0]
+    if part == 'cpu':
+        try: return max(1, min(RUNNER_UNITY_MAX, int(CFG.get('runner_cpu_shares', 2))))
+        except (TypeError, ValueError): return 2
+    return 1
+def runner_job_parts(req, lane=None):
+    """(parts, Unity key) of a request: parts None = it needs the whole PC. A Unity build without "uses" = {'unity'} (when its
+    project is known); with "uses" its parts plus unity; a Unity build whose project is not known always takes the whole PC."""
+    key = runner_unity_info(req, lane)
+    uses = runner_uses(req)
+    if uses is None: return (frozenset(['unity']) if key else None), key
+    if key is not None or 'unity' in uses:
+        if not key: return None, key
+        uses = uses | {'unity'}
+    return uses, key
+def runner_lane_parts(lane):
+    """(parts, Unity key) of the job running in a lane (RUNNER_LOCK held by the caller); an unreadable request = the whole PC"""
+    st = RUNNER_LANES.get(lane) or {}
+    if not st.get('busy'): return None, None
+    tag = st.get('tag') or str(st['busy']).rsplit(' (', 1)[0]
+    if tag in RUNNER_PARTS: return RUNNER_PARTS[tag]
+    req = load_json(J(RUNNER_DIR_RUN, tag + '.json'), None)
+    if not isinstance(req, dict): return None, None
+    try: got = runner_job_parts(req, lane)
+    except Exception: got = (None, None)
+    RUNNER_PARTS[tag] = got
+    return got
+def runner_parts_now():
+    """{PC: [parts of each running job that named them, ...]} for the Callosum board (lb-runner)"""
+    out = {}
+    with RUNNER_LOCK:
+        for k, v in sorted(RUNNER_LANES.items()):
+            if not k.startswith('pc:') or not v.get('busy') or k.split('#')[0] == runner_hub_lane(): continue
+            try: parts, _ = runner_lane_parts(k)
+            except Exception: continue
+            if parts: out.setdefault(k[3:].split('#')[0], []).append(sorted(parts))
+    return out
 def runner_pc_lanes(pc):
     """every lane of one PC: its own lane (Unity slot 1) and the extra Unity slots"""
     pc = str(pc or '')
@@ -499,23 +561,47 @@ def runner_lane_job(lane):
     return tag, info
 def runner_admit(req, lane, held, held_proj):
     """the lane a request for a PC may start in now, or None = it waits (RUNNER_LOCK held by the caller). held = PCs where a job
-    waits for the whole PC (nothing later starts there in this pass); held_proj = (PC, project) a build waits for."""
+    waits for the whole PC (nothing later starts there in this pass); held_proj = (PC, project) a build waits for.
+    Dec 8: a job that names its parts ("uses") shares the PC with jobs that use other parts (runner_job_parts)."""
     base = lane
     if base in held: return None
     pc = base[3:]; lanes = runner_pc_lanes(pc)
     busy = [l for l in lanes if (RUNNER_LANES.get(l) or {}).get('busy')]
-    try: key = runner_unity_info(req, base)
-    except Exception: key = None
-    n = 1 if base == runner_hub_lane() or not key else runner_unity_slots(pc)[0]
-    if not key or n <= 1:                                            # needs the whole PC: every slot idle (1 slot = the old rule)
+    hub = base == runner_hub_lane()
+    try: declared = not hub and runner_uses(req) is not None
+    except Exception: declared = False
+    try: parts, key = runner_job_parts(req, base)
+    except Exception: parts, key = None, None
+    n = 1 if hub or not key else runner_unity_slots(pc)[0]
+    if hub or not parts or (not declared and n <= 1):                # needs the whole PC: every slot idle (1 slot = the old rule)
         if busy: held.add(base); return None
         return base
-    jobs = [runner_lane_job(l)[1] for l in busy]
-    if len(busy) >= n or any(not j for j in jobs): held.add(base); return None      # full, or a whole-PC job runs there
-    if (base, key) in held_proj: return None
-    for l, st in RUNNER_LANES.items():                               # the same project already builds (a shared one: on any PC)
-        if l.startswith('pc:') and st.get('busy') and runner_lane_job(l)[1] == key: held_proj.add((base, key)); return None
-    return next((l for l in lanes[:n] if l not in busy), None)
+    running = [runner_lane_parts(l)[0] for l in busy]
+    if any(not p for p in running): held.add(base); return None     # a whole-PC job runs there
+    for part in sorted(parts):
+        if sum(1 for q in running if part in q) >= runner_part_cap(pc, part):
+            if not declared: held.add(base)                          # a Unity build without "uses": the PC is full for builds
+            return None
+    if key:
+        if (base, key) in held_proj: return None
+        for l, st in RUNNER_LANES.items():                           # the same project already builds (a shared one: on any PC)
+            if l.startswith('pc:') and st.get('busy') and runner_lane_parts(l)[1] == key: held_proj.add((base, key)); return None
+    tag = str((req or {}).get('_tag') or '')
+    if declared:                                                     # a chat's live hold on one of these parts (not the asker's own)
+        chk = globals().get('cb_part_blocker')
+        why = ''
+        if chk:
+            for part in sorted(parts):
+                try: why = chk(pc, part, str(req.get('chat') or req.get('by') or ''), sum(1 for q in running if part in q), runner_part_cap(pc, part))
+                except Exception: why = ''
+                if why: break
+        if why:
+            if tag: RUNNER_WAIT[tag] = why
+            return None
+        if tag: RUNNER_WAIT.pop(tag, None)
+    first = next((l for l in lanes[:n] if l not in busy), None)
+    if first or not declared and not any(q != frozenset(['unity']) for q in running): return first
+    return next((l for l in lanes if l not in busy), None)            # part jobs may use any of the PC's lanes
 def runner_mark(lane, tag, tool):
     with RUNNER_LOCK:
         st = RUNNER_LANES.setdefault(lane, {'busy': '', 'since': 0, 'last': ''})
@@ -529,7 +615,7 @@ def runner_unmark(lane, tag, last):
         st = RUNNER_LANES.setdefault(lane, {'busy': '', 'since': 0, 'last': ''})
         if lane == 'free': st.setdefault('jobs', {}).pop(tag, None); st['busy'] = ', '.join(st['jobs'].values())
         else:
-            if st.get('tag', tag) == tag: RUNNER_UNITY.pop(tag, None)
+            if st.get('tag', tag) == tag: RUNNER_UNITY.pop(tag, None); RUNNER_PARTS.pop(tag, None)
             st['busy'] = ''; st['tag'] = ''
         st['last'] = last
         RUNNER['busy'] = '; '.join('%s: %s' % (k[3:] if k.startswith('pc:') else k, v['busy']) for k, v in RUNNER_LANES.items() if v['busy'])
@@ -555,6 +641,9 @@ def runner_state():
         try: n, why = runner_unity_slots(pc)
         except Exception as e: n, why = 1, 'error: %s' % str(e)[:80]
         out['unity'][pc] = {'slots': n, 'why': why, 'running': run.get(pc, [])}
+    with RUNNER_LOCK:                                                # Dec 8: jobs that named their parts and wait for a chat's hold
+        for t in [t for t in RUNNER_WAIT if not os.path.isfile(J(TASK_IN, t + '.json'))]: RUNNER_WAIT.pop(t, None)
+        out['waiting_parts'] = dict(RUNNER_WAIT)
     return out
 def rlog(msg):
     line = '%s  %s' % (time.strftime('%m-%d %H:%M:%S'), msg)
@@ -1076,6 +1165,7 @@ def runner_pass():
             if nf: run_task(nf)
             continue
         req = load_json(f, None); lane = base = runner_lane(req)
+        if isinstance(req, dict): req['_tag'] = os.path.splitext(os.path.basename(f))[0]      # Dec 8: for RUNNER_WAIT (not saved)
         with RUNNER_LOCK:
             if lane == 'free':
                 if len((RUNNER_LANES.get(lane) or {}).get('jobs') or {}) >= RUNNER_FREE_MAX: held.add(lane); continue
@@ -1084,7 +1174,7 @@ def runner_pass():
                 if not lane: continue                                # that PC is busy: this file waits its turn (order kept)
         nf = runner_take(f)
         if not nf: held.add(base); continue
-        with RUNNER_LOCK: RUNNER_TAKEN.add(nf)
+        with RUNNER_LOCK: RUNNER_TAKEN.add(nf); RUNNER_WAIT.pop(os.path.splitext(os.path.basename(f))[0], None)
         RUNNER_SEEN.pop(f, None); RUNNER_SEEN_T.pop(f, None)
         runner_mark(lane, os.path.splitext(os.path.basename(f))[0], (req or {}).get('tool') if isinstance(req, dict) else '?')
         threading.Thread(target=runner_go, args=(nf, lane), daemon=True, name='runner ' + lane).start()

@@ -47,6 +47,24 @@ RULES
   (igpu / high = Windows' power saving / high performance switch; a card name like 2060s picks exactly that card.
    Checked on the AM5, Dec 3. The program must not choose a card by itself, or it ignores this.)
 - <pc>:* = the whole PC. Only for work that needs all of it (reboot, driver or Windows job), never "to be safe".
+  Since Dec 8 the tool refuses it without a reason:  callosum.py claim my-chat am5:* --whole-pc "driver update" --mins 20
+
+PER-PART BOOKINGS (Dec 8: chats thought a PC was taken when only one card of it was)
+- A PC with one chat on it is PARTLY IN USE, not taken. Look at what is still free and book that:
+      python C:\LocalAI\Tools\callosum.py free msi
+      MSI: partly in use. Still free: igpu, cpu (1 of 2 free), blender, glia, lmstudio. In use: 3060, cpu, unity by bodega-river until 04:00.
+  The Status page, the Neurons page ("Who holds what") and the local-brain connector's callosum_board say the same.
+- Shared parts have slots; your claim takes one:
+    unity  as many builds at once as the runner gives that PC (Z440 2, GE76 2, AM5 2, others 1). Local-Brain writes the
+           numbers to C:\LocalAI\Callosum\slots.json every 30 s. pc:unity is only taken when every slot is held.
+    cpu    2 shares: two heavy CPU jobs side by side. Need two shares? claim pc:cpu and pc:cpu#2.
+  Cards, blender, glia and services are still one chat at a time.
+- The runner's own Unity builds and part jobs show on the board as lb-runner (z440:unity, z440:unity#2 ...), so the count is right.
+- Runner jobs for another PC (node_run) can say which parts they use:  "uses": ["cpu"]  or  ["unity", "igpu"].
+  Then they run beside other jobs on that PC that use other parts, and wait while another chat holds one of those parts
+  (your own chat's holds don't count: put "chat": "<your chat name>" in the request). Without "uses" a node_run takes the
+  whole PC in the runner, as before.
+- Old whole-PC holds still count: <pc>:* in a file, or a bare PC name ("z440") written by an older chat.
 - Local-Brain posts its own jobs (lb-cards: pictures / shapes / paint on the Neurons' cards and the P40 slot;
   lb-tagteam; lb-queue: the asset queue on the P40 and ComfyUI; lb-runner: the Claude-Tasks runner) and gives
   no picture / shape / paint / tag team to a card a chat holds live (the P40 slot waits for dell:p40). This

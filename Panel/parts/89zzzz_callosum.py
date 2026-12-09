@@ -13,6 +13,10 @@
 #     picture / shape / paint / tag team from Local-Brain until the chat lets go or its hold goes stale; the P40 slot waits
 #     while a chat holds dell:p40 or dell:comfyui. Every job asks again on its next pass, so nothing fails, it only waits.
 #   - the board card on the Neurons page (ui\x_callosum.js, GET /api/x/callosum): who holds what, stale ones greyed.
+#   Dec 8 (per-part bookings): a shared part (unity: the runner's Unity slots, cpu: 2 shares) only keeps Local-Brain off when every
+#   slot is held; Callosum\slots.json gets each PC's Unity slots from the runner every 30 s (so chats' claims match the runner);
+#   lb-runner also posts the parts its running jobs named ("uses") or a Unity build's slot (<pc>:unity, <pc>:unity#2), never
+#   the whole PC; the page and the status view say per PC what is still free.
 import importlib.util as _cb_iu, datetime as _cb_dt
 CFG.setdefault('callosum_respect', True)
 CB_DIR = J(ROOT, 'Callosum')
@@ -72,11 +76,36 @@ def cb_board(fresh=False):
 
 
 def cb_chat_holder(resource):
-    """the live chat (not a Local-Brain lb-* job) holding this resource, or None"""
+    """the live chat (not a Local-Brain lb-* job) that keeps this resource from Local-Brain, or None. Dec 8: a shared part
+    (unity, cpu) only when every slot is held (chats and Local-Brain's own jobs together) and a chat is among them."""
     if not CBM or not CFG.get('callosum_respect', True): return None
-    for e in cb_board():
+    b = cb_board()
+    if hasattr(CBM, 'blockers'):
+        try: return next((e for e in CBM.blockers(resource, b, None, CB_DIR) if not e['panel_job']), None)
+        except Exception as e: CB['error'] = 'board check: %s' % str(e)[:200]
+    for e in b:
         if e['status'] == 'live' and not e['panel_job'] and any(CBM.same(resource, h) for h in e['holds']): return e
     return None
+
+
+def cb_part_blocker(pc, part, chat='', runner_used=0, cap=1):
+    """Dec 8, for the runner: why a job that named its parts must wait for this part of a PC ('' = it may start). Counts only
+    chats' live holds (not Local-Brain's own lb-* files, not the asking chat), plus runner_used of the runner's own jobs."""
+    if not CBM or not CFG.get('callosum_respect', True): return ''
+    res = '%s:%s' % (cb_pc(pc), part)
+    me = str(chat or '').strip().lower()
+    mine = []
+    for e in cb_board():
+        if e['status'] != 'live' or e['panel_job'] or (me and e['chat'] == me): continue
+        for h in e['holds']:
+            if CBM.same(res, h): mine.append((e, h))
+    if not mine: return ''
+    walls = [e for e, h in mine if h.endswith(':*')]
+    if walls: return '%s booked the whole PC (%s)' % (walls[0]['chat'], walls[0].get('doing') or '')
+    if cap <= 1: return '%s holds %s (%s)' % (mine[0][0]['chat'], res, mine[0][0].get('doing') or '')
+    used = len({(e['chat'], h) for e, h in mine}) + int(runner_used or 0)
+    if used >= cap: return 'every %s slot is in use (%s)' % (res, ', '.join(dict.fromkeys(e['chat'] for e, _ in mine)))
+    return ''
 
 
 # ---------------------------------------------------------------- respecting the chats' holds
@@ -149,6 +178,13 @@ def cb_panel_holds():
         if lanes:
             out['lb-runner'][0].append('dell:runner')
             out['lb-runner'][1].extend('runner: %s (%s lane)' % (str(l['busy'])[:60], l['lane']) for l in lanes)
+        if 'runner_parts_now' in globals():                     # Dec 8: the parts the runner's jobs use on each PC (a slot each)
+            for pc, jobs in runner_parts_now().items():
+                short, seen = cb_pc(pc), {}
+                for parts in jobs:
+                    for part in parts:
+                        seen[part] = seen.get(part, 0) + 1
+                        out['lb-runner'][0].append('%s:%s%s' % (short, part, '' if seen[part] == 1 else '#%d' % seen[part]))
     except Exception: pass
     j = hub_p40_job()                                    # Nov 27: a runner hub script with "p40": true
     if j:
@@ -157,9 +193,33 @@ def cb_panel_holds():
     return {k: (list(dict.fromkeys(h)), '; '.join(d)) for k, (h, d) in out.items()}
 
 
+def cb_slots_now():
+    """Dec 8: {<board pc name>: {"unity": n}} from the runner's Unity slots, for Callosum\\slots.json"""
+    out = {}
+    try:
+        for pc, u in ((runner_state().get('unity') or {}).items()):
+            n = (u or {}).get('slots')
+            if isinstance(n, int) and n >= 1: out.setdefault(cb_pc(pc), {})['unity'] = n
+    except Exception: pass
+    return out
+
+
+def cb_write_slots():
+    """keep Callosum\\slots.json in step with the runner (only when it changes); chats' claim / pick / free read it"""
+    if not CBM: return
+    d = cb_slots_now()
+    if not d or CB.get('slots') == d: return
+    try:
+        CBM.ensure(CB_DIR)
+        CBM._write_json(J(CB_DIR, 'slots.json'), dict(d, _note='Written by Local-Brain every 30 s from the runner (Unity builds each PC runs at once). Do not edit.'))
+        CB['slots'] = d
+    except Exception as e: CB['error'] = 'slots.json: %s' % str(e)[:200]
+
+
 def cb_post_tick(force=False):
     """write the lb-* files that changed; a held one again every 4 min (its done_by is a 10 min heartbeat)"""
     if not CBM: return
+    cb_write_slots()
     me = socket.gethostname().lower()
     for chat, (holds, doing) in cb_panel_holds().items():
         sig = (tuple(holds), doing)
@@ -196,7 +256,16 @@ def cb_state():
     for nm in (os.listdir(d) if os.path.isdir(d) else []):
         n = len(glob.glob(J(d, nm, '*.json')))
         if n: inbox[nm] = n
-    return {'board': rows, 'inbox': inbox, 'at': now(), 'stale_after_min': CBM.STALE_AFTER_MIN, 'respect': bool(CFG.get('callosum_respect', True)),
+    pcs = []                                                     # Dec 8: per PC, in plain words: what is in use, what is still free
+    if hasattr(CBM, 'pc_summary'):
+        names = list(CBM.PARTS)
+        for e in b:
+            if e['status'] == 'live': names += [h.split(':')[0] for h in e['holds'] if ':' in h]
+        for pc in dict.fromkeys(names):
+            try: sm = CBM.pc_summary(pc, CB_DIR, None, b)
+            except Exception: continue
+            pcs.append({k: sm.get(k) for k in ('pc', 'state', 'free', 'text')})
+    return {'board': rows, 'pcs': pcs, 'inbox': inbox, 'at': now(), 'stale_after_min': CBM.STALE_AFTER_MIN, 'respect': bool(CFG.get('callosum_respect', True)),
             'exists': os.path.isdir(J(CB_DIR, 'chats')), 'folder': CB_DIR, 'last': CB['last'], 'problem': CB['error']}
 
 

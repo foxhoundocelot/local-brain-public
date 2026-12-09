@@ -245,6 +245,41 @@ g = make('new'); os.makedirs(g['RUNNER_DIR_RUN']); g['save_json'](os.path.join(g
 g['runner_mark']('pc:' + Z440, 'car2', 'node_run'); g['STARTED'].append(('car2', 'pc:' + Z440)); put(g, 'b1', U(Z440, 'C:\\P\\B'))
 check('carry: a carried whole-PC job blocks Unity', tags(tick(g)), ['car2'])
 
+
+# ---------------------------------------------------------------- 8. Dec 8: jobs that name their parts ("uses") share a PC
+def P(pc, *uses, **kw): return dict({'tool': 'node_run', 'node': pc, 'timeout': 3600, 'script': 'python job.py', 'uses': list(uses)}, **kw)
+g = make('new'); uses = g['runner_uses']
+check('uses: plain names', uses(P(Z440, 'cpu', '3060')), frozenset(['cpu', '3060']))
+check('uses: pc: prefix and slot number dropped', uses(P(Z440, 'z440:CPU', 'z440:unity#2')), frozenset(['cpu', 'unity']))
+check('uses: a string works too', uses(dict(X(Z440), uses='cpu, blender')), frozenset(['cpu', 'blender']))
+check('uses: * or junk = whole PC', (uses(P(Z440, '*')), uses(P(Z440, 'a b/c')), uses(P(Z440))), (None, None, None))
+check('uses: never for the hub or other tools', (uses(P('hub', 'cpu')), uses({'tool': 'blender', 'uses': ['cpu']})), (None, None))
+check('parts: a Unity build without uses = unity', g['runner_job_parts'](U(Z440, 'C:\\P\\A'))[0], frozenset(['unity']))
+check('parts: a Unity build with uses adds unity', g['runner_job_parts'](dict(U(Z440, 'C:\\P\\A'), uses=['igpu']))[0], frozenset(['unity', 'igpu']))
+check('parts: unity named but project unknown = whole PC', g['runner_job_parts'](P(Z440, 'unity'))[0], None)
+g = make('new'); put(g, 'c1', P(GF75, 'cpu')); put(g, 'c2', P(GF75, 'cpu')); put(g, 'c3', P(GF75, 'cpu')); put(g, 'k1', P(GF75, '3060'))
+check('two CPU shares + a card job share one PC, the 3rd CPU job waits', tags(tick(g)), ['c1', 'c2', 'k1'])
+finish(g, 'c1'); check('a CPU share frees: the 3rd starts', tags(tick(g)), ['c2', 'c3', 'k1'])
+g = make('new'); put(g, 'x1', X(GF75)); put(g, 'c1', P(GF75, 'cpu'))
+check('a whole-PC job running: a part job waits', tags(tick(g)), ['x1'])
+g = make('new'); put(g, 'c1', P(GF75, 'cpu')); put(g, 'x1', X(GF75)); put(g, 'c2', P(GF75, '3060'))
+check('a part job running: a whole-PC job waits, and later jobs for that PC wait behind it', tags(tick(g)), ['c1'])
+g = make('new', {'runner_cpu_shares': 1}); put(g, 'c1', P(GF75, 'cpu')); put(g, 'c2', P(GF75, 'cpu'))
+check('runner_cpu_shares 1: one CPU job at a time', tags(tick(g)), ['c1'])
+g = make('new'); put(g, 'u1', U(Z440, 'C:\\P\\A')); put(g, 'c1', P(Z440, 'cpu')); put(g, 'u2', U(Z440, 'C:\\P\\B'))
+run = tick(g)
+check('Z440: a Unity build, a CPU job and a 2nd Unity build together (2 Unity slots, 3 lanes)', tags(run), ['c1', 'u1', 'u2'])
+check('... each in its own lane', len({l for _, l in run}), 3)
+check('runner_parts_now: what each PC\'s jobs use', sorted(map(tuple, g['runner_parts_now']()[Z440])), [('cpu',), ('unity',), ('unity',)])
+g = make('new'); put(g, 'u1', dict(U(GF75, 'C:\\P\\A'), uses=['igpu'])); put(g, 'u2', dict(U(GF75, 'C:\\P\\B'), uses=['3060']))
+check('GF75 has 1 Unity slot: a 2nd build waits even with its own card', tags(tick(g)), ['u1'])
+g = make('new'); g['cb_part_blocker'] = lambda pc, part, chat, used, cap: 'kc-chat holds %s' % part if part == '3060' and chat != 'kc-chat' else ''
+put(g, 'k1', P(GF75, '3060', chat='paint-chat')); put(g, 'k2', P(GF75, '3060', chat='kc-chat')); put(g, 'c1', P(GF75, 'cpu', chat='paint-chat'))
+check('a chat holds the 3060 on the board: another chat\'s 3060 job waits, its own job and a CPU job go', tags(tick(g)), ['c1', 'k2'])
+check('the wait is shown in the runner status', g['runner_state']()['waiting_parts'], {'k1': 'kc-chat holds 3060'})
+g = make('new'); g['cb_part_blocker'] = lambda *a: 'never'
+put(g, 'x1', X(GF75)); check('the board is not asked for jobs without "uses" (as before)', tags(tick(g)), ['x1'])
+
 # ---------------------------------------------------------------- 7. runner_lanes off: the single runner, untouched
 def single(which):
     g = make(which, {'runner_lanes': False}); mixed(g)

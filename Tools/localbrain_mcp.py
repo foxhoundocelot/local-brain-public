@@ -331,7 +331,11 @@ def t_callosum(a):
     if s.get('problem'): return 'Callosum board problem: ' + s['problem']
     rows = ['- %s [%s] holds %s until %s: %s%s' % (e['chat'], e['status'], ', '.join(e.get('holds') or []) or 'nothing', e.get('done_by') or '-', e.get('doing') or '',
                                                   ' (Local-Brain job)' if e.get('panel_job') else '') for e in s.get('board') or [] if e.get('status') != 'idle']
-    return 'Callosum board (who holds which PC / card; stale = counts as free):\n' + ('\n'.join(rows) or 'Nobody holds anything.')
+    pcs = [p.get('text') or '' for p in s.get('pcs') or [] if p.get('text')]      # Dec 8: per PC, what is in use and what is still free
+    return ('Callosum board (who holds which PC part; stale = counts as free):\n' + ('\n'.join(rows) or 'Nobody holds anything.')
+            + ('\n\nPer PC:\n' + '\n'.join(pcs) if pcs else '')
+            + '\n\nHolds are on PARTS of a PC (a card, a Unity slot, a CPU share), not the whole PC: a PC that is "partly in use" still '
+              'has its free parts. Book only the parts you use.')
 
 
 def t_pc_status(a):

@@ -596,6 +596,8 @@ RUNNER_LANES
 RUNNER_LOCK
 RUNNER_NODE_TOOLS
 RUNNER_OUT_SUFFIXES
+RUNNER_PARTS
+RUNNER_PART_RE
 RUNNER_PROJ_RE
 RUNNER_READ_ONLY
 RUNNER_SEEN
@@ -604,6 +606,7 @@ RUNNER_TAKEN
 RUNNER_UNITY
 RUNNER_UNITY_MAX
 RUNNER_UNITY_RE
+RUNNER_WAIT
 RemoteHandler
 S3D
 S3DBusy
@@ -1600,9 +1603,12 @@ cb_card_name
 cb_chat_holder
 cb_loop
 cb_panel_holds
+cb_part_blocker
 cb_pc
 cb_post_tick
+cb_slots_now
 cb_state
+cb_write_slots
 cc_folder_ok
 chacha20
 character_start
@@ -2610,10 +2616,14 @@ runner_busy_list
 runner_clear_old
 runner_go
 runner_hub_lane
+runner_job_parts
 runner_lane
 runner_lane_job
+runner_lane_parts
 runner_loop
 runner_mark
+runner_part_cap
+runner_parts_now
 runner_pass
 runner_pc_busy
 runner_pc_lanes
@@ -2624,6 +2634,7 @@ runner_unity_info
 runner_unity_key
 runner_unity_slots
 runner_unmark
+runner_uses
 s3d_apply_default
 s3d_back_gate
 s3d_back_ok
@@ -2741,6 +2752,7 @@ st_job
 st_learned
 st_node
 st_node_jobs
+st_parts
 st_rollout
 st_runner_jobs
 st_state

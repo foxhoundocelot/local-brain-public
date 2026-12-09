@@ -182,7 +182,10 @@ ok('outside its hours: no', 'outside its hours' in why('n1', 'STORAGE-PC'))
 CFG['glia_hours'] = {}
 C = ns['CBM']
 C.post('kc-chat', ['z440:cpu'], 'unity build', C.now_dt() + dt.timedelta(minutes=20), 'storage-pc', '', ns['CB_DIR']); ns['CB']['cache'] = (0, None)
-ok('a chat holds z440:cpu on the board: no', 'kc-chat holds z440:cpu' in why('n1', 'STORAGE-PC'))
+ok('a chat holds 1 of the 2 z440:cpu shares: Glia may still go (Dec 8 per-part bookings)', 'kc-chat' not in why('n1', 'STORAGE-PC'))
+C.post('kc-two', ['z440:cpu'], 'bake', C.now_dt() + dt.timedelta(minutes=20), 'storage-pc', '', ns['CB_DIR']); ns['CB']['cache'] = (0, None)
+ok('two chats hold both z440:cpu shares: no', 'holds z440:cpu' in why('n1', 'STORAGE-PC'))
+C.release('kc-two', root=ns['CB_DIR'])
 C.post('kc-chat', ['z440:*'], 'everything', C.now_dt() + dt.timedelta(minutes=20), 'storage-pc', '', ns['CB_DIR']); ns['CB']['cache'] = (0, None)
 ok('a chat holds z440:* : no', 'kc-chat' in why('n1', 'STORAGE-PC'))
 C.release('kc-chat', root=ns['CB_DIR']); ns['CB']['cache'] = (0, None)

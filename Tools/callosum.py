@@ -11,6 +11,7 @@
 #   python callosum.py free pc1                                   every part of that PC: free or held by whom (no PC = all)
 #   python callosum.py check pc1:unity pc2:card1                  exit 0 = all free, 1 = something is taken (says who)
 #   python callosum.py claim my-chat pc1:unity pc2:card1 --doing "walk test" --mins 25     (or --until 15:30)
+#   python callosum.py claim my-chat pc1:* --whole-pc "driver update" --mins 20    the WHOLE PC: only with a reason (Dec 8)
 #   python callosum.py pick my-chat pc2 --doing "walk test" --mins 25      Unity run: pc2:unity + a free card, chosen for you
 #   python callosum.py extend my-chat --mins 20                 running long: push done_by out
 #   python callosum.py release my-chat                            all holds off, doing = idle (the file stays)
@@ -42,7 +43,19 @@ NAME_RE = re.compile(r'^[a-z0-9][a-z0-9_.-]{0,47}$')
 #    "open_pcs":    ["<pc>", ...]}                          PCs where any part name is fine (<pc>:anything)
 # Every PC in "cards" also has cpu, unity and blender. No site.json or no key (a fresh install): empty tables, and every name
 # is accepted without a note; list / claim / release / pick work the same.
+#
+# Dec 8 (per-part bookings, the owner: "don't let chats hold an entire PC, just parts of it; some chats thought the PC was not
+# available"): some parts are SHARED, with a number of slots, and a chat takes one slot:
+#   unity  as many builds at once as the runner gives that PC (its Unity slots: Callosum\slots.json, written by Local-Brain
+#          every 30 s from the runner; else site.json; else 1)
+#   cpu    2 shares by default: two heavy CPU jobs side by side (a hold of pc:cpu = half the CPU)
+#   site.json cluster.callosum_parts.slots = {"*": {"cpu": 2}, "<pc>": {"unity": 2, "blender": 2}} sets them by hand.
+# pc:unity is taken only when every slot is held. One chat that needs two slots holds pc:unity and pc:unity#2.
+# <pc>:* (the whole PC) can only be claimed with a reason (claim ... --whole-pc "driver update"), so no chat holds a whole PC
+# "to be safe". Old whole-PC holds still count: <pc>:* in a file, or a bare PC name ("z440") from an older chat.
 BASE_PARTS = ['cpu', 'unity', 'blender']
+DEFAULT_SLOTS = {'cpu': 2}
+SLOT_RE = re.compile(r'#([1-9])$')
 
 
 def _site_file():
@@ -59,10 +72,27 @@ def _load_tables(path=None):
     cards, services = low(t.get('cards')), low(t.get('services'))
     parts = {pc: cards.get(pc, []) + BASE_PARTS + services.get(pc, []) for pc in list(dict.fromkeys(list(cards) + list(services)))}
     opn = {str(x).lower() for x in (t.get('open_pcs') or []) if isinstance(t.get('open_pcs'), list)}
+    for pc in opn: parts.setdefault(pc, list(BASE_PARTS))          # Dec 8: open PCs list their cpu / unity / blender too
     return cards, parts, low(t.get('unity_cards')), opn
 
 
+def _load_slots(path=None):
+    """site.json cluster.callosum_parts.slots: {"*" or "<pc>": {"<part>": n}}"""
+    try:
+        with open(path or _site_file(), encoding='utf-8-sig') as f: t = ((json.load(f).get('cluster') or {}).get('callosum_parts') or {}).get('slots') or {}
+    except (OSError, ValueError, AttributeError): t = {}
+    out = {}
+    for pc, d in (t.items() if isinstance(t, dict) else []):
+        if not isinstance(d, dict): continue
+        for part, n in d.items():
+            try: n = int(n)
+            except (TypeError, ValueError): continue
+            if not isinstance(n, bool) and 1 <= n <= 9: out.setdefault(str(pc).lower(), {})[str(part).lower()] = n
+    return out
+
+
 CARDS, PARTS, UNITY_CARDS, OPEN_PCS = _load_tables()
+SITE_SLOTS = _load_slots()
 KNOWN = {'%s:%s' % (pc, x) for pc, xs in PARTS.items() for x in xs} | {'panel-restart'}
 
 
@@ -123,8 +153,57 @@ def chat_name(s):
 
 def hold_name(s):
     h = str(s or '').strip().lower()
-    if not re.fullmatch(r'panel-restart|[a-z0-9]+:[a-z0-9*._-]+', h): raise ValueError('resource %r: use names like pc:unity or pc:card (a PC name, a colon, a part)' % s)
+    if not re.fullmatch(r'panel-restart|[a-z0-9]+:([a-z0-9._-]+(#[1-9])?|\*)', h): raise ValueError('resource %r: use names like pc:unity or pc:card (a PC name, a colon, a part)' % s)
     return h
+
+
+def legacy_hold(h):
+    """a hold as read from a chat file: a bare PC name from an older chat ("z440") means the whole PC (z440:*)"""
+    h = str(h or '').strip().lower()
+    return h + ':*' if re.fullmatch(r'[a-z0-9]+', h) and h != 'panel-restart' else h
+
+
+def base(h):
+    """the part without its slot number: z440:unity#2 -> z440:unity"""
+    return SLOT_RE.sub('', str(h))
+
+
+def whole(h): return str(h).endswith(':*')
+
+
+# ---------------------------------------------------------------- shared parts (Dec 8)
+def _slots_file(root=None): return os.path.join(_root(root), 'slots.json')
+
+
+_LIVE = {'key': None, 'data': {}}
+def live_slots(root=None):
+    """Callosum\\slots.json, written by Local-Brain from the runner: {"<pc>": {"unity": n}}. Re-read when it changes."""
+    p = _slots_file(root)
+    try: st = os.stat(p); key = (p, st.st_mtime, st.st_size)
+    except OSError: return {}
+    if _LIVE['key'] != key:
+        try:
+            with open(p, encoding='utf-8-sig') as f: d = json.load(f)
+        except (OSError, ValueError): d = {}
+        out = {}
+        for pc, parts in (d.items() if isinstance(d, dict) else []):
+            if pc.startswith('_') or not isinstance(parts, dict): continue
+            for part, n in parts.items():
+                if isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= 9: out.setdefault(str(pc).lower(), {})[str(part).lower()] = n
+        _LIVE.update(key=key, data=out)
+    return _LIVE['data']
+
+
+def slots(resource, root=None):
+    """how many chats / jobs may hold this part at once: the runner's number (Unity), then site.json, then DEFAULT_SLOTS, else 1"""
+    r = base(str(resource).lower())
+    if ':' not in r or whole(r): return 1
+    pc, part = r.split(':', 1)
+    for src in (live_slots(root), SITE_SLOTS):
+        for k in (pc, '*'):
+            n = (src.get(k) or {}).get(part)
+            if n: return n
+    return DEFAULT_SLOTS.get(part, 1)
 
 
 def unknown_names(holds):
@@ -133,10 +212,34 @@ def unknown_names(holds):
 
 
 def same(a, b):
-    """true when two resource names mean the same thing (pc:* covers every pc:x)"""
-    if a == b: return True
+    """true when two resource names touch the same part (pc:* covers every pc:x; z440:unity#2 is a slot of z440:unity)"""
+    a, b = legacy_hold(a), legacy_hold(b)
+    if a == b or base(a) == base(b): return True
     pa, pb = a.split(':')[0], b.split(':')[0]
     return pa == pb and (a.endswith(':*') or b.endswith(':*'))
+
+
+def blockers(resource, entries, exclude=None, root=None):
+    """the live entries that make this resource unavailable right now ([] = you may take it). A card or other one-slot part:
+    anyone holding it. A shared part (unity, cpu): only once every slot is held, or the same numbered slot is. The whole PC
+    (pc:*): anyone holding any part of that PC. A whole-PC hold blocks every part of its PC."""
+    r = legacy_hold(resource)
+    live = [e for e in entries if e.get('status') == 'live' and e.get('chat') != exclude]
+    touch = [(e, h) for e in live for h in (e.get('holds') or []) if same(r, h)]
+    if not touch: return []
+    if whole(r) or ':' not in r or slots(r, root) <= 1: return _uniq([e for e, _ in touch])
+    walls = [e for e, h in touch if whole(legacy_hold(h))]
+    if walls: return _uniq(walls)
+    if r != base(r) and any(legacy_hold(h) == r for _, h in touch): return _uniq([e for e, h in touch if legacy_hold(h) == r])
+    used = len({(e.get('chat'), legacy_hold(h)) for e, h in touch})
+    return _uniq([e for e, _ in touch]) if used >= slots(r, root) else []
+
+
+def _uniq(es):
+    out, seen = [], set()
+    for e in es:
+        if id(e) not in seen: seen.add(id(e)); out.append(e)
+    return out
 
 
 # ---------------------------------------------------------------- files
@@ -186,7 +289,7 @@ def board(root=None, ref=None):
                         'file': f, 'mins_left': None, 'panel_job': name.startswith('lb-')}); continue
         e = dict(e); e.setdefault('chat', name)
         hs = e.get('holds') or []
-        e['holds'] = [str(h).lower() for h in (hs if isinstance(hs, list) else [hs]) if h]
+        e['holds'] = [legacy_hold(h) for h in (hs if isinstance(hs, list) else [hs]) if h]
         e['status'], e['why'] = status(e, ref); e['file'] = f
         t = parse_time(e.get('done_by'), ref)
         e['mins_left'] = round((t - ref).total_seconds() / 60) if t else None
@@ -203,23 +306,79 @@ def who_has(resource, root=None, ref=None, exclude=None):
     return [e for e in board(root, ref) if e['status'] == 'live' and e['chat'] != exclude and any(same(r, h) for h in e['holds'])]
 
 
-def free(pc, root=None, ref=None):
-    """every part of one PC: [{'resource', 'free', 'chat', 'doing', 'done_by'}], the table's parts first, then anything else
-    a chat holds there. A live <pc>:* hold takes every part."""
+def taken(resource, root=None, ref=None, exclude=None):
+    """Dec 8: the live entries that stop you taking this resource now ([] = go ahead). Unlike who_has, a shared part (unity,
+    cpu) with a slot still free is not taken."""
+    return blockers(hold_name(resource), board(root, ref), exclude, root)
+
+
+def free(pc, root=None, ref=None, entries=None):
+    """every part of one PC: [{'resource', 'free', 'chat', 'doing', 'done_by', 'slots', 'used'}], the table's parts first, then
+    anything else a chat holds there. A shared part is free while a slot is left (used < slots). A live <pc>:* hold takes every
+    part."""
     pc = str(pc or '').strip().lower().split(':')[0]
     if not re.fullmatch(r'[a-z0-9]+', pc): raise ValueError('PC %r: use a short PC name (letters and digits, as on the board)' % pc)
     ref = ref or now_dt()
-    live = [e for e in board(root, ref) if e['status'] == 'live']
+    b = entries if entries is not None else board(root, ref)         # entries: a board already read (one read for many PCs)
+    live = [e for e in b if e['status'] == 'live']
     names = ['%s:%s' % (pc, x) for x in PARTS.get(pc, [])]
     for e in live:
-        names += [h for h in e['holds'] if h.split(':')[0] == pc and not h.endswith(':*') and h not in names]
+        names += [base(h) for h in e['holds'] if h.split(':')[0] == pc and not whole(h) and base(h) not in names]
     out = []
-    for r in names:
+    for r in list(dict.fromkeys(names)):
         hs = [e for e in live if any(same(r, h) for h in e['holds'])]
-        row = {'resource': r, 'free': not hs, 'chat': '', 'doing': '', 'done_by': ''}
+        n = slots(r, root)
+        used = len({(e['chat'], h) for e in live for h in e['holds'] if not whole(h) and base(h) == r})
+        blk = blockers(r, b, None, root)
+        wall = any(whole(h) and h.split(':')[0] == pc for e in hs for h in e['holds'])
+        row = {'resource': r, 'free': not blk, 'chat': '', 'doing': '', 'done_by': '', 'slots': n, 'used': n if wall else min(used, n)}
         if hs: row.update(chat=', '.join(e['chat'] for e in hs), doing=hs[0].get('doing', ''), done_by=hs[0].get('done_by', ''))
         out.append(row)
     return out
+
+
+def _label(row):
+    part = row['resource'].split(':', 1)[1]
+    if row.get('slots', 1) > 1: return '%s (%d of %d free)' % (part, row['slots'] - row['used'], row['slots'])
+    return part
+
+
+def pc_summary(pc, root=None, ref=None, entries=None):
+    """Dec 8: one PC in plain words, for people and chats: {'pc', 'state': 'free' | 'partly' | 'whole', 'free': [...],
+    'used': [{'part', 'chat', 'doing', 'until'}], 'whole_by': {...} or None, 'text'}. "partly" = some parts are in use, the rest
+    can still be booked."""
+    pc = str(pc or '').strip().lower().split(':')[0]
+    ref = ref or now_dt()
+    b = entries if entries is not None else board(root, ref)
+    rows = free(pc, root, ref, b)
+    walls = [e for e in b if e['status'] == 'live' and any(whole(h) and h.split(':')[0] == pc for h in e['holds'])]
+    used = []
+    for r in rows:
+        if not r['used'] and r['free']: continue
+        for e in b:
+            if e['status'] != 'live': continue
+            for h in e['holds']:
+                if not whole(h) and base(h) == r['resource']:
+                    used.append({'part': h.split(':', 1)[1], 'chat': e['chat'], 'doing': e.get('doing') or '', 'until': e.get('done_by') or '',
+                                 'panel_job': bool(e.get('panel_job'))})
+    fr = [_label(r) for r in rows if r['free']]
+    def until(s):
+        t = parse_time(s, ref)
+        return t.astimezone().strftime('%H:%M') if t else '?'
+    if walls:
+        w = walls[0]
+        why = (w.get('note') or '').replace('whole PC: ', '') or w.get('doing') or ''
+        text = '%s: the whole PC is booked by %s until %s%s.' % (pc.upper(), w['chat'], until(w.get('done_by')), (' (%s)' % why) if why else '')
+        return {'pc': pc, 'state': 'whole', 'free': [], 'used': used, 'whole_by': {'chat': w['chat'], 'until': w.get('done_by') or '', 'why': why}, 'text': text}
+    if not used:
+        return {'pc': pc, 'state': 'free', 'free': fr, 'used': [], 'whole_by': None,
+                'text': '%s: free%s.' % (pc.upper(), (' (%s)' % ', '.join(fr)) if fr else '')}
+    by = {}
+    for u in used: by.setdefault((u['chat'], u['until']), []).append(u['part'])
+    inuse = '; '.join('%s by %s until %s' % (', '.join(dict.fromkeys(ps)), c, until(t)) for (c, t), ps in by.items())
+    if not PARTS.get(pc): fr = fr or ['every part not listed here']          # no part table for this PC (a fresh install): don't say "nothing"
+    text = '%s: partly in use. Still free: %s. In use: %s.' % (pc.upper(), ', '.join(fr) or 'nothing', inuse)
+    return {'pc': pc, 'state': 'partly', 'free': fr, 'used': used, 'whole_by': None, 'text': text}
 
 
 def unity_card_note(holds, old=()):
@@ -256,20 +415,32 @@ def post(chat, holds, doing='', done_by=None, pc=None, note='', root=None, since
     return e
 
 
-def claim(chat, holds, doing='', until=None, mins=None, pc=None, note='', force=False, root=None):
-    """add holds to your own file. Returns (ok, entry, conflicts); nothing is written when another chat holds one live."""
+class WholePC(ValueError):
+    """a claim of <pc>:* without a reason (Dec 8)"""
+
+
+def claim(chat, holds, doing='', until=None, mins=None, pc=None, note='', force=False, root=None, whole_pc=''):
+    """add holds to your own file. Returns (ok, entry, conflicts); nothing is written when another chat holds one live.
+    Dec 8: a shared part (unity, cpu) is only a conflict when every slot is held. <pc>:* needs whole_pc = the reason
+    (a reboot, a driver or Windows job); without one it raises WholePC and nothing is written."""
     chat = chat_name(chat); new = [hold_name(h) for h in holds]
     if not new: raise ValueError('say which resources to hold (e.g. pc:unity)')
+    walls = [h for h in new if whole(h)]
+    whole_pc = str(whole_pc or '').strip()
+    if walls and not whole_pc:
+        raise WholePC('%s is the whole PC. Book only the parts you use (see: callosum.py free %s), or say why you need all of it: '
+                      '--whole-pc "driver update"' % (', '.join(walls), walls[0].split(':')[0]))
+    if walls: note = ('whole PC: %s' % whole_pc) + (' - %s' % note if note else '')
     ref = now_dt()
     t = _done_by(until, mins, ref)                     # a bad --until stops here, before anything is written
     conflicts = []
     for h in new:
-        for e in who_has(h, root, ref, exclude=chat):
+        for e in taken(h, root, ref, exclude=chat):
             conflicts.append({'resource': h, 'chat': e['chat'], 'doing': e.get('doing', ''), 'done_by': e.get('done_by', ''), 'pc': e.get('pc', '')})
     if conflicts and not force: return False, read_chat(chat, root), conflicts
     old = read_chat(chat, root) or {}
     keep = (old.get('holds') or []) if status(old, ref)[0] == 'live' else []      # a stale old claim is not carried on
-    allh = list(dict.fromkeys([str(h).lower() for h in keep] + new))
+    allh = list(dict.fromkeys([legacy_hold(h) for h in keep] + new))
     old_t = parse_time(old.get('done_by'), ref) if keep else None
     if old_t and old_t > t and not until and mins is None: t = old_t           # adding a hold never shortens a longer claim
     e = post(chat, allh, doing or (old.get('doing') if keep else '') or '', t, pc or old.get('pc'), note or old.get('note') or '', root,
@@ -283,10 +454,13 @@ def pick(chat, pc, doing='', until=None, mins=None, root=None, want=None):
     chat = chat_name(chat); pc = str(pc or '').strip().lower().split(':')[0]
     if not re.fullmatch(r'[a-z0-9]+', pc): raise ValueError('PC %r: use a short PC name (letters and digits, as on the board)' % pc)
     ref = now_dt()
-    busy = who_has(pc + ':unity', root, ref, exclude=chat)
-    if busy: return False, '', read_chat(chat, root), '%s:unity is held by %s until %s' % (pc, busy[0]['chat'], busy[0].get('done_by', '?'))
+    busy = taken(pc + ':unity', root, ref, exclude=chat)
+    if busy:
+        n = slots(pc + ':unity', root)
+        return False, '', read_chat(chat, root), ('%s:unity is held by %s until %s' % (pc, busy[0]['chat'], busy[0].get('done_by', '?'))) if n <= 1 else (
+            'all %d Unity slots on %s are held (%s)' % (n, pc, ', '.join(e['chat'] for e in busy)))
     cards = [str(c).lower() for c in (want or UNITY_CARDS.get(pc) or [])]
-    card = next((c for c in cards if not who_has('%s:%s' % (pc, c), root, ref, exclude=chat)), '')
+    card = next((c for c in cards if not taken('%s:%s' % (pc, c), root, ref, exclude=chat)), '')
     if cards and not card: return False, '', read_chat(chat, root), 'every card a Unity run may use on %s is held (%s)' % (pc, ', '.join(cards))
     okc, e, conf = claim(chat, [pc + ':unity'] + (['%s:%s' % (pc, card)] if card else []), doing, until, mins, root=root)
     if not okc: return False, '', e, '%s was taken a moment ago by %s' % (conf[0]['resource'], conf[0]['chat'])
@@ -306,7 +480,10 @@ def release(chat, holds=None, root=None):
     e = read_chat(chat, root)
     if not e: return None
     drop = [hold_name(h) for h in holds or []]
-    left = [h for h in (e.get('holds') or []) if drop and not any(same(str(h).lower(), d) for d in drop)]
+    def hit(h, d):                                     # Dec 8: pc:unity#2 lets go of that slot only; pc:unity of every slot it holds
+        h = legacy_hold(h)
+        return h == d or base(h) == d or (whole(d) and h.split(':')[0] == d.split(':')[0])
+    left = [legacy_hold(h) for h in (e.get('holds') or []) if drop and not any(hit(h, d) for d in drop)]
     e['holds'] = left
     if not left: e['doing'] = 'idle'; e['done_by'] = iso(now_dt())
     _write_json(chat_file(chat, root), e)
@@ -389,6 +566,7 @@ def main(argv=None):
     a = sp.add_parser('claim', help='hold resources'); a.add_argument('chat'); a.add_argument('holds', nargs='+')
     a.add_argument('--doing', default=''); a.add_argument('--until'); a.add_argument('--mins', type=float); a.add_argument('--pc'); a.add_argument('--note', default='')
     a.add_argument('--force', action='store_true', help='claim even if someone holds it (only when the owner said so)')
+    a.add_argument('--whole-pc', default='', metavar='WHY', help='needed to claim <pc>:* (the whole PC): the reason, e.g. "driver update"')
     a = sp.add_parser('extend', help='push done_by out'); a.add_argument('chat'); a.add_argument('--until'); a.add_argument('--mins', type=float)
     a = sp.add_parser('release', help='let go (all, or the named ones)'); a.add_argument('chat'); a.add_argument('holds', nargs='*')
     a = sp.add_parser('message', help='leave another chat a message'); a.add_argument('frm'); a.add_argument('to')
@@ -402,28 +580,29 @@ def main(argv=None):
             else: show_board(root, getattr(o, 'all', False))
             return 0
         if o.cmd == 'check':
-            taken = []
+            tk = []
             for h in o.holds:
-                for e in who_has(h, root, exclude=chat_name(o.me) if o.me else None):
-                    taken.append({'resource': hold_name(h), 'chat': e['chat'], 'doing': e.get('doing', ''), 'done_by': e.get('done_by', '')})
-            if o.json: print(json.dumps({'free': not taken, 'taken': taken}, indent=1))
+                for e in taken(h, root, exclude=chat_name(o.me) if o.me else None):
+                    tk.append({'resource': hold_name(h), 'chat': e['chat'], 'doing': e.get('doing', ''), 'done_by': e.get('done_by', '')})
+            if o.json: print(json.dumps({'free': not tk, 'taken': tk}, indent=1))
             else:
-                for t in taken:
+                for t in tk:
                     d = parse_time(t['done_by'])
                     print('TAKEN %s: %s (%s) until %s' % (t['resource'], t['chat'], t['doing'], when(d) if d else '?'))
-                if not taken: print('free: %s' % ', '.join(o.holds))
-            return 1 if taken else 0
+                if not tk: print('free: %s' % ', '.join(o.holds))
+            return 1 if tk else 0
         if o.cmd == 'free':
-            pcs = [str(p).lower() for p in o.pcs] or sorted(PARTS)
+            pcs = [str(p).lower() for p in o.pcs] or sorted(set(PARTS) | {h.split(':')[0] for e in board(root) if e['status'] == 'live' for h in e['holds'] if ':' in h})
             res = {p.split(':')[0]: free(p, root) for p in pcs}
             if o.json: print(json.dumps(res, indent=1, ensure_ascii=False)); return 0
             for pc, rows in res.items():
-                print('%s   free: %s' % (pc.upper(), ', '.join(r['resource'].split(':', 1)[1] for r in rows if r['free']) or '-'))
+                print(pc_summary(pc, root)['text'])
                 for r in rows:
                     if r['free']: continue
                     t = parse_time(r['done_by'])
-                    print('  HELD %-14s %s until %s  - %s' % (r['resource'], r['chat'], when(t) if t else '?', str(r['doing'])[:70]))
+                    print('  TAKEN %-14s %s until %s  - %s' % (r['resource'], r['chat'], when(t) if t else '?', str(r['doing'])[:70]))
                 if not rows: print('  (no parts listed for %s and nothing held there)' % pc)
+            print('A hold is on a part, never the whole PC: book the free parts you need (claim) and leave the rest for others.')
             return 0
         if o.cmd == 'pick':
             okp, card, e, why = pick(o.chat, o.pc, o.doing, o.until, o.mins, root, o.want)
@@ -436,7 +615,7 @@ def main(argv=None):
         if o.cmd == 'claim':
             unk = unknown_names([hold_name(h) for h in o.holds])
             if unk: print('note: not in the resource names table: %s (claimed anyway)' % ', '.join(unk))
-            ok, e, conf = claim(o.chat, o.holds, o.doing, o.until, o.mins, o.pc, o.note, o.force, root)
+            ok, e, conf = claim(o.chat, o.holds, o.doing, o.until, o.mins, o.pc, o.note, o.force, root, o.whole_pc)
             for c in conf:
                 t = parse_time(c['done_by'])
                 print('%s %s: %s holds it (%s) until %s' % ('TAKEN' if not ok else 'FORCED over', c['resource'], c['chat'], c['doing'], when(t) if t else '?'))

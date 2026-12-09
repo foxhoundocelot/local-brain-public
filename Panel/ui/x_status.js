@@ -42,6 +42,7 @@
       ${sub ? '<div class="small dim">' + esc(sub) + '</div>' : ''}</div>`;
   }
 
+  const board_free = p => ((p.parts && p.parts.free) || []).join(', ');
   function pc(p) {
     const jobs = p.jobs || [];
     const dot = !p.online ? '#6E6A80' : jobs.length ? 'var(--heat,#f90)' : p.paused ? 'var(--warn,#e8c547)' : '#33CC66';
@@ -49,7 +50,10 @@
     const cards = (p.cards || []).map(c => `<div class="small" style="display:flex;justify-content:space-between;gap:6px"><span>${esc(c.name)}${c.use ? ': <b>' + esc(c.use) + '</b>' : ''}</span>
         <span class="dim">${c.util ?? '--'}%${c.mem_total ? ' · ' + (c.mem / 1024).toFixed(1) + '/' + Math.round(c.mem_total / 1024) + ' GB' : ''}${c.watts != null ? ' · ' + Math.round(c.watts) + ' W' : ''}</span></div>`).join('');
     const eng = (p.engines || []).filter(e => e.model || e.state).map(e => `<span class="small" style="margin-right:10px">${esc(e.role)}: ${esc(e.engine || '')} <span class="dim">${esc(e.state || '')}</span>${e.model ? ' <code>' + esc(e.model) + '</code>' : ''}</span>`).join('');
-    const board = (p.board || []).filter(h => !h.panel_job).map(h => `<div class="small" style="color:var(--warn,#e8c547)">Held by <b>${esc(h.chat)}</b> (${esc(h.holds.join(', '))})${h.doing ? ': ' + esc(h.doing) : ''}</div>`).join('');
+    // Dec 8 (per-part bookings): a chat books PARTS of a PC; say which, and what is still free, so nobody reads the PC as taken
+    const whole = p.parts && p.parts.state === 'whole';
+    const board = (p.board || []).filter(h => !h.panel_job).map(h => `<div class="small" style="color:${whole ? 'var(--warn,#e8c547)' : 'inherit'}">${whole ? 'Whole PC booked by' : 'In use by'} <b>${esc(h.chat)}</b>: ${esc(h.holds.map(x => x.split(':').slice(1).join(':')).join(', '))}${h.doing ? ' <span class="dim">(' + esc(h.doing) + ')</span>' : ''}</div>`).join('')
+      + (p.parts && p.parts.state === 'partly' && board_free(p) ? `<div class="small" style="color:var(--ok,#33CC66)">Still free to book: ${esc(board_free(p))}</div>` : '');
     // Dec 8 (89zzzzzza_activity.py): things that run but are not work (a chat's wait loop, an open editor, a server left running
     // for days) and the always-on programs, so nothing on the PC is hidden and the PC is still "idle" when only these run
     const also = (p.also || []).length ? `<div class="small dim" style="padding:4px 0;border-top:1px dashed var(--line,#333)">Also running, not counted as work: ${p.also.map(esc).join(' · ')}</div>` : '';

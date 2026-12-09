@@ -1,6 +1,7 @@
 // x_callosum.js - "Who holds what" card on the Neurons page (parts\89zzzz_callosum.py, Nov 26): the Corpus Callosum board,
 // C:\LocalAI\Callosum\chats\*.json. One row per Claude chat or Local-Brain job: what it holds, until when, doing what.
 // Stale holds (done_by + 15 min passed) are greyed: they count as free. Looks only: nothing here changes the board.
+// Dec 8 (per-part bookings): first one line per PC in plain words: free, partly in use (and what is still free), or whole PC.
 (function () {
   const $e = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -26,6 +27,11 @@
       ${e.doing ? '<div>' + esc(e.doing) + (e.pc ? ' <span class="dim">on ' + esc(e.pc) + '</span>' : '') + '</div>' : ''}
       ${e.why ? '<div class="dim">' + esc(e.why) + (e.status === 'stale' ? ' - counts as free' : '') + '</div>' : ''}</div></div>`;
   }
+  function pcline(p) {
+    const col = p.state === 'free' ? '#33CC66' : p.state === 'whole' ? 'var(--warn,#e8c547)' : 'var(--lc-idle,#7a8fb8)';
+    const word = p.state === 'free' ? 'free' : p.state === 'whole' ? 'whole PC' : 'partly used';
+    return `<div class="small" style="display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:start;padding:2px 0">${pill(word, col)}<span>${esc(p.text)}</span></div>`;
+  }
   function draw(S) {
     const c = card(); if (!c || !S) return;
     const B = S.board || [];
@@ -35,6 +41,7 @@
       <p class="small dim" style="margin:0 0 6px">Every Claude chat and Local-Brain job says here which PC or card it uses, until when. A hold counts until its time + ${S.stale_after_min || 15} min; greyed = left behind, counts as free.
         ${S.respect ? 'Local-Brain gives no picture / shape / paint to a card a chat holds.' : '<b>Local-Brain ignores the chats\' holds (callosum_respect is off).</b>'}</p>
       ${S.problem ? '<p class="small" style="color:var(--bad,#d78)">' + esc(S.problem) + '</p>' : ''}
+      ${(S.pcs || []).length ? '<div style="margin:2px 0 8px">' + S.pcs.map(pcline).join('') + '<div class="small dim" style="margin-top:3px">Chats book parts of a PC (a card, a Unity slot, a CPU share), never the whole PC unless they say why. Two chats on one PC are fine.</div></div>' : ''}
       ${S.exists === false ? '<p class="small dim">The board folder ' + esc(S.folder) + ' does not exist yet: nobody has claimed anything.</p>' : ''}
       ${busy.map(row).join('') || '<p class="small dim" style="margin:4px 0">Nobody holds anything right now.</p>'}
       ${idle.length ? '<div class="small dim" style="margin-top:6px">Idle: ' + idle.map(e => esc(e.chat)).join(', ') + '</div>' : ''}

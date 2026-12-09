@@ -156,6 +156,16 @@ def st_board(pc_short):
     return out
 
 
+def st_parts(pc_short):
+    """Dec 8 (per-part bookings): this PC on the Callosum board in plain words: {'state': 'free' | 'partly' | 'whole', 'free': [...],
+    'text'}. "partly" = chats use some parts, the rest can still be booked (so nobody reads the PC as taken)."""
+    try:
+        if not CBM or not hasattr(CBM, 'pc_summary'): return None
+        sm = CBM.pc_summary(pc_short, CB_DIR, None, cb_board())
+        return {'state': sm['state'], 'free': sm['free'][:12], 'text': sm['text'][:300]}
+    except Exception: return None
+
+
 def st_cards(gpus, uses):
     out = []
     for i, g in enumerate(gpus or []):
@@ -217,7 +227,7 @@ def st_hub():
                {'role': 'pictures', 'engine': 'ComfyUI', 'state': 'ready' if (svc.get('comfy') or {}).get('up') else 'off', 'model': '', 'models': []}]
     return {'id': 'hub', 'name': (socket.gethostname() or 'HUB').upper(), 'label': 'Dell (hub)', 'online': True, 'cpu': hw.get('cpu_pct'),
             'temp': round(max(ct)) if ct else None, 'w': round(w, 1) if w else None, 'a': round(w / 120.0, 2) if w else None, 'paused': '',
-            'cards': st_cards(hw.get('gpus'), uses), 'engines': engines, 'jobs': jobs, 'board': st_board('dell')}
+            'cards': st_cards(hw.get('gpus'), uses), 'engines': engines, 'jobs': jobs, 'board': st_board('dell'), 'parts': st_parts('dell')}
 
 
 def st_node(nid, live):
@@ -242,7 +252,8 @@ def st_node(nid, live):
     return {'id': nid, 'name': pc, 'label': label, 'online': online, 'cpu': hw.get('cpu'), 'temp': hw.get('cpu_temp'), 'on_battery': bool(hw.get('on_battery')),
             'w': w, 'a': round(w / 120.0, 2) if w else None,
             'paused': ('paused: %s' % why if why else 'paused (a program it pauses for is running)') if paused or why else '',
-            'cards': st_cards(hw.get('gpus'), uses), 'engines': st_engines(b), 'jobs': jobs, 'board': st_board(cb_pc(pc)) if 'cb_pc' in globals() else []}
+            'cards': st_cards(hw.get('gpus'), uses), 'engines': st_engines(b), 'jobs': jobs, 'board': st_board(cb_pc(pc)) if 'cb_pc' in globals() else [],
+            'parts': st_parts(cb_pc(pc)) if 'cb_pc' in globals() else None}
 
 
 _ST = {'at': 0.0, 'data': None, 'lock': threading.Lock()}
@@ -299,7 +310,8 @@ def st_text(s=None):
         for c in p.get('cards') or []:
             if c.get('use'): lines.append('  card %d %s: %s' % (c['n'], c['name'], c['use']))
         for h in p.get('board') or []:
-            if not h['panel_job']: lines.append('  held by %s (%s) until %s: %s' % (h['chat'], ', '.join(h['holds']), h['until'], h['doing']))
+            if not h['panel_job']: lines.append('  %s uses %s until %s: %s' % (h['chat'], ', '.join(h['holds']), h['until'], h['doing']))
+        if (p.get('parts') or {}).get('state') == 'partly': lines.append('  still free to book: %s' % ', '.join(p['parts']['free']))
     return '\n'.join(lines)
 
 
@@ -336,7 +348,7 @@ def st_compact():
             'pcs': [{'name': p.get('name'), 'label': p.get('label'), 'online': p.get('online'), 'paused': p.get('paused') or '', 'w': p.get('w'), 'a': p.get('a'),
                      'jobs': [{k: j.get(k) for k in keep} for j in (p.get('jobs') or [])[:12]], 'more': max(0, len(p.get('jobs') or []) - 12),
                      'also': (p.get('also') or [])[:4],       # Dec 8 (activity): wait loops, open editors, things left running
-                     'board': [h for h in (p.get('board') or []) if not h.get('panel_job')][:3]} for p in s['pcs']]}
+                     'board': [h for h in (p.get('board') or []) if not h.get('panel_job')][:3], 'parts': p.get('parts')} for p in s['pcs']]}
 
 
 _node_beat_before_status = node_beat
