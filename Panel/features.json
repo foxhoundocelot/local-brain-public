@@ -22,6 +22,8 @@
    "job": "small", "pages": [], "gb": 1, "install": {"kind": "models_page", "note": "Download a Qwen3-Embedding .gguf into models\\embed (Models page)."}, "check": "embed"},
   {"id": "reference", "title": "Reference library", "what": "Offline encyclopaedias, medical, repair and programming references for you and the AI (Kiwix).", "runs_on": "hub or the storage PC",
    "job": "reference", "pages": [], "gb": 0, "install": {"kind": "refpacks", "note": "Pick the packs you want (none are ticked)."}, "check": "reference"},
+  {"id": "staff", "title": "Staff", "what": "Your AI helpers as a team: hire an employee, give them a job, a brain and skills, read their reports in an Inbox and call meetings. A friendly layer over Agents, Board Rooms and Skills; on unless you switch it off.", "runs_on": "hub",
+   "job": "chat", "pages": ["staff"], "gb": 0, "install": {"kind": "none"}},
   {"id": "agents", "title": "Agents", "what": "Agents that split big jobs, run cluster jobs, take apart firmware and check each other. Every change waits for your Allow.", "runs_on": "hub",
    "job": "chat", "pages": ["agents"], "gb": 0, "install": {"kind": "none"}},
   {"id": "firmware", "title": "Firmware tools", "what": "Ghidra and the Firmware agent: identify and take apart firmware dumps from hardware you own.", "runs_on": "hub",
