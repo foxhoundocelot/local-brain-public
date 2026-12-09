@@ -1,0 +1,25 @@
+{
+ "id": "lore-room",
+ "name": "Writers' Room",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "A Board Room set up for story and world writing: one AI writes, one condenses and challenges it against your canon, the librarian keeps the facts. CANON brings your canon file into the room.",
+ "api": 2,
+ "app": "hub",
+ "default_on": "legacy",
+ "public": true,
+ "parts": [
+  "90x_room_say.py"
+ ],
+ "needs": {
+  "vram_gb": 0,
+  "engines": [],
+  "files": [],
+  "helpers": []
+ },
+ "permissions": [
+  "reads the canon files you pick (.md / .txt)",
+  "opens Board Rooms (paid seats only if you pick the paid writers)"
+ ],
+ "style": "home"
+}

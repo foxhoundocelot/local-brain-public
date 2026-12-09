@@ -409,8 +409,7 @@ SERVICES = [
     (r'Run-Queue\.ps1', 'the asset queue'), (r'Glia-Worker\.ps1', 'the Glia worker'), (r'Blend-Worker\.ps1', 'the Blender worker'),
     (r'mcp[_-]?server|[_-]mcp\b|[_-]mcp\.(py|js|exe)|\bmcp[\\/ ]|blender-mcp|modelcontextprotocol', 'an MCP server'),
     (r'bigbrain_ui\.py', 'the BigBrain window'), (r'ComfyUI.*[\\/ ]main\.py', 'ComfyUI'),
-    (r'_serve\.py|_srv\.py|[_-]server\.py|http\.server|[\\/ ]serve\.(py|js)\b', 'a small web server'),     # Dec 8: tripo_srv.py held the gate
-    (r'Sync-Assets\.ps1.* -watch\b', 'the asset sync'),      # Dec 8: its -Watch copy runs all day (a one-off sync is still a job)
+    (r'_serve\.py|http\.server|[\\/ ]serve\.(py|js)\b', 'a small web server'),
     (r'LibreHardwareMonitor', 'the hardware monitor'), (r'HW-Logger|GPU-Watch|Hardware-?Log', 'the hardware logger'),
     (r'Gemini-Mailbox', 'the Gemini mailbox'), (r'llama-server', 'a llama.cpp model server'),
     (r'Start-Panel\.ps1|Launch-All\.ps1|Neuron\.ps1', 'a Local-Brain starter'),
@@ -583,7 +582,6 @@ def describe(name, cmd, services=(), exe=''):
         if not script: return R('shell')
     subject = '%s %s %s %s' % (name, a[0] if a else '', exe or '', script)      # exe: where the program really is (python started as plain "python" from ComfyUI's folder)
     if n in ('powershell.exe', 'pwsh.exe', 'cmd.exe') and (inline or not script): subject = '%s %s' % (name, c)
-    elif script: subject += ' ' + ' '.join(x for x in rest if x.startswith('-'))     # switch names only (-Watch), never their values
     for rx, friendly in list(SERVICES) + [(x, '') for x in services if x]:
         try:
             if re.search(rx, subject, re.I): return R('service', friendly or (_nice(script) if script else re.sub(r'(?i)\.exe$', '', name)), _nice(script) if script else '')

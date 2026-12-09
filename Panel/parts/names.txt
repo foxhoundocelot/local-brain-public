@@ -1173,6 +1173,7 @@ _pl_script
 _pl_vision
 _pl_worker
 _plugin_default_on
+_plugin_room_say
 _plugin_static
 _power_clean
 _private_ip

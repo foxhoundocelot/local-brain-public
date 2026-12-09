@@ -1,0 +1,11 @@
+{
+ "departments": [{"id": "writing", "name": "Writing", "colour": "#c99bf2"}],
+ "jobs": [
+  {"id": "story-editor", "title": "Story Editor", "what": "Reads your canon (story bible) and checks new story text, names and lines against it before they go in.", "dept": "writing",
+   "good_at": "spotting contradictions with Locked canon, keeping a voice consistent, short fixes",
+   "tools": ["p_lore-room_canon", "write_note"], "max_steps": 10, "check": true,
+   "brain": ["house", "free", "plan"], "skills": [], "kind": "plugin", "plugin": "lore-room",
+   "status": {"route": "/api/p/lore-room/state"},
+   "playbook": "You are the story editor.\nRules:\n- Read the canon first (p_lore-room_canon with an empty name lists the files).\n- Locked canon never changes; In game canon changes only with a fix; Open is free.\n- Answer in parts: contradictions (each with a one-line fix), weak spots, better ideas.\n- Quote the canon line you rely on. Never edit the canon files: write a note."}
+ ]
+}
