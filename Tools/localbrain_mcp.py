@@ -12,6 +12,8 @@
 #   (llama.cpp, C:\LocalAI\mcp.json) can look but not queue work on the cluster.
 # v1.4 (Dec 4): voxel plans - voxel_plan_context, voxel_check_plan (every client); voxel_build_plan (LB_MCP_CLIENT=claude only).
 #   Antigravity writes a plan for the voxel parts-and-plans kit itself; Local-Brain's runner tool "voxplan" checks and builds it.
+# v1.5 (Dec 8): watch_video, video_eye_status (every client) - the local video eye (Tools\video_eye.py) watches a video on this
+#   PC's best free card and answers. Nothing leaves the PC. It books the card on the Callosum board while it runs.
 # No extra packages needed: plain Python 3, MCP over stdin/stdout (one JSON message per line).
 import json, os, sys, time, glob, urllib.request, urllib.parse
 
@@ -29,7 +31,7 @@ def log_call(tool, args, ok, text, secs):
         with open(CALL_LOG, 'a', encoding='utf-8') as f: f.write(json.dumps(rec) + '\n')
     except Exception: pass        # the one folder the chat AI may write files in
 PANEL = os.environ.get('LB_PANEL', 'http://127.0.0.1:8190')      # v1.2: a test hub on another port
-VERSION = '1.4'
+VERSION = '1.5'
 
 
 def inside(path):
@@ -163,6 +165,29 @@ def t_look_at_picture(a):
     return '%s\n(vision checker on the GTX 1660, %s s)' % (r.get('answer', ''), r.get('seconds'))
 
 
+def _eye():
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import video_eye
+    return video_eye
+
+
+def t_watch_video(a):
+    eye = _eye()
+    p = (a.get('path') or '').strip().strip('"')
+    if not os.path.isfile(p) or not inside(p): raise ValueError('Video not found inside %s: %s' % (ROOT, p))
+    try:
+        r = eye.ask(p, a.get('question') or 'What happens in this video? List anything that looks wrong or broken, with the second it happens.',
+                    float(a.get('start') or 0), float(a['length']) if a.get('length') else None, float(a.get('fps') or 1),
+                    model_id=a.get('model') or None, keep=bool(a.get('keep')))
+    except eye.EyeError as e:
+        raise RuntimeError(str(e))
+    return '%s\n(local video eye: %s on the %s, %d pictures at %s a second, %s s)' % (r['answer'], r['model'], r['card'], r['frames'], r['fps'], r['seconds'])
+
+
+def t_video_eye_status(a):
+    return _eye().status_text()
+
+
 def t_test_and_check(a):
     fbx = find_file(a.get('model'), ['_rigged.fbx', '_organic_rigged.fbx', '.fbx'])
     r = runner({'tool': 'unity_testscene', 'fbx': fbx}, 15)
@@ -242,6 +267,17 @@ TOOLS = [
     ('look_at_picture', 'Has the vision checker (small vision model on the GTX 1660) look at a picture and answer a question about it. Use it to judge renders and test-room screenshots.',
      S(path={'type': 'string', 'description': 'full path of a .png/.jpg inside C:\\LocalAI', '_req': True},
        question={'type': 'string', 'description': 'optional; default asks for problems and a VERDICT'}), t_look_at_picture),
+    ('watch_video', 'Local video eye: a video-capable AI on this PC (Qwen3.8 27B on the best free card) watches a video, or part of it, and answers '
+     'a question about it. Nothing leaves the PC. Times in the answer count from "start". About 1 minute to load, then about 1 minute per 30 s of video '
+     'at 1 picture a second. Long videos are thinned to at most 60 pictures: ask about a part (start/length) for detail.',
+     S(path={'type': 'string', 'description': 'full path of a video (.mp4/.mkv/.webm...) inside C:\\LocalAI', '_req': True},
+       question={'type': 'string', 'description': 'what to look for; default: what happens and anything that looks broken, with seconds'},
+       start={'type': 'number', 'description': 'seconds into the video to start (default 0)'},
+       length={'type': 'number', 'description': 'seconds to watch (default: to the end)'},
+       fps={'type': 'number', 'description': 'pictures a second to look at (default 1; 2-4 for quick things in a short part)'},
+       keep={'type': 'boolean', 'description': 'keep the model loaded for more questions (it unloads itself after 20 idle minutes)'}), t_watch_video),
+    ('video_eye_status', 'Local video eye: which video models are downloaded, which card it would use and how much memory is free, is it loaded.',
+     S(), t_video_eye_status),
     ('test_and_check', 'All in one: puts a rigged model in the Unity test room, then has the vision checker judge the screenshots. Returns Unity facts, the verdict and the screenshot paths.',
      S(model={'type': 'string', 'description': 'asset name or full path to a rigged .fbx', '_req': True}), t_test_and_check),
     ('workspace_list', 'Lists files in C:\\LocalAI\\Workspace (the only folder you may write in).',
