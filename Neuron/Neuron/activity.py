@@ -413,6 +413,11 @@ SERVICES = [
     (r'Sync-Assets\.ps1.* -watch\b', 'the asset sync'),      # Dec 8: its -Watch copy runs all day (a one-off sync is still a job)
     (r'LibreHardwareMonitor', 'the hardware monitor'), (r'HW-Logger|GPU-Watch|Hardware-?Log', 'the hardware logger'),
     (r'Gemini-Mailbox', 'the Gemini mailbox'), (r'llama-server', 'a llama.cpp model server'),
+    # Dec 9: other apps' own background helpers are never hub work. Adobe Creative Cloud starts its node.exe (js\main.js) at
+    # every sign-in and it runs for ever, so it held the update gate all evening. Any node.exe that ships inside an app's folder
+    # under Program Files (not a Node.js install) counts the same.
+    (r'Adobe Creative Cloud|[\\/]Adobe[\\/]', 'Adobe Creative Cloud (background)'),
+    (r'Program Files(?: \(x86\))?[\\/](?!nodejs[\\/])[^\\/]+[\\/](?:[^\\/]+[\\/])*node\.exe', "an app's own background helper"),
     (r'Start-Panel\.ps1|Launch-All\.ps1|Neuron\.ps1', 'a Local-Brain starter'),
 ]
 # who a parent process is, for "started by"
