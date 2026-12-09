@@ -144,6 +144,13 @@ body.redalert #dTop{border-left-color:#ff2233} body.redalert #dTop .ttl{color:#f
 #dWeek .we{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em} #dWeek .we i{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:middle}
 #dash{filter:brightness(1.25)}  /* 2.7.25 +10%, 2.7.27 +15% more: Owner wanted the board brighter */
 body.night #dash{filter:brightness(.5) sepia(.35) hue-rotate(-25deg) saturate(1.3)}
+/* 2.7.43 NEEDS YOU pop-up: LCARS card, amber/red flashing frame (steady and dimmed at night) */
+@keyframes nyFlash{0%,100%{border-color:#ff9900;box-shadow:0 0 0 .35em #ff990044,0 0 60px #000}50%{border-color:#ff3344;box-shadow:0 0 0 .35em #ff334466,0 0 60px #000}}
+#nyPop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9500;width:min(86vw,1100px);box-sizing:border-box;background:#10161d;border:.6em solid #ff9900;border-left:4.5em solid #ff9900;border-radius:1.2em 4em 4em 1.2em;padding:1.4em 2.2em;font-family:system-ui,sans-serif;animation:nyFlash 1s steps(2,jump-none) infinite;font-size:min(1.7vw,2.9vh)}
+#nyPop .nyH{color:#ff9900;font-weight:800;letter-spacing:.25em;font-size:1.3em}#nyPop .nyWho{font-weight:800;font-size:2.4em;line-height:1.1;margin-top:.15em}
+#nyPop .nyWhat{color:#fff;font-weight:700;font-size:2.1em;line-height:1.15;margin:.2em 0}#nyPop .nyWhere{color:#99ccff;font-size:1.35em}#nyPop .nyMore{color:#ffcc66;font-size:1.2em;margin-top:.3em}
+#nyPop button{margin-top:.8em;font-size:1.4em;padding:.45em 2.4em;border:0;border-radius:2em;background:#ff9900;color:#000;font-weight:800;letter-spacing:.1em}
+body.night #nyPop{animation:none;filter:brightness(.55)}
 </style>
 </head>
 <body>
@@ -600,7 +607,7 @@ function dPc(pc, k, GW) {
   return `<div class="pc" style="--lc:${lc}">${h}</div>`;
 }
 function dSide(st, gl, q) {
-  let h = dSleep() + dAsset(q) + dRunner() + dGemBox() + dWx() + dMail() + dPkgs() + dBackup();   // 2.7.32: the calendar + daily weather moved to the 7-day strip (dWeek)
+  let h = dNeedsYou() + dSleep() + dAsset(q) + dRunner() + dGemBox() + dWx() + dMail() + dPkgs() + dBackup();   // 2.7.32: the calendar + daily weather moved to the 7-day strip (dWeek)
   if (q && !q.error) { const J = q.jobs || [], live = J.filter(j => j.stage !== 'done'), rev = J.filter(j => j.stage === 'done' && !j.approved);
     const run = live.filter(j => !j.failed && j.stage !== 'waiting'), wait = live.filter(j => !j.failed && j.stage === 'waiting'), bad = live.filter(j => j.failed);
     h += `<div class="pc grow" style="--lc:#ffcc66"><h4>Asset queue${q.paused ? ' <span class="tWarm">paused</span>' : ''}</h4>
@@ -855,8 +862,7 @@ function trillWav() { if (TRILL) return TRILL;
   const b = new Uint8Array(d.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
   return (TRILL = btoa(bin)); }
 function wakeSay() { const t = hubNow().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-  if (LB.playClip) { try { LB.playClip(trillWav(), false); } catch (e) {} }
-  lbSpeak('The time is ' + t + '.', true); return t; }
+  playSlot('alarm').then(() => lbSpeak('The time is ' + t + '.', true)); return t; }
 function wakeAlarm(sl) {
   if (typeof panelScreen === 'function') panelScreen(true); if (LB.brightness) LB.brightness(1);
   wakeSay(); const say = setInterval(wakeSay, 60000);
@@ -873,6 +879,45 @@ function wakeAlarm(sl) {
   $('wkSnooze').onclick = () => { end(); setTimeout(() => { if (!sMark('wake' + sl.id) && !$('wakeUp')) wakeAlarm(sl); }, 5 * 60000); };
 }
 setInterval(sleepTick, 1000);
+// 2.7.43 (Owner): NEEDS YOU. The hub sends {on, name, n, items: [{id, src, title, where, age_s}], sounds} in every panel_poll:
+// everything waiting on his click (Claude asking for Allow, a Board Room tool ask, an agent task or Local Coder change, an update).
+// A NEW item: a pop-up card (who, what, where to answer; flashing LCARS frame) until he taps Got it or it is answered, plus the
+// needs_you sound and one short spoken line in Local-Brain's voice, again at most every 10 minutes while anything waits.
+// Asleep (his sleep plan, night mode): the card only, steady and dimmed, no sound and the screen is not woken.
+var NYD = null; const NYSEEN = {}, NYACK = {}; let NYSAID = 0;
+const NYSRC = {Claude: '#cc99ff', agy: '#4f8ff7', 'Local-Brain': '#ff9900'};
+const nyAge = s => s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min';
+function nyLine(it, n, name) { const who = it.src === 'Claude' ? 'Claude needs your approval' : it.src === 'agy' ? 'Gemini needs your approval' : 'Local-Brain needs you';
+  return (name ? name + ', ' : '') + who + (n > 1 ? '. ' + n + ' things are waiting.' : '.'); }
+function nyPopup(list) { let o = $('nyPop');
+  if (!o) { o = document.createElement('div'); o.id = 'nyPop'; document.body.appendChild(o); }
+  const f = list[list.length - 1];
+  o.innerHTML = `<div class="nyH">NEEDS YOU</div><div class="nyWho" style="color:${NYSRC[f.src] || '#ff9900'}">${esc(f.src)}</div><div class="nyWhat">${esc(f.title)}</div>`
+    + (f.where ? `<div class="nyWhere">Answer it: ${esc(f.where)}</div>` : '') + (list.length > 1 ? `<div class="nyMore">+${list.length - 1} more waiting (see the Needs you tile)</div>` : '') + '<button id="nyOk">Got it</button>';
+  $('nyOk').onclick = () => { list.forEach(i => { NYACK[i.id + '@' + i.since] = 1; }); o.remove(); };
+}
+function nyTick() {
+  const d = NYD; if (!d || !(S.kiosk || S.view_only)) return;
+  SNDM = d.sounds || {};
+  const nk = i => i.id + '@' + i.since;          // a new ask under the same id (same Claude window) has a new since: counts as new
+  const items = d.on ? (d.items || []) : [], ids = new Set(items.map(nk)), fresh = items.filter(i => !NYSEEN[nk(i)]);
+  items.forEach(i => { NYSEEN[nk(i)] = 1; });
+  Object.keys(NYSEEN).forEach(k => { if (!ids.has(k)) { delete NYSEEN[k]; delete NYACK[k]; } });
+  const show = items.filter(i => !NYACK[nk(i)]);
+  if (show.length) nyPopup(show); else if ($('nyPop')) $('nyPop').remove();
+  const now = Date.now();
+  if (fresh.length && !NIGHT && typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true);
+  if (items.length && !NIGHT && VCFG().on && ((fresh.length && now - NYSAID > 20000) || now - NYSAID >= 600000)) {
+    NYSAID = now; const f = fresh.length ? fresh[fresh.length - 1] : items[items.length - 1];
+    playSlot('needs_you').then(() => lbSpeak(nyLine(f, Math.max(items.length, d.n || 0), d.name), true)); }
+  const t = $('dNY'); if (t) { t.outerHTML = dNeedsYou(); if (typeof dashFit === 'function') dashFit(); }
+}
+function dNeedsYou() { const d = NYD; if (!d || !d.on) return '';
+  const it = (d.items || []).slice().reverse(), n = Math.max(d.n || 0, it.length);
+  if (!n) return '<div class="pc" id="dNY" style="--lc:#5fcf8c"><h4>Needs you</h4><div class="dk">All clear: nothing waits on you</div></div>';
+  return `<div class="pc" id="dNY" style="--lc:#ff3344"><h4>Needs you <span class="tHot">${n} waiting</span></h4>` + it.slice(0, 4).map(i =>
+    `<div class="ln"><span><b style="color:${NYSRC[i.src] || '#ff9900'}">${esc(i.src)}</b> ${esc(i.title)}</span><span class="dim">${nyAge(i.age_s || 0)}</span></div>${i.where ? `<div class="dk" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.where)}</div>` : ''}`).join('')
+    + (n > 4 ? `<div class="dk">+${n - 4} more</div>` : '') + '</div>'; }
 function dSleep() {
   const sl = SCHED && SCHED.sleep; if (!sl) return '';
   const now = Date.now();
@@ -889,13 +934,33 @@ function quietNow(c) { if (typeof NIGHT !== 'undefined' && NIGHT) return true;  
   c = c || VCFG(); const d = hubNow(), m = d.getHours() * 60 + d.getMinutes(), hm = x => { const p = String(x || '0:0').split(':'); return +p[0] * 60 + (+p[1] || 0); };
   const a = hm(c.from), b = hm(c.to); return a === b ? false : a < b ? m >= a && m < b : m >= a || m < b; }
 // 2.7.26: Local-Brain's own voice (made on the hub, Tools\lb_voice.py); the board's Android voice when the hub has none or does not answer
-async function lbSpeak(text, noTone) { text = String(text);
-  if (LB.playClip && PANEL_OK && PANEL_OK[0]) { try { const r = await req('voice', {text}); if (r && r.data && LB.playClip(r.data, !noTone)) return; } catch (e) {} }
-  if (LB.say) LB.say(text, true); }
+// 2.7.43 (Owner: "the beeps are a bit shrill"): no more of the board's own alert beep (Android ToneGenerator). Before a spoken line
+// the board plays a sound SLOT: the hub's Kiosk-Sounds\<slot>.wav/.mp3 when there is one (his LCARS pack), else a soft, low tone made here.
+// Slots: chime (before warnings), alert (critical), needs_you (Needs You), alarm (wake alarm).
+let SNDM = {}; const SNDC = {}, SOFT = {};
+async function sndGet(slot) { const m = SNDM[slot]; if (!m) return null; const c = SNDC[slot]; if (c && c.mt === m[1]) return c.data;
+  try { const r = await req('sound', {slot}); if (r && r.data) { SNDC[slot] = {mt: m[1], data: r.data}; return r.data; } } catch (e) {} return null; }
+function toneWav(notes, nl, amp, decay) { const sr = 22050, n = Math.round(sr * (notes.length * nl + 0.5)), d = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr; let v = 0;
+    notes.forEach((f, k) => { const a = t - k * nl; if (a >= 0) v += (Math.sin(2 * Math.PI * f * a) + 0.25 * Math.sin(4 * Math.PI * f * a)) * Math.exp(-a * decay) * Math.min(1, a * 60); });
+    d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * amp)) * 32767, true); }
+  const b = new Uint8Array(d.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return btoa(bin); }
+function softTone(slot) { if (slot === 'alarm') return trillWav();
+  return SOFT[slot] || (SOFT[slot] = slot === 'needs_you' ? toneWav([523, 659, 523], 0.17, 0.2, 5) : slot === 'alert' ? toneWav([392, 294], 0.22, 0.24, 4) : toneWav([440, 330], 0.15, 0.16, 6)); }
+async function playSlot(slot) { if (!LB.playClip) return false; const d = (await sndGet(slot)) || softTone(slot); try { return !!LB.playClip(d, false); } catch (e) { return false; } }
+async function lbSpeak(text, noTone, slot) { text = String(text); let v = null;
+  if (LB.playClip && PANEL_OK && PANEL_OK[0]) { try { const r = await req('voice', {text}); if (r && r.data) v = r.data; } catch (e) {} }
+  const toned = !noTone && await playSlot(slot || 'chime');
+  if (v && LB.playClip(v, false)) return;
+  if (LB.say) setTimeout(() => LB.say(text, false), toned ? 900 : 0); }   // Android's own voice is not in the clip queue: let the sound finish
 function voiceSay(text, force) { const c = VCFG(); if (!force && (!c.on || quietNow(c))) return false; lbSpeak(text); return true; }
 const ALR = {seen: null, hot: {}, crit: {}, failed: null, gfail: null, live: [], lost: 0};
 // critical warnings (a part at its critical temperature, or the board losing the hub for a minute) ignore quiet hours and the on/off switch and wake a dark screen
-function voiceCritical(text) { if (typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true); lbSpeak('Critical. ' + String(text)); }
+function voiceCritical(text) { if (typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true); lbSpeak('Critical. ' + String(text), false, 'alert'); }
 function dAlerts(pcs, q, gl) {
   const c = VCFG(), now = [], speak = [], critical = [];
   const first = ALR.seen === null, was = ALR.seen || {};
@@ -1462,6 +1527,7 @@ async function panelPoll() {
     if (ALR.lost >= 4 && $('dWarn')) $('dWarn').innerHTML = dRedAlert(true);
     hdr(false, 'OFFLINE'); panelBar(false, 'Not connected to ' + (S.hub || 'the hub') + ': ' + why + '. Check the board is on the home Wi-Fi. Trying again every 15 s.'); return; }
   if (r.sched) { SCHED = r.sched; sleepTick(); }     // 2.7.20: the hub's calendar + sleep plan
+  if (r.needs_you) { NYD = r.needs_you; try { nyTick(); } catch (e) {} }     // 2.7.43: Needs You
   ALR.lost = 0; hdr(true, S.hub + ' · online'); panelBar(true, 'Connected to ' + S.hub + ' · ' + hubNow().toLocaleTimeString());
   for (const c of r.cmds || []) {
     if (c.cmd === 'reload') { setTimeout(() => location.reload(), 300); return; }

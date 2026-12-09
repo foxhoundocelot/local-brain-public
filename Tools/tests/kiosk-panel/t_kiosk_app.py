@@ -161,12 +161,12 @@ with sync_playwright() as p:
     ok('G: still fits one screen', pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight"))
     pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: true, from: '00:00', to: '23:59', cpu: 75, gpu: 70})); ALR.hot = {}; drawDash()"); pg.wait_for_timeout(800)
     ok('G: quiet hours: nothing spoken', len([x for x in pg.evaluate('CALLS') if x[0] == 'say']) == 1 and 'quiet hours' in pg.inner_text('#dWarn'))
-    pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: false, from: '00:00', to: '23:59', cpu: 75, gpu: 70, cpuCrit: 77, gpuCrit: 99})); panelScreen(false); drawDash()"); pg.wait_for_timeout(800)
+    pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: false, from: '00:00', to: '23:59', cpu: 75, gpu: 70, cpuCrit: 77, gpuCrit: 99})); panelScreen(false); drawDash()"); pg.wait_for_timeout(1800)   # 2.7.43: the Android voice waits for the soft chime (~0.9 s)
     cs = [x[1] for x in pg.evaluate('CALLS') if x[0] == 'say']
     ok('G: critical breaks through quiet hours and voice-off, once, and wakes the screen', len(cs) == 2 and cs[1].startswith('Critical') and 'AM5' in cs[1] and pg.evaluate("PANEL_SCREEN") == 'on', cs[-1:])
     pg.evaluate("drawDash()"); pg.wait_for_timeout(800)
     ok('G: critical is not repeated every refresh', len([x for x in pg.evaluate('CALLS') if x[0] == 'say']) == 2)
-    pg.evaluate("show('settings')"); pg.wait_for_timeout(300); pg.click('#vTest'); pg.wait_for_timeout(300)
+    pg.evaluate("show('settings')"); pg.wait_for_timeout(300); pg.click('#vTest'); pg.wait_for_timeout(1400)
     ok('G: Test voice speaks even in quiet hours', any(x[0] == 'say' and 'test' in x[1] for x in pg.evaluate('CALLS')))
     pg.evaluate("show('status')"); pg.wait_for_timeout(900); pg.screenshot(path=str(HERE / 'kiosk-dash-warning.png')); c.close()
     # H: what each PC is doing (the hub's Status page) inside its own tile; an old hub without it keeps the old job lines
@@ -204,10 +204,10 @@ with sync_playwright() as p:
     # J: Local-Brain's own voice: the hub's clip plays; an old hub without it falls back to the board's Android voice
     for hv in ('1', ''):
         c = b.new_context(viewport={'width': 1920, 'height': 1080}); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto(url + '?kc=1&hv=' + hv); pg.wait_for_timeout(1500); pg.evaluate("CALLS.length = 0; voiceSay('Warning: test.', true)"); pg.wait_for_timeout(400)
+        pg.goto(url + '?kc=1&hv=' + hv); pg.wait_for_timeout(1500); pg.evaluate("CALLS.length = 0; voiceSay('Warning: test.', true)"); pg.wait_for_timeout(1400)
         k = [x[0] for x in pg.evaluate('CALLS')]
         if hv: ok('J: hub voice clip plays, Android voice stays quiet', 'clip' in k and 'say' not in k and ['request', 'voice'] in pg.evaluate('CALLS'), k)
-        else: ok('J: hub without a voice: the board speaks itself', 'say' in k and 'clip' not in k, k)
+        else: ok('J: hub without a voice: the board speaks itself (after the soft chime clip, 2.7.43)', 'say' in k and k.count('clip') <= 1 and k.index('say') > k.index('clip'), k)
         c.close()
     # K: night mode follows the hub's "asleep", not the board's own clock (2.7.29: the board went dim right after start)
     for sl, want in (('0', False), ('1', True)):
