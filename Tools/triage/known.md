@@ -1,0 +1,7 @@
+- Poll and "check back" tasks (names with "poll" in them, or lines saying "still running", "running True", "poll again") end with exit code 3 on purpose while the thing they watch is still going. The runner then logs "failed". That is not a failure: count it only if the same task polls for hours with no "done".
+- "Local-Brain is handing over to its new copy; send again in a moment" happens during a Local-Brain restart. Harmless unless it goes on for more than a few minutes.
+- "ConnectionAbortedError 10053" on the node or phone door is a phone or PC dropping its connection (sleep, Wi-Fi). Harmless unless it is hundreds an hour.
+- "FullyQualifiedErrorId : NativeCommandError" in the asset queue log is PowerShell printing a program's normal progress text as red. Look at the lines around it ("FAILED", "timed out") to know if a job really failed.
+- "errors logged this session: 0" is a good result, not an error.
+- A Unity test-cam line ("shot ... (test cam)") after "failed exit 3" is a test still taking pictures, not a crash.
+- Edit this file when the morning list gets something wrong: one line per fact, plain words.

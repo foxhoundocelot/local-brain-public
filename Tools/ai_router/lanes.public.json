@@ -1,0 +1,294 @@
+{
+ "_about": "AI router lanes (Tools\\ai_router\\ai_router.py). Each lane is one AI tool. Caps are guesses from the providers' pages (Dec 2026) - change them here when a provider changes them. The router also learns from real 'too many requests' answers and from rate-limit headers, so a wrong cap costs one failed call, not a stuck job. No keys in this file: a lane names where its key is (an environment variable or a file name in C:\\LocalAI\\Keys). (Public copy: plain names, no house PCs.)",
+ "alert_levels": [
+  75,
+  90
+ ],
+ "reserve_pct": 3,
+ "lanes": [
+  {
+   "id": "gemma-api",
+   "name": "Gemma 4 31B (Gemini API, free key)",
+   "kind": "api",
+   "style": "gemini",
+   "model": "gemma-4-31b-it",
+   "base": "https://generativelanguage.googleapis.com/v1beta",
+   "key": {
+    "env": "GEMINI_API_KEY",
+    "file": "gemini-api-key.txt"
+   },
+   "caps": {
+    "rpm": 12,
+    "rpd": 14400
+   },
+   "reset": "pacific",
+   "vision": true,
+   "leaves_house": true,
+   "good_at": [
+    "vision stills",
+    "quick",
+    "long text"
+   ]
+  },
+  {
+   "id": "groq",
+   "name": "Groq (free tier)",
+   "kind": "api",
+   "style": "openai",
+   "model": "openai/gpt-oss-120b",
+   "base": "https://api.groq.com/openai/v1",
+   "key": {
+    "env": "LB_KEY_GROQ",
+    "file": "groq-api-key.txt"
+   },
+   "caps": {
+    "rpm": 30,
+    "rpd": 1000,
+    "tpd": 200000
+   },
+   "reset": "utc",
+   "vision": false,
+   "leaves_house": true,
+   "good_at": [
+    "quick",
+    "judge"
+   ]
+  },
+  {
+   "id": "cerebras",
+   "name": "Cerebras",
+   "kind": "api",
+   "style": "openai",
+   "model": "gpt-oss-120b",
+   "base": "https://api.cerebras.ai/v1",
+   "key": {
+    "env": "LB_KEY_CEREBRAS",
+    "file": "cerebras-api-key.txt"
+   },
+   "caps": {
+    "rpm": 5,
+    "tpd": 1000000
+   },
+   "reset": "utc",
+   "vision": false,
+   "leaves_house": true,
+   "good_at": [
+    "quick",
+    "judge",
+    "long text"
+   ]
+  },
+  {
+   "id": "nvidia",
+   "name": "NVIDIA build (free credits)",
+   "kind": "api",
+   "style": "openai",
+   "model": "nvidia/llama-3.3-nemotron-super-49b-v1.5",
+   "base": "https://integrate.api.nvidia.com/v1",
+   "key": {
+    "env": "LB_KEY_NVIDIA",
+    "file": "nvidia-api-key.txt"
+   },
+   "caps": {
+    "rpm": 40
+   },
+   "reset": "utc",
+   "vision": false,
+   "leaves_house": true,
+   "good_at": [
+    "deep",
+    "code"
+   ]
+  },
+  {
+   "id": "openrouter",
+   "name": "OpenRouter (free models)",
+   "kind": "api",
+   "style": "openai",
+   "model": "openrouter/free",
+   "base": "https://openrouter.ai/api/v1",
+   "key": {
+    "env": "LB_KEY_OPENROUTER",
+    "file": "openrouter-api-key.txt"
+   },
+   "caps": {
+    "rpm": 20,
+    "rpd": 50
+   },
+   "reset": "utc",
+   "vision": false,
+   "leaves_house": true,
+   "good_at": [
+    "deep",
+    "code"
+   ]
+  },
+  {
+   "id": "agy",
+   "name": "Gemini through agy (Google AI plan)",
+   "kind": "plan",
+   "style": "agy",
+   "caps": {},
+   "reset": "agy",
+   "vision": true,
+   "video": true,
+   "leaves_house": true,
+   "good_at": [
+    "video clips",
+    "vision stills",
+    "deep"
+   ]
+  },
+  {
+   "id": "video-eye",
+   "name": "Video eye (local video model on a big GPU)",
+   "kind": "local",
+   "style": "video-eye",
+   "base": "http://127.0.0.1:8087",
+   "gpu": "hub:gpu",
+   "vision": true,
+   "video": true,
+   "leaves_house": false,
+   "good_at": [
+    "vision stills",
+    "video clips"
+   ]
+  },
+  {
+   "id": "vision-local",
+   "name": "Local vision server (KC_VISION_URL)",
+   "kind": "local",
+   "style": "openai",
+   "base_env": "KC_VISION_URL",
+   "vision": true,
+   "leaves_house": false,
+   "good_at": [
+    "vision stills"
+   ]
+  },
+  {
+   "id": "local-chat",
+   "name": "Local chat AI (this PC)",
+   "kind": "local",
+   "style": "openai",
+   "base": "http://127.0.0.1:8080/v1",
+   "model": "local",
+   "vision": false,
+   "leaves_house": false,
+   "good_at": [
+    "quick",
+    "judge",
+    "bulk"
+   ]
+  },
+  {
+   "id": "am5-chat",
+   "name": "Second PC chat model (LB_AM5_CHAT_URL)",
+   "kind": "local",
+   "style": "openai",
+   "base_env": "LB_AM5_CHAT_URL",
+   "vision": false,
+   "leaves_house": false,
+   "good_at": [
+    "bulk",
+    "quick",
+    "code"
+   ]
+  },
+  {
+   "id": "gemini-api-paid",
+   "name": "Gemini API (paid credits, Local-Brain only)",
+   "kind": "watch",
+   "style": "none",
+   "watch": "gemini_api_spend",
+   "budget_usd": 9.5,
+   "leaves_house": true,
+   "note": "Paid. The router never calls it; it only shows the month's spend against the $9.50 guard."
+  },
+  {
+   "id": "claude",
+   "name": "Claude (paid, Local-Brain only)",
+   "kind": "watch",
+   "style": "none",
+   "watch": "panel_provider:claude",
+   "leaves_house": true,
+   "note": "Paid. The router never calls it; it only shows today's use."
+  }
+ ],
+ "jobs": {
+  "vision-stills": {
+   "order": [
+    "gemma-api",
+    "video-eye",
+    "vision-local",
+    "agy"
+   ],
+   "needs": "vision",
+   "why": "sheets of stills: the free Gemma key first, then the local video model, then a smaller local one, agy last (save the plan for clips)"
+  },
+  "video-clip": {
+   "order": [
+    "agy",
+    "video-eye"
+   ],
+   "needs": "video",
+   "why": "real video: only agy Gemini and the video eye can watch clips"
+  },
+  "quick": {
+   "order": [
+    "groq",
+    "cerebras",
+    "local-chat",
+    "am5-chat",
+    "gemma-api"
+   ],
+   "why": "short answers: the fastest free services, then local"
+  },
+  "judge": {
+   "order": [
+    "groq",
+    "cerebras",
+    "local-chat",
+    "am5-chat"
+   ],
+   "why": "yes / no and scoring: small fast models are enough"
+  },
+  "code": {
+   "order": [
+    "nvidia",
+    "openrouter",
+    "am5-chat",
+    "local-chat"
+   ],
+   "why": "code: the biggest free models first"
+  },
+  "deep": {
+   "order": [
+    "nvidia",
+    "openrouter",
+    "gemma-api",
+    "cerebras",
+    "local-chat"
+   ],
+   "why": "long or hard thinking: the biggest models first"
+  },
+  "long-text": {
+   "order": [
+    "cerebras",
+    "gemma-api",
+    "nvidia",
+    "local-chat"
+   ],
+   "why": "lots of text in: the ones with the biggest daily token allowance"
+  },
+  "bulk": {
+   "order": [
+    "local-chat",
+    "am5-chat",
+    "cerebras",
+    "groq"
+   ],
+   "why": "many jobs / overnight: local first so free quota is saved for the day"
+  }
+ }
+}

@@ -1,0 +1,13 @@
+{
+  "_about": "What the nightly self-triage reads (Tools\\triage\\nightly_triage.py). Paths are inside the Local-Brain folder, so this file works on any install. kind: log = a text log with a time at the start of each line; folder = one file per failed thing; json_runs = test-run result files; windows_crashes = Windows' own crash records. 'match' and 'skip' are optional patterns (ignore case). Set \"off\": true to leave one out. Never list Keys or the settings files: they are refused anyway.",
+  "sources": [
+    {"id": "panel",          "kind": "log", "path": "Logs/panel/panel.log", "skip": "poll again|still running"},
+    {"id": "runner",         "kind": "log", "path": "Logs/panel/runner.log", "match": "fail|error|exit [1-9]|timed out|traceback|crash", "skip": "^\\S+ \\S+\\s+start "},
+    {"id": "hub-commands",   "kind": "log", "path": "Logs/panel/hub-commands.log"},
+    {"id": "agents",         "kind": "log", "path": "Logs/panel/agents.log"},
+    {"id": "asset-queue",    "kind": "log", "path": "Queue/Queue-Log.txt", "match": "failed|timed out|build failed|error|out of memory|skipped"},
+    {"id": "failed-tasks",   "kind": "folder", "path": "Claude-Tasks/in/failed", "label": "hub runner task failed"},
+    {"id": "test-runs",      "kind": "json_runs", "path": "Logs/test-loop/runs/**/*.json"},
+    {"id": "windows",        "kind": "windows_crashes"}
+  ]
+}

@@ -99,6 +99,11 @@ if (Test-Path "$Root\Tools\Reference\zim_search.py") { Copy-List "$Root\Tools\Re
 # Dec 8: the Callosum board (89zzzz_callosum.py and every chat use it); its PC tables now come from site.json
 # (cluster.callosum_parts), so the file names no PC
 Copy-List "$Root\Tools" "$P\Tools" @('callosum.py')
+# Dec 8: AI router + overnight check + owner's rules (all read-only, local models first)
+if (Test-Path "$Root\Tools\ai_router") { Copy-List "$Root\Tools\ai_router" "$P\Tools\ai_router" @('*.py', '*.bat', 'README.md')
+    Copy-Item "$Root\Tools\ai_router\lanes.public.json" "$P\Tools\ai_router\lanes.json" -Force }   # plain names, no house PCs
+if (Test-Path "$Root\Tools\triage") { Copy-List "$Root\Tools\triage" "$P\Tools\triage" @('*.py', 'sources.json', 'known.md', '*.bat', 'README.md') }
+if (Test-Path "$Root\Tools\taste") { Copy-List "$Root\Tools\taste" "$P\Tools\taste" @('*.py', '*.bat') }
 # Dec 8: BigBrain (Thoth, gpt-oss-120b) is a public feature (owner's answer); 89zr_bigbrain.py runs it. The owner's name, the
 # hub's board name and the root come from site.json / its own place; no logs or caches are copied
 if (Test-Path "$Root\Tools\BigBrain") { robocopy "$Root\Tools\BigBrain" "$P\Tools\BigBrain" /E /XD __pycache__ logs /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null }
