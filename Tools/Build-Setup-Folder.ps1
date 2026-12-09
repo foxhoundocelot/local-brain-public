@@ -50,6 +50,7 @@ Copy-List "$Root\Panel\parts" "$P\Panel\parts" @('*.py', 'names.txt')
 # Dec 8: '*.svg' and '*.png' taken off this list: Panel\ui has none (LISTED BUT NOT FOUND). If a picture is added there and the
 # page names it, build_parity.py reports it as missing.
 Copy-List "$Root\Panel\ui" "$P\Panel\ui" @('*.js', '*.css')
+if (Test-Path "$Root\Panel\staff") { robocopy "$Root\Panel\staff" "$P\Panel\staff" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null }   # Staff tab job templates
 # Dec 8: the Code page's terminal (90d_code.py line 162) loads ui\xterm\xterm.js, xterm.css and addon-fit.js; Copy-List takes no subfolders
 if (Test-Path "$Root\Panel\ui\xterm") { robocopy "$Root\Panel\ui\xterm" "$P\Panel\ui\xterm" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null }
 if (Test-Path "$Root\Panel\plugins") { robocopy "$Root\Panel\plugins" "$P\Panel\plugins" /E /XD __pycache__ /NFL /NDL /NJH /NJS /NP | Out-Null }

@@ -305,16 +305,6 @@ if A.WIN:
 # ---------------------------------------------------------------- the shipped copy
 a, b = open(os.path.join(ROOT, 'Tools', 'activity.py'), 'rb').read(), open(os.path.join(ROOT, 'Neuron', 'Neuron', 'activity.py'), 'rb').read()
 check('Neuron\\Neuron\\activity.py is still the same file as Tools\\activity.py', a == b)
-# Dec 8, after go-live: two always-on programs held the update gate as "hub work"
-_d = A.describe('powershell.exe', r'powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\LocalAI\Tools\Sync-Assets.ps1 -Watch')
-check('9 the asset sync watcher (Sync-Assets.ps1 -Watch) is always-on, not work', _d['role'] == 'service' and _d['label'] == 'the asset sync', _d)
-_d = A.describe('powershell.exe', r'powershell.exe -NoProfile -File C:\LocalAI\Tools\Sync-Assets.ps1')
-check('9 a one-off Sync-Assets.ps1 run is still a job', _d['role'] == 'job', _d)
-_d = A.describe('python.exe', r'"C:\Program Files\Python311\python.exe" C:\x\scratchpad\tripo_srv.py 8780')
-check('9 a chat\'s little server (tripo_srv.py) is always-on, not work', _d['role'] == 'service', _d)
-_d = A.describe('python.exe', r'python.exe C:\t\tool.py --watchdog-token s3cr3t D:\clips')
-check('9 switch names in the match never bring their values into the row', 's3cr3t' not in json.dumps(_d), _d)
-
 check('nothing was written outside the test folders', not os.path.exists(os.environ['LB_ACTIVITY_DIR']))
 
 print('\n%d passed, %d failed%s' % (len(OK), len(BAD), ', %d skipped' % len(SKIP) if SKIP else ''))

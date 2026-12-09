@@ -73,7 +73,7 @@
   // A tab that is open always shows, even inside a shut MORE. A tab in no list (a new add-on) lands in OTHER, which is never folded.
   const GROUPS = [
     ['MAKE', '#FF9900', ['make', 'queue', 'engines3d', 'cards', 'projects', 'code', 'studio', 'pictures']],
-    ['TALK', '#CC99CC', ['chat', 'room', 'handoffs', 'agents', 'memory', 'skills']],
+    ['TALK', '#CC99CC', ['chat', 'room', 'staff', 'handoffs', 'agents', 'memory', 'skills']],
     ['CLUSTER', '#99CCFF', ['neurons', 'status', 'services', 'jobs', 'files', 'pchelp', 'models', 'browser']],
     ['WATCH', '#FFCC99', ['tokens', 'usage', 'aitools']],
     ['OTHER', '#FF2BD6', []],
