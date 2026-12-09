@@ -31,6 +31,24 @@ GLIA_CAPS = J(GLIA_DIR, 'caps.json')
 GLIA_PACKS = J(GLIA_DIR, 'packs')
 GLIA_LOG = J(LOGS, 'glia-jobs.jsonl')
 GLIA_RUNNERS = ('test-hello', 'blender-script', 'blender-render', 'ffmpeg-stitch')   # must match the switch in Tools\Glia-Worker.ps1
+# Dec 8 (glia-plugins): more runners without touching the worker's switch: Tools\Glia-Runners\<runner>.ps1 defines
+# Run-Plugin($jj, $out) and returns an exit code; every Tools\Glia-Runners\<runner>.* file travels in the pack (tools\runners\).
+# A part may add job.json fields for its runner: GLIA_PACK_HOOKS[runner] = fn(part, job, jj, zipfile, pc).
+GLIA_PLUGIN_DIR = J(TOOLS, 'Glia-Runners')
+if not os.path.isdir(GLIA_PLUGIN_DIR) and os.path.isdir(J(HERE, '..', 'Tools', 'Glia-Runners')):   # tests / smoke: a throw-away root
+    GLIA_PLUGIN_DIR = os.path.abspath(J(HERE, '..', 'Tools', 'Glia-Runners'))
+GLIA_PACK_HOOKS = globals().setdefault('GLIA_PACK_HOOKS', {})
+
+
+def glia_runner_names():
+    """the built-in runners + every plugin runner file in Tools\\Glia-Runners"""
+    extra = []
+    for f in sorted(glob.glob(J(GLIA_PLUGIN_DIR, '*.ps1'))):
+        n = os.path.splitext(os.path.basename(f))[0]
+        if re.match(r'^[a-z0-9][a-z0-9-]{0,40}$', n) and n not in GLIA_RUNNERS: extra.append(n)
+    return tuple(GLIA_RUNNERS) + tuple(extra)
+
+
 GLIA_MAX_PARTS = 60
 # PC -> card name words Glia GPU parts may use (the rest stay for chat / pictures); change on the Jobs page (Limits and power)
 # repo split (Nov 30): this cluster's PCs live in site.json (cluster.glia_gpu / glia_watts / glia_hours / glia_out), not in the code
@@ -177,7 +195,7 @@ def glia_recipes():
     for f in sorted(glob.glob(J(GLIA_RECIPES, '*.json'))):
         r = load_json(f, None)
         kind = os.path.splitext(os.path.basename(f))[0]
-        if not isinstance(r, dict) or r.get('runner') not in GLIA_RUNNERS or not re.match(r'^[a-z0-9][a-z0-9-]{0,40}$', kind):
+        if not isinstance(r, dict) or r.get('runner') not in glia_runner_names() or not re.match(r'^[a-z0-9][a-z0-9-]{0,40}$', kind):
             bad.append(os.path.basename(f)); continue
         r = dict(r, kind=kind)
         r['needs'] = [t for t in (r.get('needs') or []) if t in GLIA_TOOLS]
@@ -451,7 +469,7 @@ def glia_submit(req, by='page'):
         ver = glia_pick_ver() if str(params['version']).lower() == 'auto' else _glia_mm(params['version'])
     heat = 'gpu' if params.get('device') == 'gpu' else rec['heat']
     jn = rec.get('join') if isinstance(rec.get('join'), dict) else None
-    if jn and (jn.get('runner') not in GLIA_RUNNERS or (jn.get('param') and str(params.get(jn['param'], 'yes')) != 'yes')): jn = None
+    if jn and (jn.get('runner') not in glia_runner_names() or (jn.get('param') and str(params.get(jn['param'], 'yes')) != 'yes')): jn = None
     t = time.time()
     jid = 'g%s-%s' % (time.strftime('%m%d-%H%M%S'), secrets.token_hex(2))
     title = re.sub(r'[\x00-\x1f]', '', str(req.get('title') or rec.get('title') or kind))[:80]
@@ -615,10 +633,15 @@ def glia_pack(part, job, token, pc=''):
             jj.update(frames=job.get('frames'), frames_dir=fdir if fdir.startswith('\\\\') else '')
             if not jj['frames_dir']:                                      # the share was down: the frames travel in the pack
                 for f in sorted(glob.glob(J(fdir, 'frame_*.png'))): z.write(f, 'in/frames/' + os.path.basename(f), zipfile.ZIP_STORED)
+        if runner not in GLIA_RUNNERS:                                    # a plugin runner: its files ride along
+            for f in sorted(glob.glob(J(GLIA_PLUGIN_DIR, runner + '.*'))):
+                if os.path.isfile(f): z.write(f, 'tools/runners/' + os.path.basename(f))
         use = 'join' if part.get('role') == 'join' else 'parts'
         jj['files'] = [dict({k: f[k] for k in ('key', 'name', 'mode', 'size', 'cache')}, **({'src': f['path']} if f['mode'] == 'share' else {}))
                        for f in (job.get('files') or {}).values() if f.get('use', 'parts') == use]
         for f in part['inputs']: z.write(f, 'in/' + os.path.basename(f))
+        hook = GLIA_PACK_HOOKS.get(runner)                               # after 'files': a hook may read or add to them
+        if hook: hook(part, job, jj, z, pc)
         z.writestr('job.json', json.dumps(jj))
     return path
 
@@ -672,8 +695,9 @@ def glia_handout(pid, token):
         pj = glia_part_job(p)
         pack = glia_pack(p, pj, token, name)
         with GL['lock']: p['pack'] = pack
-        blender = glia_blender(name, pj.get('blender_ver') or '') if pj['runner'] in ('blender-script', 'blender-render') else ''
-        ffmpeg = (caps.get('ffmpeg') or '') if pj['runner'] == 'ffmpeg-stitch' else ''
+        plug = pj['runner'] not in GLIA_RUNNERS                          # Dec 8: plugin runners get the tools their recipe needs
+        blender = glia_blender(name, pj.get('blender_ver') or '') if pj['runner'] in ('blender-script', 'blender-render') or (plug and 'blender' in (pj.get('needs') or [])) else ''
+        ffmpeg = (caps.get('ffmpeg') or '') if pj['runner'] == 'ffmpeg-stitch' or (plug and 'ffmpeg' in (pj.get('needs') or [])) else ''
         r = node_run(name, glia_start_ps(caps['base'], token, _bh_my_ip(NODES[nid]['ip']), blender, bh_limits(name)['threads'], ffmpeg), 300, 330)
         if not r.get('ok'): raise RuntimeError((r.get('out') or r.get('note') or r.get('error') or 'no answer')[-300:])
         with GL['lock']:

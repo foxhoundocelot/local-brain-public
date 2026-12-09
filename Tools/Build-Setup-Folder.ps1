@@ -104,6 +104,8 @@ Copy-List "$Root\Tools" "$P\Tools" @('callosum.py')
 if (Test-Path "$Root\Tools\BigBrain") { robocopy "$Root\Tools\BigBrain" "$P\Tools\BigBrain" /E /XD __pycache__ logs /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null }
 # HELD (DECISIONS.md, ASK) - take the # off only after a look: scripted (two of the owner's own prop scripts, examples or not?)
 # Copy-List "$Root\Tools\scripted" "$P\Tools\scripted" @('*.py')
+# Dec 8 (code-checks): the Code Inspector on the Jobs page (94wf_codechecks.py) runs code_checks.py; the two .bat files are its by-hand run and installer
+Copy-List "$Root\Tools" "$P\Tools" @('code_checks.py', 'Run-Code-Checks.bat', 'Install-Code-Check-Tools.bat')
 # NOT shipped on purpose (all in build-private.txt): plan_usage.py, Brainstem-Approvals.bat, Build-Release.ps1, repo_split_site.py,
 # Tools\Unity, Tools\Old (owner only); ffmpeg, whisper, Ghidra, LibreHardwareMonitor, aria2 (other people's programs: an install
 # downloads its own).
