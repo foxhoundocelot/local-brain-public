@@ -411,6 +411,7 @@ def ug_request(kind, what, branch=''):
             raise RuntimeError('A merge of %s is already waiting. Cancel it first.' % p['branch'])
         UG['pending'] = {'kind': kind, 'what': what, 'branch': branch, 'since': time.time(), 'at': time.strftime('%H:%M')}
         UG['error'] = ''
+    ug_pending_save()
     own, holds = ug_blockers()
     if not own and not holds: return '%s: going in now.' % what
     return '%s: waits for %s.' % (what, ', '.join((holds + own)[:4]))
@@ -454,6 +455,7 @@ def ug_merge(branch):
 def ug_act(p):
     """the gate is open: do what was waiting"""
     kind = p['kind']
+    if kind != 'merge': ug_pending_save(None)            # round 1: it goes in now, so it is no longer waiting (a merge writes its own mark)
     if kind == 'release':
         UG['state'] = 'release swapping'; return          # the release updater's own thread carries on (update_gate_wait returns)
     how = ug_acting_enter()
@@ -468,11 +470,13 @@ def ug_act(p):
 def _ug_act_run(p, kind):
     if kind == 'merge':
         UG['state'] = 'merging'
+        ug_pending_save(dict(p, phase='merging'))          # k8s round 1: a crash in the next seconds is shown as "cut off", never guessed at
         try:
             if not ug_merge(p['branch']):
-                ug_say('%s had nothing new; no restart needed' % p['branch']); UG['state'] = 'idle'; return
+                ug_pending_save(None); ug_say('%s had nothing new; no restart needed' % p['branch']); UG['state'] = 'idle'; return
         except Exception as e:
-            UG['error'] = str(e)[:600]; ug_say('merge refused: %s' % UG['error']); UG['state'] = 'idle'; return
+            ug_pending_save(None); UG['error'] = str(e)[:600]; ug_say('merge refused: %s' % UG['error']); UG['state'] = 'idle'; return
+        ug_pending_save(None)                               # merged: what is left is the handoff, and a crash there just runs the new code
     try: ug_handoff(p['what'])          # returns only when it did NOT hand over (a handoff that worked exits this process)
     finally:
         if UG['state'] in ('merging', 'handing over'): UG['state'] = 'idle'
@@ -529,6 +533,8 @@ def ug_loop():
     while True:
         try: ug_tick()
         except Exception as e: UG['error'] = 'gate: %s' % str(e)[:300]; plog('update gate tick: %r' % e)
+        try: ug_pending_save()
+        except Exception as e: plog('update gate: the to-do file could not be saved: %r' % e)
         time.sleep(0.5 if UG_TEST else 5)
 
 
@@ -557,6 +563,104 @@ def update_gate_wait(what, poll=5):
         time.sleep(poll)
 
 
+# ---------------------------------------------------------------- 6b. crash-proof to-do list (k8s ideas round 1, Dec 8 2026)
+# The Dell bluescreened on Dec 8 and the merge that was queued at the gate was simply gone: UG['pending'] lived in memory only.
+# Now the gate's waiting item is also in Logs\panel\gate-pending.json (temp file + rename, refreshed every ~60 s while it waits
+# so the file says when Local-Brain was last alive) and the file goes when nothing waits. As this part loads:
+#   - a queued merge is queued again: "Merge X (picked up again after a crash at 14:02)";
+#   - a merge that was MID-WAY (the 'merging' mark, written just before git merge runs) is NOT guessed at: a red line "the merge
+#     of X was cut off, press Check". Check looks at git: still half done = says so; else says whether X is in or not;
+#   - a waiting restart / disk update / release restart: the restart since has done it (one log line); a waiting release update:
+#     it was cut off before it changed a file and the updater tries again on its next check.
+UG_PENDING_FILE = J(PLOGS, 'gate-pending.json')
+UG_PENDING_KEYS = ('kind', 'what', 'branch', 'since', 'at', 'auto', 'picked_up', 'phase')
+_UG_SAVED = {'text': None, 'at': 0.0, 'lock': threading.RLock(), 'merging': False}
+
+
+def _ug_write_atomic(path, data):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = '%s.%d-%d.tmp' % (path, os.getpid(), threading.get_ident())
+    with open(tmp, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(data, indent=1)); f.flush()
+        try: os.fsync(f.fileno())
+        except OSError: pass
+    os.replace(tmp, path)
+
+
+def ug_pending_save(rec=Ellipsis):
+    """rec: Ellipsis = what UG['pending'] is now (skipped while a merge runs: its 'merging' mark stays); None = nothing waits;
+    a dict = exactly that (the 'merging' mark). A cut-off merge waiting for Check is always kept in the file."""
+    with _UG_SAVED['lock']:                                # review: the state check and the read under the same lock as the write
+        if rec is Ellipsis:
+            if UG['state'] == 'merging' or _UG_SAVED.get('merging'): return
+            with UG['lock']: rec = UG['pending']
+        elif isinstance(rec, dict) and rec.get('phase') == 'merging': _UG_SAVED['merging'] = True
+        else: _UG_SAVED['merging'] = False
+        rec = {k: rec.get(k) for k in UG_PENDING_KEYS if k in rec} if isinstance(rec, dict) else None
+        cut = UG.get('cutoff') if isinstance(UG.get('cutoff'), dict) else None
+        if not rec and not cut:
+            if _UG_SAVED['text'] != '' or os.path.exists(UG_PENDING_FILE):
+                try: os.remove(UG_PENDING_FILE)
+                except FileNotFoundError: pass
+                _UG_SAVED.update(text='', at=time.time())
+            return
+        text = json.dumps({'pending': rec, 'cutoff': cut}, sort_keys=True)
+        if text == _UG_SAVED['text'] and time.time() - _UG_SAVED['at'] < 60: return
+        _ug_write_atomic(UG_PENDING_FILE, {'pending': rec, 'cutoff': cut, 'alive': time.time(), 'pid': os.getpid(),
+                                           'alive_at': time.strftime('%Y-%m-%d %H:%M:%S')})
+        _UG_SAVED.update(text=text, at=time.time())
+
+
+def ug_pending_restore():
+    """as this part loads: take back what the copy before this one left waiting (see the note above)"""
+    d = load_json(UG_PENDING_FILE, None)
+    if not isinstance(d, dict) or d.get('pid') == os.getpid(): return
+    how = 'a restart' if re.match(r'^[0-9a-f]{12}$', _ug_argv('--handoff') or '') else 'a crash'
+    try: t = time.strftime('%H:%M', time.localtime(float(d.get('alive') or 0) or os.path.getmtime(UG_PENDING_FILE)))
+    except (TypeError, ValueError, OSError): t = '?'
+    p = d.get('pending') if isinstance(d.get('pending'), dict) else None
+    cut = d.get('cutoff') if isinstance(d.get('cutoff'), dict) else None
+    if p and p.get('phase') == 'merging':
+        cut, p = dict(p, stopped=t, how=how), None
+    if cut:
+        UG['cutoff'] = cut
+        UG['error'] = ('The merge of %s was cut off: Local-Brain stopped at %s while it ran (%s). Nothing was guessed or tried again. '
+                       'Press Check: it looks at git and says what to do.' % (cut.get('branch') or '?', cut.get('stopped') or t, cut.get('how') or how))
+        ug_say('MERGE CUT OFF: %s (stopped at %s)' % (cut.get('branch') or '?', cut.get('stopped') or t))
+    if p:
+        k, br = p.get('kind'), str(p.get('branch') or '')
+        if k == 'merge' and re.match(r'^[A-Za-z0-9][A-Za-z0-9._/\-]{0,100}$', br) and '..' not in br:
+            note = 'picked up again after %s at %s' % (how, t)
+            with UG['lock']:
+                if not UG['pending']:
+                    UG['pending'] = {'kind': 'merge', 'what': 'Merge %s (%s)' % (br, note), 'branch': br, 'since': time.time(),
+                                     'at': time.strftime('%H:%M'), 'picked_up': note}
+            ug_say('Merge %s: %s' % (br, note))
+        elif k == 'release':
+            ug_say('%s was cut off at %s before it changed any file; the updater tries again on its next check' % (p.get('what') or 'the release update', t))
+        else:
+            ug_say('%s was waiting when Local-Brain stopped at %s; the restart since has done it' % (p.get('what') or 'an update', t))
+    try: ug_pending_save()
+    except Exception as e: plog('update gate: the to-do file could not be rewritten: %r' % e)
+
+
+def ug_check_cutoff():
+    """the Check button on a cut-off merge"""
+    cut = UG.get('cutoff') or {}
+    gb = ug_git_busy()
+    if gb: return '%s is still half done in %s. Finish it, or run "git merge --abort" there, then press Check again.' % (gb.capitalize(), ROOT)
+    msg = 'Git has no half-done merge.'
+    br = str(cut.get('branch') or '')
+    if br and os.path.isdir(J(ROOT, '.git')):
+        if ug_git('rev-parse', '--verify', '--quiet', br + '^{commit}').returncode != 0: msg += ' There is no branch called %s any more.' % br
+        elif ug_git('merge-base', '--is-ancestor', br, 'HEAD').returncode == 0: msg += ' %s is in: nothing more to do.' % br
+        else: msg += ' %s is NOT in: queue it again (Merge-When-Idle.bat %s).' % (br, br)
+    UG['cutoff'] = None; UG['error'] = ''
+    ug_say('cut-off merge checked: %s' % msg)
+    ug_pending_save()
+    return msg
+
+
 # ---------------------------------------------------------------- 7. page, phone, runner
 def ug_state():
     own, holds = (UG['waiting_for'], []) if UG['pending'] else ([], [])
@@ -570,11 +674,21 @@ def ug_state():
             'changed': ug_changed_files()[:20], 'git_busy': ug_git_busy(), 'error': UG['error'], 'last': UG['last'], 'log': list(UG['log'])[-12:],
             'settings': dict({k: CFG.get(k) for k in ('update_auto_apply', 'update_drain', 'update_force_after_min', 'update_wait_activity', 'update_wait_activity_max_h')},
                              update_wait_board=ug_board_mode()),
-            'hub': ug_hub_board_name(), 'carried': ug_carry_list()}
+            'hub': ug_hub_board_name(), 'carried': ug_carry_list(), 'cutoff': bool(UG.get('cutoff')),
+            'picked_up': (p or {}).get('picked_up') or ''}
 
 
 def ug_api(h, b):
+    r = _ug_api(h, b)
+    try: ug_pending_save()                            # round 1: the file follows every button at once (not only the 5 s loop)
+    except Exception as e: plog('update gate: the to-do file could not be saved: %r' % e)
+    return r
+
+
+def _ug_api(h, b):
     a = str((b or {}).get('action') or '')
+    if a == 'check':
+        msg = ug_check_cutoff(); return dict(ug_state(), message=msg)
     if a == 'apply':          # "Apply" on a disk update that waits for the owner, or "update now when idle"
         with UG['lock']:
             if UG['pending'] and UG['pending']['kind'] == 'disk': UG['pending']['auto'] = True; msg = 'Goes in when nothing is running.'
@@ -802,11 +916,51 @@ def runner_take(f):
     return _ug_runner_take_before(f)
 
 
+def runner_rerun_cut_off(f):
+    """k8s round 1 (safe-to-rerun flag): a request cut off by a restart or crash that said "rerun_ok": true (a Unity build, a
+    render chunk, a test run: safe to run twice) goes back to in\\ with its old file time (so it keeps its place in the line),
+    once: the count is kept in the request ("_reruns"). True = put back; False = fail it as before."""
+    req = load_json(f, None)
+    if not isinstance(req, dict) or req.get('rerun_ok') is not True: return False
+    try: n = int(req.get('_reruns') or 0)
+    except (TypeError, ValueError): n = 1
+    if n >= 1: return False
+    tag = os.path.splitext(os.path.basename(f))[0]
+    try: t0 = os.path.getmtime(f)
+    except OSError: t0 = time.time()
+    dst = J(TASK_IN, os.path.basename(f))
+    if os.path.exists(dst): return False                   # a new request with the same name is waiting: never overwrite it
+    try:
+        with open(f, 'rb') as fh: sha = hashlib.sha1(fh.read()).hexdigest()[:12]
+    except OSError: sha = ''
+    # review: the first try may still be running (a Neuron keeps running a script when the hub dies), so a rerun waits until
+    # it has surely ended: a node_run for another PC its own timeout + 1 min (the Neuron stops it then); anything else
+    # "rerun_wait_s" (default 0: hub tools die with the panel, except a Blender / Unity child it started)
+    wait = 0
+    try:
+        if req.get('tool') == 'node_run' and not node_is_hub(req.get('node')): wait = max(5, min(3600, int(req.get('timeout') or 120))) + 60
+        else: wait = max(0, min(86400, int(req.get('rerun_wait_s') or 0)))
+    except (TypeError, ValueError): wait = 180
+    note = 'cut off by a Local-Brain restart or crash at %s, picked up again (rerun_ok)%s' % (
+        time.strftime('%H:%M'), '; starts at %s, once the first try has surely ended' % time.strftime('%H:%M', time.localtime(time.time() + wait)) if wait else '')
+    req.update(_reruns=n + 1, _rerun_note=note, _orig_sha1=req.get('_orig_sha1') or sha)
+    if wait: req['_rerun_after'] = time.time() + wait
+    _ug_write_atomic(f, req)                               # rewritten where it is, then ONE rename into in\ (a crash leaves one copy)
+    os.replace(f, dst)
+    try: os.utime(dst, (t0, t0))
+    except OSError: pass
+    rlog('%s: %s' % (tag, note))
+    return True
+
+
 def runner_recover():
     """60's runner_recover, but requests carried over a handoff are not "cut off": their threads finish them"""
     for f in glob.glob(J(RUNNER_DIR_RUN, '*.json')):
         if _ug_norm(f) in UG_CARRIED_PATHS: continue
         tag = os.path.splitext(os.path.basename(f))[0]
+        try:                                       # k8s round 1: a request that said "rerun_ok": true goes back in the queue, once
+            if runner_rerun_cut_off(f): continue
+        except Exception as e: rlog('could not put %s back in the queue: %r (it fails as before)' % (tag, e))
         try:
             save_json(J(TASK_OUT, tag + '.json'), {'request': tag, 'ok': False, 'cut_off': True,
                       'error': 'Cut off by a Local-Brain restart (or crash) while it ran. Not run again on purpose: check its PC, then send it again if needed.'})
@@ -1171,3 +1325,4 @@ def _ug_handoff_arrive():
 
 
 _ug_handoff_arrive()
+if not DEMO or UG_TEST: ug_pending_restore()         # round 1: after the handoff mark, so a slow restore never fails a handoff

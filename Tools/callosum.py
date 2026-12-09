@@ -17,6 +17,7 @@
 #   python callosum.py release my-chat pc2:card1                  just that one
 #   python callosum.py message my-chat paint-chat --about pc1:unity --want "a 10 min Unity build" --until 16:00
 #   python callosum.py inbox paint-chat [--done]                  your messages (--done moves them to inbox\<you>\read\)
+#   python callosum.py rest am5 --why "driver update"   /  work am5  /  off ge76  /  pcs      Rest this PC (k8s round 1, see pc_main)
 #   add --json to list / check / inbox for machine-readable output; --root <folder> for a test copy.
 #
 # A claim is refused while another chat holds one of the same names live (exit 2, says who and until when). --force only
@@ -375,7 +376,81 @@ def show_board(root=None, every=False):
     if any(e['status'] == 'stale' for e in b): print('  stale = left behind (done_by + %d min passed): treat as free' % STALE_AFTER_MIN)
 
 
+# ---------------------------------------------------------------- Rest this PC (k8s ideas round 1, Dec 8 2026)
+# <board folder>\pc-state.json: {"am5": {"mode": "rest", "why": "driver update", "since": "...", "by": "..."}}. Modes: work (also: not in
+# the file), rest (finish what runs, take nothing new), off (the owner says it is gone). Local-Brain's runner, Glia, picture
+# hand-out and Blender builds give a resting PC nothing new (Panel\parts\94x_k8s_pcs.py). Keys are board names (am5, z440 ...).
+#   python callosum.py rest am5 --why "driver update"     python callosum.py work am5     python callosum.py off ge76     python callosum.py pcs
+PC_MODES = ('work', 'rest', 'off')
+
+
+def pc_state_file(root=None): return os.path.join(_root(root), 'pc-state.json')
+
+
+def pc_key(pc):
+    """a PC name as the board writes it: site.json cluster.callosum_names, else the name without "desktop-" """
+    w = str(pc or '').strip()
+    if w.lower() in ('hub', 'this', 'local', 'local-brain'): w = socket.gethostname() or w
+    try:
+        with open(_site_file(), encoding='utf-8-sig') as f: names = (json.load(f).get('cluster') or {}).get('callosum_names') or {}
+    except (OSError, ValueError, AttributeError): names = {}
+    m = {str(k).upper(): str(v) for k, v in names.items()} if isinstance(names, dict) else {}
+    if w.upper() in m: return m[w.upper()].lower()
+    return re.sub(r'[^a-z0-9]', '', re.sub(r'^desktop-', '', w.lower())) or ''
+
+
+def pc_states(root=None):
+    try:
+        with open(pc_state_file(root), encoding='utf-8-sig') as f: d = json.load(f)
+    except (OSError, ValueError): return {}
+    return {str(k).lower(): v for k, v in d.items() if isinstance(v, dict) and v.get('mode') in PC_MODES} if isinstance(d, dict) else {}
+
+
+def pc_set(pc, mode, why='', by='', root=None):
+    mode = str(mode or '').lower()
+    if mode not in PC_MODES: raise ValueError('mode is work, rest or off')
+    k = pc_key(pc)
+    if not k or not NAME_RE.match(k): raise ValueError('not a PC name: %s' % pc)
+    ensure(root)
+    try:
+        with open(pc_state_file(root), encoding='utf-8-sig') as f: d = json.load(f)
+        if not isinstance(d, dict): d = {}
+    except (OSError, ValueError): d = {}
+    if mode == 'work': d.pop(k, None)
+    else: d[k] = {'mode': mode, 'why': str(why or '')[:120], 'since': now_dt().isoformat(timespec='minutes')[:16], 'by': str(by or 'board tool')[:40]}
+    _write_json(pc_state_file(root), d)
+    return k, d.get(k)
+
+
+def pc_main(argv):
+    """rest / work / off / pcs (kept apart from the board's own commands)"""
+    p = argparse.ArgumentParser(prog='callosum')
+    p.add_argument('--root'); sp = p.add_subparsers(dest='cmd')
+    for c, h in (('rest', 'rest a PC: it finishes what runs, Local-Brain gives it nothing new'), ('work', 'back to work'), ('off', 'mark a PC as off (gone)')):
+        a = sp.add_parser(c, help=h); a.add_argument('pc'); a.add_argument('--why', default=''); a.add_argument('--by', default='')
+        a.add_argument('--root', default=argparse.SUPPRESS)
+    a = sp.add_parser('pcs', help='which PCs rest'); a.add_argument('--json', action='store_true'); a.add_argument('--root', default=argparse.SUPPRESS)
+    o = p.parse_args(argv)
+    try:
+        if o.cmd == 'pcs':
+            d = pc_states(o.root)
+            if o.json: print(json.dumps(d, indent=1, ensure_ascii=False)); return 0
+            for k, e in sorted(d.items()): print('%-10s %-5s since %s  %s' % (k, e.get('mode'), str(e.get('since') or '')[:16], e.get('why') or ''))
+            if not d: print('every PC is at work')
+            return 0
+        k, e = pc_set(o.pc, o.cmd, o.why, o.by, o.root)
+        if o.cmd != 'work' and PARTS and k not in PARTS:
+            print('note: %s is not in the PC table of this board (%s): check the name, Local-Brain matches it to a PC by its board name' % (k, ', '.join(sorted(PARTS))))
+        print('%s: %s' % (k, 'back at work' if o.cmd == 'work' else ('%s%s' % ('resting' if o.cmd == 'rest' else 'off', ' (%s)' % o.why if o.why else ''))))
+        return 0
+    except ValueError as e:
+        print('error: %s' % e); return 3
+
+
 def main(argv=None):
+    av = list(sys.argv[1:] if argv is None else argv)                   # rest / work / off / pcs: Rest this PC (see pc_main)
+    first = next((x for k, x in enumerate(av) if not x.startswith('-') and not (k and av[k - 1] == '--root')), '')
+    if first in ('rest', 'work', 'off', 'pcs'): return pc_main(av)
     p = argparse.ArgumentParser(prog='callosum', description='Corpus Callosum board: who uses which PC / card, until when.')
     p.add_argument('--root', help='board folder (default C:\\LocalAI\\Callosum)')
     sp = p.add_subparsers(dest='cmd')

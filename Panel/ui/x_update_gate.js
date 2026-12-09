@@ -1,6 +1,7 @@
 // x_update_gate.js - the update strip at the top of the panel (parts\94z_update_gate.py, Dec 7 2026).
 // Shows only when something is going on: an update waiting at the gate (and what it waits for), an update on disk waiting for
 // Apply, a hold the owner set ("I'm testing"), or a handoff that failed. Buttons: Hold updates / Lift hold, Apply, Restart now, Cancel.
+// Dec 8 (k8s round 1): a merge cut off by a crash shows in red with a Check button (it looks at git and says what to do).
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
   let S = null, shut = '';
@@ -27,7 +28,8 @@
     } else if (S.state === 'handing over' || S.state === 'merging') lines.push('Restarting…');
     if (S.hold_until) lines.push(`Updates held until <b>${esc(S.hold_until)}</b> (you are testing).${btn('unhold', 'Lift hold')}`);
     else if (p) lines.push(`<span class="small dim">Testing something the hub can't see?</span>${btn('hold', 'Hold updates 2 h', 'data-h="2"')}`);
-    if (S.error && S.error !== shut) { col = 'var(--bad,#d78)'; lines.push(`<span style="color:var(--bad,#d78)">${esc(S.error).replace(/\n/g, '<br>')}</span>${btn('dismiss', 'OK')}`); }
+    if (S.cutoff) { col = 'var(--bad,#d78)'; lines.push(`<span style="color:var(--bad,#d78)">${esc(S.error || 'A merge was cut off.').replace(/\n/g, '<br>')}</span>${btn('check', 'Check')}`); }
+    else if (S.error && S.error !== shut) { col = 'var(--bad,#d78)'; lines.push(`<span style="color:var(--bad,#d78)">${esc(S.error).replace(/\n/g, '<br>')}</span>${btn('dismiss', 'OK')}`); }
     if (!lines.length) { b.style.display = 'none'; return; }
     b.style.borderLeftColor = col; b.innerHTML = lines.map(l => `<div style="margin:2px 0">${l}</div>`).join(''); b.style.display = 'block';
   }
