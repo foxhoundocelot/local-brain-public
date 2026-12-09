@@ -14,19 +14,69 @@
 import os, sys, math, bpy, bmesh
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from h3d_project import load_picture, fit_view, _bbox
+from h3d_project import load_picture as _load_picture, fit_view, _bbox
+def _fill_holes(mask):
+    # white parts INSIDE the drawing (white spots on a cap, white gloves, eye shines) read as background in the cut-out;
+    # anything the outside background can't reach is part of the object
+    out = np.zeros_like(mask); out[0, :] = ~mask[0, :]; out[-1, :] = ~mask[-1, :]; out[:, 0] = ~mask[:, 0]; out[:, -1] = ~mask[:, -1]
+    free = ~mask
+    for _ in range(4000):
+        g = out | (np.roll(out, 1, 0) | np.roll(out, -1, 0) | np.roll(out, 1, 1) | np.roll(out, -1, 1)) & free
+        if (g == out).all(): break
+        out = g
+    filled = ~out
+    print("h3d_texbake: %d px of white inside the drawing kept as part of it" % int((filled & ~mask).sum()))
+    return filled
+def load_picture(path):
+    if OPT.get('holes', '1' if (MOSAIC or WARP) else '0') == '1':
+        rgb, m = _load_picture_up(path); return rgb, _fill_holes(m)
+    return _load_picture_up(path)
+def _load_picture_up(path):
+    if UPSCALE <= 1: return _load_picture(path)
+    import tempfile
+    im = bpy.data.images.load(path); w, h = im.size
+    im.scale(w * UPSCALE, h * UPSCALE)          # Blender's own resample
+    px = np.array(im.pixels[:], np.float32).reshape(h * UPSCALE, w * UPSCALE, im.channels)
+    k = np.array([1, 4, 6, 4, 1], np.float32) / 16   # light unsharp mask
+    bl = px.copy()
+    for ax in (0, 1): bl = sum(np.roll(bl, i - 2, ax) * k[i] for i in range(5))
+    px[:, :, :3] = np.clip(px[:, :, :3] + 0.6 * (px[:, :, :3] - bl[:, :, :3]), 0, 1)
+    im.pixels.foreach_set(px.ravel())
+    tmp = os.path.join(tempfile.gettempdir(), 'texbake_up_' + os.path.basename(path))
+    im.filepath_raw = tmp; im.file_format = 'PNG'; im.save(); bpy.data.images.remove(im)
+    return _load_picture(tmp)
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 if len(argv) < 3:
     print("usage: blender -b --factory-startup --python h3d_texbake.py -- in.glb front.png out_basename [size]"); sys.exit(1)
 src, front, dst = argv[0], argv[1], os.path.abspath(argv[2])
-S = int(argv[3]) if len(argv) > 3 else 2048
-SIDE_TRUST = float(argv[4]) if len(argv) > 4 else 0.2
-SHARP = float(argv[5]) if len(argv) > 5 else 8.0      # how strongly the picture that faces a spot best wins (higher = less ghosting)
+S = int(argv[3]) if len(argv) > 3 and '=' not in argv[3] else 2048
+SIDE_TRUST = float(argv[4]) if len(argv) > 4 and '=' not in argv[4] else 0.2
+# key=value options after the numbers (Dec 8, blender-paint chat; all off by default so the old chains stay the same):
+#   warp=1     line-up guide: every picture is bent onto the model's own outline as that camera sees it, row by row
+#              (left and right edge of the drawn object moved onto the model's edges), so spots, eyes and stripes in the
+#              back/side pictures land on the same place on the mesh as in the front one: no doubled spots
+#   upscale=2  pictures enlarged 2x (Lanczos + a light unsharp mask) before projecting: smooth, crisp edges, no stair steps
+#   sharpen=0.6  unsharp mask on the finished texture (0 = off)
+#   ink=6      the drawn black outline is cut off the pictures (mask shrunk by this many pixels), so it is never smeared
+#              over the surface where a camera looks at it edge-on (the dark stripe over the top of a cap)
+#   mosaic=1   every patch of the surface takes its colour from ONE picture (no see-through double spots where two
+#              pictures disagree); the seams between pictures are walked to where the two pictures agree, so a spot is
+#              not cut in half; a one-triangle feather hides the seam
+#   (mosaic extras) frontlock=0.45 the front picture alone paints what faces it at least this squarely (the face);
+#              island=0.01 patches of one picture smaller than this share of the surface go to the picture around them;
+#              seam=1.2 how hard seams are pushed to where pictures agree; holes=1 (on with warp/mosaic) white inside a
+#              drawing (spots, shines) counts as drawing; debug=1 paints which picture won (front red, back green,
+#              left blue, right yellow)
+#   graze=0.3  a picture does not paint surface it sees more edge-on than this (0..1, facing towards the camera)
+OPT = dict(a.split('=', 1) for a in argv[3:] if '=' in a)
+WARP = OPT.get('warp', '0') == '1'; INK = int(OPT.get('ink', 0)); GRAZE = float(OPT.get('graze', 0)); UPSCALE = int(OPT.get('upscale', 1)); SHARPEN = float(OPT.get('sharpen', 0)); MOSAIC = OPT.get('mosaic', '0') == '1'
+SHARP = float(argv[5]) if len(argv) > 5 and '=' not in argv[5] else 8.0      # how strongly the picture that faces a spot best wins (higher = less ghosting)
 pdir = os.path.dirname(os.path.abspath(front))
 def find(n):
     p = os.path.join(pdir, n); return p if os.path.isfile(p) else None
 back, left, right = find('back.png'), find('left.png'), find('right.png')
+top = find('top.png')   # optional 5th picture looking straight down, picture top = the model's back
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
@@ -79,10 +129,11 @@ def u_width(p):
 def u_depth(p): return (smax - p[:, depth] * front_sign) / max(smax - smin, 1e-9)
 def v_height(p): return (zmax - p[:, 2]) / max(zmax - zmin, 1e-9)
 views = []          # (name, rgb, mask, p -> (x, y) picture pixels as floats, unit vector pointing at that camera)
-def add(name, path, ufun, toward):
+def add(name, path, ufun, toward, vfun=None):
     rgb, mask = (frgb, fmask) if path == front else load_picture(path)
     x0, x1, y0, y1 = _bbox(mask)
-    f = lambda p, x0=x0, x1=x1, y0=y0, y1=y1, ufun=ufun: (x0 + ufun(p) * (x1 - x0), y0 + v_height(p) * (y1 - y0))
+    vf = vfun or v_height
+    f = lambda p, x0=x0, x1=x1, y0=y0, y1=y1, ufun=ufun, vf=vf: (x0 + ufun(p) * (x1 - x0), y0 + vf(p) * (y1 - y0))
     views.append((name, rgb, mask, f, toward))
 d_front = np.zeros(3); d_front[depth] = front_sign
 d_left = np.zeros(3); d_left[axis] = left_sign
@@ -90,6 +141,7 @@ add('front', front, u_width, d_front)
 if back: add('back', back, lambda p: 1 - u_width(p), -d_front)
 if left: add('left', left, u_depth, d_left)
 if right: add('right', right, lambda p: 1 - u_depth(p), -d_left)
+if top: add('top', top, u_width, np.array([0.0, 0.0, 1.0]), lambda p: (p[:, depth] * front_sign - smin) / max(smax - smin, 1e-9))
 print("h3d_texbake: pictures - %s" % ", ".join(v[0] for v in views))
 
 def raster(P2, vals, W, H, zbuf=None):
@@ -121,6 +173,43 @@ def raster(P2, vals, W, H, zbuf=None):
     if zbuf is not None: return None
     return np.concatenate(idx_out), np.concatenate(val_out)
 
+# ---- line-up guide (warp=1): bend each picture onto the model's outline seen from that camera ----
+def _spans(m):
+    rows = m.any(1); l = np.where(rows, m.argmax(1), -1).astype(float)
+    r = np.where(rows, m.shape[1] - 1 - m[:, ::-1].argmax(1), -1).astype(float); return l, r, rows
+def _smooth(a, ok, n=7):
+    out = a.copy(); idx = np.nonzero(ok)[0]
+    for i in idx:
+        j = idx[(idx >= i - n // 2) & (idx <= i + n // 2)]; out[i] = np.median(a[j])
+    return out
+if WARP:
+    new = []
+    for name, rgb, mask, f, toward in views:
+        H, W = mask.shape; q = 2; Hq, Wq = H // q + 1, W // q + 1
+        zb = np.full((Hq, Wq), -np.inf); px, py = f(V)
+        raster(np.stack([px / q, py / q], 1)[tris], (V @ toward)[tris][..., None], Wq, Hq, zbuf=zb)
+        sil = np.isfinite(zb)
+        sil = np.repeat(np.repeat(sil, q, 0), q, 1)[:H, :W]
+        ml, mr, mrow = _spans(sil); pl, pr, prow = _spans(mask)
+        ok = mrow & prow & ((mr - ml) > 3) & ((pr - pl) > 3)
+        # smooth bend: gain and offset follow a gentle curve over the height (2nd order), never row-by-row jumps,
+        # so a face or a spot is moved and stretched as a whole, not torn into strips
+        yy = np.arange(H) / H
+        if ok.sum() > 20 and (name != 'front' or OPT.get('warpfront') == '1'):
+            cg = np.polyfit(yy[ok], ((pr - pl) / np.maximum(mr - ml, 1))[ok], 2)
+            gain = np.polyval(cg, yy)
+            co_ = np.polyfit(yy[ok], ((pl + pr) / 2 - (ml + mr) / 2 * gain)[ok], 2)
+            off = np.polyval(co_, yy)
+        else:
+            gain = np.ones(H); off = np.zeros(H)
+        moved = np.abs(np.where(ok, (pl - ml), 0)).mean() + np.abs(np.where(ok, (pr - mr), 0)).mean()
+        print("h3d_texbake: %s lined up on the model outline (edges moved %.1f px on average)" % (name, moved / 2))
+        def g(p, f=f, gain=gain, off=off, H=H):
+            x, y = f(p); yi = np.clip(np.round(y).astype(int), 0, H - 1)
+            return x * gain[yi] + off[yi], y
+        new.append((name, rgb, mask, g, toward))
+    views = new
+
 # ---- every texel: where it is on the model and which way it faces ----
 UVt = UV[tloops] * [S, S]; UVt[..., 1] = S - UVt[..., 1]          # texture rows top first
 vals = np.concatenate([V[tris], np.repeat(FN[:, None, :], 3, axis=1)], axis=2)
@@ -132,6 +221,8 @@ print("h3d_texbake: %d texels on the model" % len(tix))
 
 # ---- colour from each view, weighted, with a depth test ----
 acc = np.zeros((len(tix), 3)); wsum = np.zeros(len(tix))
+per_view = []      # mosaic: texel colour + weight, triangle colour + score, per picture
+PC = V[tris].mean(1)
 for name, rgb, mask, f, toward in views:
     H, W = mask.shape
     # depth map of the model as this camera sees it, at a quarter of the picture size (enough for the test)
@@ -148,14 +239,96 @@ for name, rgb, mask, f, toward in views:
         zmax_n = np.minimum(zmax_n, zb[np.clip(iy + dy, 0, Hq - 1), np.clip(ix + dx, 0, Wq - 1)])
     vis = tnear >= zmax_n - 0.012 * size
     xi = np.clip(tx.round().astype(int), 0, W - 1); yi = np.clip(ty.round().astype(int), 0, H - 1)
-    inside = mask[yi, xi]
+    if INK > 0:
+        m2 = mask.copy()
+        for _ in range(INK):
+            m2 = m2 & np.roll(m2, 1, 0) & np.roll(m2, -1, 0) & np.roll(m2, 1, 1) & np.roll(m2, -1, 1)
+        inside = m2[yi, xi]
+    else:
+        inside = mask[yi, xi]
     facing = np.clip(TN @ toward, 0, 1)
+    if GRAZE > 0: facing = np.where(facing < GRAZE, 0, facing)
     # the side pictures are the least reliable (the picture AI rarely draws the arms in exactly the model's pose),
     # so they only lead where nothing else sees the surface well
-    trust = 1.0 if name in ('front', 'back') else SIDE_TRUST
+    trust = 1.0 if name in ('front', 'back', 'top') else SIDE_TRUST
     w = (facing ** SHARP + 0.002) * vis * inside * trust
+    if GRAZE > 0: w = w * (facing > 0)
     acc += rgb[yi, xi] * w[:, None]; wsum += w
+    if MOSAIC:
+        cx, cy = f(PC); cn = PC @ toward
+        cix = np.clip((cx / q).astype(int), 0, Wq - 1); ciy = np.clip((cy / q).astype(int), 0, Hq - 1)
+        czn = zb[ciy, cix]
+        for dy, dx in ((0, 1), (1, 0), (0, -1), (-1, 0)):
+            czn = np.minimum(czn, zb[np.clip(ciy + dy, 0, Hq - 1), np.clip(cix + dx, 0, Wq - 1)])
+        cxi = np.clip(cx.round().astype(int), 0, W - 1); cyi = np.clip(cy.round().astype(int), 0, H - 1)
+        cfac = np.clip(FN @ toward, 0, 1)
+        cok = (cn >= czn - 0.012 * size) & mask[cyi, cxi] & (cfac > max(GRAZE, 0.05))
+        per_view.append((rgb[yi, xi], w, rgb[cyi, cxi], np.where(cok, 1 - cfac, np.inf) / (trust ** 0.5)))
     print("h3d_texbake: %s sees %d%% of the surface" % (name, round(100 * (w > 0.01).mean())))
+if MOSAIC and per_view:
+    K = len(per_view); T = len(tris)
+    Dc = np.stack([pv[3] for pv in per_view], 1)                    # T,K data cost (inf = that picture can't see it)
+    Cc = np.stack([pv[2] for pv in per_view], 0)                    # K,T,3 colour at the triangle centre
+    L = np.where(np.isfinite(Dc).any(1), np.argmin(np.where(np.isfinite(Dc), Dc, 1e9), 1), 0)
+    e = np.concatenate([np.sort(tris[:, [0, 1]], 1), np.sort(tris[:, [1, 2]], 1), np.sort(tris[:, [2, 0]], 1)])
+    eid = e[:, 0].astype(np.int64) * (len(V) + 1) + e[:, 1]; tt = np.tile(np.arange(T), 3)
+    o = np.argsort(eid, kind='stable'); eid, tt = eid[o], tt[o]; sm = np.nonzero(eid[1:] == eid[:-1])[0]
+    EA = np.concatenate([tt[sm], tt[sm + 1]]); EB = np.concatenate([tt[sm + 1], tt[sm]])
+    # the front picture owns everything it sees squarely (the face): a side picture's own eye never lands on the cheek
+    fi = [v[0] for v in views].index('front')
+    flock = np.isfinite(Dc[:, fi]) & (Dc[:, fi] < 1 - float(OPT.get('frontlock', 0.45)))
+    Dc[flock] = np.inf; Dc[flock, fi] = 0
+    LAM = float(OPT.get('seam', 1.2)); Dfin = np.where(np.isfinite(Dc), Dc, 1e6)
+    for it in range(12):
+        cost = Dfin.copy()
+        for kk in range(K):
+            lb = L[EB]
+            diff = np.abs(Cc[kk, EA] - Cc[lb, EA]).sum(1) + np.abs(Cc[kk, EB] - Cc[lb, EB]).sum(1)
+            pen = np.where(lb == kk, 0.0, LAM * (0.15 + diff))
+            np.add.at(cost[:, kk], EA, pen)
+        nl = cost.argmin(1); ch = (nl != L).sum(); L = nl
+        if ch == 0: break
+    # small islands (a patch of one picture inside another's area) are taken over by the picture around them
+    tarea = 0.5 * np.linalg.norm(np.cross(V[tris[:, 1]] - V[tris[:, 0]], V[tris[:, 2]] - V[tris[:, 0]]), axis=1)
+    order_ = np.argsort(EA, kind='stable'); NA, NB = EA[order_], EB[order_]; nst = np.searchsorted(NA, np.arange(T + 1))
+    MINI = float(OPT.get('island', 0.01)) * tarea.sum()
+    for rnd in range(3):
+        comp = -np.ones(T, np.int64); nc = 0
+        for s0 in range(T):
+            if comp[s0] >= 0: continue
+            st = [s0]; comp[s0] = nc
+            while st:
+                t0 = st.pop()
+                for u in NB[nst[t0]:nst[t0 + 1]]:
+                    if comp[u] < 0 and L[u] == L[t0]: comp[u] = nc; st.append(u)
+            nc += 1
+        carea = np.bincount(comp, weights=tarea, minlength=nc); moved = 0
+        for c in np.nonzero(carea < MINI)[0]:
+            ts = np.nonzero(comp == c)[0]
+            nb = np.concatenate([NB[nst[t0]:nst[t0 + 1]] for t0 in ts]); nb = nb[comp[nb] != c]
+            if not len(nb): continue
+            votes = np.bincount(L[nb], weights=tarea[nb], minlength=K)
+            for kk in np.argsort(-votes):
+                if votes[kk] <= 0: break
+                if np.isfinite(Dc[ts, kk]).mean() > 0.5: L[ts] = kk; moved += len(ts); break
+        if not moved: break
+    print("h3d_texbake: mosaic - %s" % ", ".join("%s %d%%" % (views[kk][0], round(100 * (L == kk).mean())) for kk in range(K)))
+    onehot = np.eye(K)[L]                                            # T,K
+    Wv = np.zeros((len(V), K)); cntv = np.zeros(len(V))
+    for c in range(3): np.add.at(Wv, tris[:, c], onehot); np.add.at(cntv, tris[:, c], 1)
+    Wv /= np.maximum(cntv, 1)[:, None]
+    tix2, wv = raster(UVt, Wv[tris], S, S)
+    tix2, first2 = np.unique(tix2, return_index=True); wv = wv[first2]
+    pos = np.searchsorted(tix2, tix); pos = np.clip(pos, 0, len(tix2) - 1)
+    wv = np.where((tix2[pos] == tix)[:, None], wv[pos], 0)
+    acc2 = np.zeros((len(tix), 3)); ws2 = np.zeros(len(tix))
+    for kk, (ct, wt, _, _) in enumerate(per_view):
+        ww = wv[:, kk] * (wt > 0); acc2 += ct * ww[:, None]; ws2 += ww
+    use = ws2 > 0.05
+    acc[use] = acc2[use]; wsum[use] = ws2[use]
+    if OPT.get('debug') == '1':      # which picture paints where: front red, back green, left blue, right yellow
+        dbg = np.array([[1, 0, 0], [0, 0.8, 0], [0, 0.3, 1], [1, 0.9, 0], [0.8, 0, 1]])[:K]
+        acc = wv @ dbg; wsum = np.ones(len(tix)); np.save(dst + '_labels.npy', L)
 known = wsum > 1e-4
 col = np.zeros((len(tix), 3)); col[known] = acc[known] / wsum[known][:, None]
 print("h3d_texbake: %d%% of the surface painted from the pictures, %d%% filled in" % (round(100 * known.mean()), round(100 * (~known).mean())))
@@ -183,6 +356,10 @@ for _ in range(12):
         a += np.roll(tex, (dy, dx), (0, 1)) * np.roll(have, (dy, dx), (0, 1))[..., None]; c += np.roll(have, (dy, dx), (0, 1))
     g = (~have) & (c > 0); tex[g] = a[g] / c[g][:, None]; have |= g
 tex[~have] = col.mean(0)
+if SHARPEN > 0:
+    k = np.array([1, 4, 6, 4, 1]) / 16; bl = tex.copy()
+    for ax in (0, 1): bl = sum(np.roll(bl, i - 2, ax) * k[i] for i in range(5))
+    tex = np.clip(tex + SHARPEN * (tex - bl), 0, 1)
 
 img = bpy.data.images.new("albedo", S, S, alpha=True)
 img.pixels.foreach_set(np.concatenate([tex[::-1], np.ones((S, S, 1))], 2).astype(np.float32).ravel())
