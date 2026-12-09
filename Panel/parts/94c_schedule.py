@@ -125,14 +125,14 @@ def sched_upcoming(days=8, kind=None):
         try:
             if s.get('start'):
                 b = _sched_ts(s['date'], s['start'])
-                e = _sched_ts(s['date'], s['end']) if s.get('end') else b + (8 * 3600 if k == 'work' else 900 if k == 'alarm' else 3600)
+                e = _sched_ts(s['date'], s['end']) if s.get('end') else b + (8 * 3600 if k == 'work' else 3600)
                 if e <= b: e += 86400                                 # overnight shift
             else: b = _sched_ts(s['date'], '00:00'); e = b + 86400   # all day
         except (ValueError, KeyError): continue
         if e < now or b > now + days * 86400: continue
         out.append({'id': s.get('id', ''), 'kind': k, 'title': s.get('title') or (d['cfg']['label'] if k == 'work' else '(no title)'),
                     'date': s['date'], 'start': s.get('start', ''), 'end': s.get('end', ''), 'all_day': not s.get('start'),
-                    'begin_ms': int(b * 1000), 'end_ms': int(e * 1000), 'set': s.get('set', 0), 'night': bool(s.get('night'))})
+                    'begin_ms': int(b * 1000), 'end_ms': int(e * 1000)})
     return sorted(out, key=lambda x: x['begin_ms'])
 def sched_windows(days=3):
     """[{bed_ms, wake_ms, shift}] for the next shifts: the sleep windows (night mode and quiet hours on the panels)"""
@@ -141,29 +141,21 @@ def sched_windows(days=3):
         if s['all_day']: continue
         wake = s['begin_ms'] / 1000 - float(cfg['wake_before_min']) * 60; bed = wake - float(cfg['sleep_h']) * 3600
         out.append({'shift': s['date'] + ' ' + s['start'], 'bed_ms': int(bed * 1000), 'wake_ms': int(wake * 1000), 'id': '%s-%s' % (s['date'], s['start'])})
-    for s in sched_upcoming(days, 'alarm'):                 # Dec 8: one-off alarms (kind "alarm"): ring at their own time, same trill + spoken time
-        if s['all_day']: continue
-        wake = s['begin_ms'] / 1000
-        bed = (max(wake - float(cfg['sleep_h']) * 3600, float(s.get('set') or 0)) if s.get('night')   # a sleep alarm: night from when it was set
-               else min(wake, float(s.get('set') or wake)) - 3600)    # a daytime one: no night, and a bedtime already an hour past so the board says nothing
-        out.append({'shift': s['date'] + ' ' + s['start'], 'bed_ms': int(bed * 1000), 'wake_ms': int(wake * 1000), 'id': 'al-' + str(s['id']), 'kind': 'alarm', 'title': s['title'], 'night': bool(s.get('night'))})
-    return sorted(out, key=lambda w: w['wake_ms'])
+    return out
 def sched_sleep():
     """the next wake alarm and the bedtime before it (only for a shift whose wake time is still ahead, or rang under 15 min ago)"""
     cfg = sched_data()['cfg']; now = time.time()
-    live = [w for w in sched_windows(3) if w['wake_ms'] / 1000 > now - 900]
-    due = [w for w in live if w['wake_ms'] / 1000 <= now]
-    w = due[-1] if due else (live[0] if live else None)         # agy review: a newly due alarm beats one that rang a few minutes ago
-    if not w: return None
-    return dict(w, warn_min=int(cfg['warn_min']), alarm=True if w.get('kind') == 'alarm' else bool(cfg['alarm']))   # a one-off alarm always rings
+    for w in sched_windows(3):
+        if w['wake_ms'] / 1000 <= now - 900: continue
+        return dict(w, warn_min=int(cfg['warn_min']), alarm=bool(cfg['alarm']))
+    return None
 def sched_asleep(now=None):
     """True while now is inside a sleep window (bedtime to wake)"""
     now = (now or time.time()) * 1000
-    return any(w['bed_ms'] <= now < w['wake_ms'] for w in sched_windows(2) if w.get('kind') != 'alarm' or w.get('night'))
+    return any(w['bed_ms'] <= now < w['wake_ms'] for w in sched_windows(2))
 def sched_panel():
     cfg = sched_data()['cfg']
-    sl = sched_sleep()
-    return {'label': 'Alarm' if sl and sl.get('kind') == 'alarm' else cfg['label'], 'shifts': sched_upcoming(8), 'sleep': sl, 'windows': sched_windows(3), 'asleep': sched_asleep()}
+    return {'label': cfg['label'], 'shifts': sched_upcoming(8), 'sleep': sched_sleep(), 'windows': sched_windows(3), 'asleep': sched_asleep()}
 
 # ----------------------------------------------------------------------------- phone ops
 SCHED_CHANGES = ('sched_scan', 'sched_save', 'sched_add', 'sched_del', 'sched_cfg')
@@ -212,21 +204,14 @@ def sched_op(did, op, a):
         return {'message': 'Saved %d shift%s.' % (len(new), '' if len(new) == 1 else 's'), 'shifts': sched_upcoming(60), 'sleep': sched_sleep()}
     if op == 'sched_add':                  # a manual entry: a work shift or an event of his own (all day when it has no start time)
         today = _dt.date.today(); dt = sched_date(a.get('date'), today); st = sched_time(a.get('start')); en = sched_time(a.get('end'))
-        kind = a.get('kind') if a.get('kind') in ('work', 'alarm') else 'event'; title = re.sub(r'[\x00-\x1f]', '', str(a.get('title') or ''))[:80].strip()
+        kind = 'work' if a.get('kind') == 'work' else 'event'; title = re.sub(r'[\x00-\x1f]', '', str(a.get('title') or ''))[:80].strip()
         if not dt: return {'error': 'Pick a date.'}
         if kind == 'work' and not st: return {'error': 'A work shift needs a start time.'}
-        if kind == 'alarm' and not st: return {'error': 'An alarm needs a time.'}
-        if kind == 'alarm':
-            title = title or 'Alarm'; en = ''; e_set = int(time.time())
-            if not dt or not st or _sched_ts(dt, st) <= e_set: return {'error': 'That time has already passed. Pick a later time (or tomorrow).'}
         if kind == 'event' and not title: return {'error': 'Give the event a name.'}
         e = {'id': uuid.uuid4().hex[:8], 'date': dt, 'kind': kind, 'src': 'manual'}
         if st: e['start'] = st
         if st and en: e['end'] = en
         if title: e['title'] = title
-        if kind == 'alarm':        # a sleep alarm (night mode until it rings): said so, or set in the evening / night for 2-14 h later
-            gap = _sched_ts(dt, st) - e_set; hr = time.localtime(e_set).tm_hour
-            e['set'] = e_set; e['night'] = bool(a['night']) if 'night' in a else ((hr >= 19 or hr < 7) and 2 * 3600 <= gap <= 14 * 3600)
         with SCHED_LOCK:
             d = sched_data(); d['shifts'] = sorted(d['shifts'] + [e], key=lambda x: (x['date'], x.get('start', ''))); sched_store(d)
         return {'message': 'Added.', 'shifts': sched_upcoming(60), 'sleep': sched_sleep()}
