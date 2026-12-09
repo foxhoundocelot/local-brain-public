@@ -99,6 +99,7 @@ if (Test-Path "$Root\Tools\Reference\zim_search.py") { Copy-List "$Root\Tools\Re
 # Dec 8: the Callosum board (89zzzz_callosum.py and every chat use it); its PC tables now come from site.json
 # (cluster.callosum_parts), so the file names no PC
 Copy-List "$Root\Tools" "$P\Tools" @('callosum.py')
+Copy-List "$Root\Tools" "$P\Tools" @('needs_you_post.py', 'needs_you_hooks.py', 'Needs-You-Hooks.bat', 'Needs-You-Hooks-Off.bat')   # Dec 8: kiosk Needs You alerts for Claude Code
 # Dec 8: BigBrain (Thoth, gpt-oss-120b) is a public feature (owner's answer); 89zr_bigbrain.py runs it. The owner's name, the
 # hub's board name and the root come from site.json / its own place; no logs or caches are copied
 if (Test-Path "$Root\Tools\BigBrain") { robocopy "$Root\Tools\BigBrain" "$P\Tools\BigBrain" /E /XD __pycache__ logs /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null }

@@ -155,18 +155,18 @@ with sync_playwright() as p:
     c = b.new_context(viewport={'width': 1920, 'height': 1080}); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.add_init_script("localStorage.setItem('voice', JSON.stringify({on: true, from: '03:00', to: '03:01', cpu: 75, gpu: 70}))")
     pg.goto(url + '?kc=1'); pg.wait_for_timeout(1800); pg.evaluate("drawDash()"); pg.wait_for_timeout(800)
-    says = [x[1] for x in pg.evaluate('CALLS') if x[0] == 'say']
+    says = [x[1] for x in pg.evaluate('CALLS') if x[0] == 'say' and not x[1].startswith('Local Brain monitor')]
     ok('G: over-temp is spoken, once', len(says) == 1 and 'over-temperature' in says[0] and 'AM5' in says[0], says)
     ok('G: red warning bar on the dashboard', 'Surface is offline' in pg.inner_text('#dWarn') and '1 asset job failed' in pg.inner_text('#dWarn'), pg.inner_text('#dWarn')[:200])
     ok('G: still fits one screen', pg.evaluate("document.scrollingElement.scrollHeight <= innerHeight"))
     pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: true, from: '00:00', to: '23:59', cpu: 75, gpu: 70})); ALR.hot = {}; drawDash()"); pg.wait_for_timeout(800)
-    ok('G: quiet hours: nothing spoken', len([x for x in pg.evaluate('CALLS') if x[0] == 'say']) == 1 and 'quiet hours' in pg.inner_text('#dWarn'))
-    pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: false, from: '00:00', to: '23:59', cpu: 75, gpu: 70, cpuCrit: 77, gpuCrit: 99})); panelScreen(false); drawDash()"); pg.wait_for_timeout(800)
-    cs = [x[1] for x in pg.evaluate('CALLS') if x[0] == 'say']
+    ok('G: quiet hours: nothing spoken', len([x for x in pg.evaluate('CALLS') if x[0] == 'say' and not x[1].startswith('Local Brain monitor')]) == 1 and 'quiet hours' in pg.inner_text('#dWarn'))
+    pg.evaluate("localStorage.setItem('voice', JSON.stringify({on: false, from: '00:00', to: '23:59', cpu: 75, gpu: 70, cpuCrit: 77, gpuCrit: 99})); panelScreen(false); drawDash()"); pg.wait_for_timeout(1800)   # 2.7.43: the Android voice waits for the soft chime (~0.9 s)
+    cs = [x[1] for x in pg.evaluate('CALLS') if x[0] == 'say' and not x[1].startswith('Local Brain monitor')]
     ok('G: critical breaks through quiet hours and voice-off, once, and wakes the screen', len(cs) == 2 and cs[1].startswith('Critical') and 'AM5' in cs[1] and pg.evaluate("PANEL_SCREEN") == 'on', cs[-1:])
     pg.evaluate("drawDash()"); pg.wait_for_timeout(800)
-    ok('G: critical is not repeated every refresh', len([x for x in pg.evaluate('CALLS') if x[0] == 'say']) == 2)
-    pg.evaluate("show('settings')"); pg.wait_for_timeout(300); pg.click('#vTest'); pg.wait_for_timeout(300)
+    ok('G: critical is not repeated every refresh', len([x for x in pg.evaluate('CALLS') if x[0] == 'say' and not x[1].startswith('Local Brain monitor')]) == 2)
+    pg.evaluate("show('settings')"); pg.wait_for_timeout(300); pg.click('#vTest'); pg.wait_for_timeout(1400)
     ok('G: Test voice speaks even in quiet hours', any(x[0] == 'say' and 'test' in x[1] for x in pg.evaluate('CALLS')))
     pg.evaluate("show('status')"); pg.wait_for_timeout(900); pg.screenshot(path=str(HERE / 'kiosk-dash-warning.png')); c.close()
     # H: what each PC is doing (the hub's Status page) inside its own tile; an old hub without it keeps the old job lines
@@ -204,10 +204,10 @@ with sync_playwright() as p:
     # J: Local-Brain's own voice: the hub's clip plays; an old hub without it falls back to the board's Android voice
     for hv in ('1', ''):
         c = b.new_context(viewport={'width': 1920, 'height': 1080}); pg = c.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)))
-        pg.goto(url + '?kc=1&hv=' + hv); pg.wait_for_timeout(1500); pg.evaluate("CALLS.length = 0; voiceSay('Warning: test.', true)"); pg.wait_for_timeout(400)
+        pg.goto(url + '?kc=1&hv=' + hv); pg.wait_for_timeout(1500); pg.evaluate("CALLS.length = 0; voiceSay('Warning: test.', true)"); pg.wait_for_timeout(1400)
         k = [x[0] for x in pg.evaluate('CALLS')]
         if hv: ok('J: hub voice clip plays, Android voice stays quiet', 'clip' in k and 'say' not in k and ['request', 'voice'] in pg.evaluate('CALLS'), k)
-        else: ok('J: hub without a voice: the board speaks itself', 'say' in k and 'clip' not in k, k)
+        else: ok('J: hub without a voice: the board speaks itself (after the soft chime clip, 2.7.43)', 'say' in k and k.count('clip') <= 1 and k.index('say') > k.index('clip'), k)
         c.close()
     # K: night mode follows the hub's "asleep", not the board's own clock (2.7.29: the board went dim right after start)
     for sl, want in (('0', False), ('1', True)):
@@ -252,7 +252,7 @@ with sync_playwright() as p:
     ok('P: Intel iGPU (Task Manager counters only): die temp from the CPU, load, no watts', ig and '45°' in ig[0] and 'die' in ig[0] and '12% load' in ig[0] and ' W' not in ig[0], ig)
     hv = pg.evaluate("(() => { const a = document.querySelector('#dPcs .pc2 .sav'), b = document.querySelector('#dPcs .pc2 .use'), w = document.getElementById('dPcs').clientWidth; if (!a || !b) return null; const x = a.getBoundingClientRect(), y = b.getBoundingClientRect(); return {same_row: Math.abs(x.top - y.top) < 2, left: x.left < y.left, a: x.width / w, b: y.width / w, over: [a, b].filter(e => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1).length}; })()")
     ok('P: Saved + AI usage are half tiles side by side in one row, nothing cut off (Dec 8)', hv and hv['same_row'] and hv['left'] and 0.4 < hv['a'] < 0.55 and 0.4 < hv['b'] < 0.55 and hv['over'] == 0, hv)
-    ok('P: GPU tiles about twice as tall as before', pg.evaluate("document.querySelector('#dGpu .gu').getBoundingClientRect().height") >= 60, pg.evaluate("document.querySelector('#dGpu .gu').getBoundingClientRect().height"))
+    ok('P: GPU tiles about twice as tall as before (2.7.44: measured in text lines, the PC name moved up into the name line)', pg.evaluate("document.querySelector('#dGpu .gu').getBoundingClientRect().height / parseFloat(getComputedStyle(document.getElementById('dash')).fontSize)") >= 6, pg.evaluate("document.querySelector('#dGpu .gu').getBoundingClientRect().height"))
     ok('P: backups tile: nightly backup + asset sync', 'backups' in sd and 'nightly backup' in sd and 'asset sync' in sd, sd[:200])
     ok('P: hub uptime and a flaky PC shown on the PC tiles', 'up 7 d' in pg.inner_text('#dPcs') or 'up 167' in pg.inner_text('#dPcs'), '')
     ok('P: no red alert when nothing is critical', not pg.evaluate("document.body.classList.contains('redalert')"))

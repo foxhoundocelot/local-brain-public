@@ -438,7 +438,7 @@ class PhoneHandler(BaseHTTPRequestHandler):
             self._fail(ip, 'refused (%s)' % str(e)[:60]); return self.send(401, {'error': 'refused'})
         did = ses['did']; phone_touch(did, ip)
         op = str(req.get('op') or '')
-        if op != 'panel_poll': rlog_remote('phone %s (%s, %s) %s' % (rec.get('name'), ip, where, op))        # Fable Dec 6 #6: 15 s polls
+        if op not in ('panel_poll', 'vidpeek'): rlog_remote('phone %s (%s, %s) %s' % (rec.get('name'), ip, where, op))        # Fable Dec 6 #6: 15 s polls
         if where != 'home' and rec.get('look_only') and op in PHONE_CHANGES: res = {'error': 'This phone is look-only away from home (hub: Neurons > Phone app).'}
         elif rec.get('view_only') and where != 'home': res = {'error': 'Status panels work on the home network only.'}
         elif rec.get('view_only') and op not in PANEL_OPS: res = {'error': 'This is a view-only status panel.'}
