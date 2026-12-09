@@ -1,0 +1,19 @@
+{
+  "kind": "texture-compress",
+  "title": "Compress textures (KTX2 / BC7 DDS / WebP)",
+  "about": "Turns PNG / JPG textures into game-ready files, a few pictures per part. KTX2 needs toktx or basisu on the PC, BC7 DDS needs texconv or compressonatorcli, WebP needs cwebp or ffmpeg. A PC without the tool for a format says so plainly and skips it. Easier from the Convert files card (Textures tab).",
+  "runner": "texture-compress",
+  "needs": [],
+  "heat": "cpu",
+  "params": {
+    "format": {"type": "choice", "choices": ["ktx2", "bc7", "webp", "all"], "default": "ktx2", "label": "Make"},
+    "quality": {"type": "choice", "choices": ["small", "balanced", "best"], "default": "balanced", "label": "Quality"},
+    "mips": {"type": "choice", "choices": ["yes", "no"], "default": "yes", "label": "Mipmaps"},
+    "color": {"type": "choice", "choices": ["color", "data"], "default": "color", "label": "Colour pictures, or data maps (normal / roughness)"}
+  },
+  "split": {"by": "items"},
+  "inputs": {"max_files": 20, "max_mb": 400},
+  "join": "none",
+  "timeout_min": 60,
+  "note": "Output: one folder per part with the converted files and report.txt (which tool made each file, what was skipped and why)."
+}

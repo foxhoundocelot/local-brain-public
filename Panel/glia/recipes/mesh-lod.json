@@ -1,0 +1,16 @@
+{
+  "kind": "mesh-lod",
+  "title": "Make 3D LODs (lighter copies of a model)",
+  "about": "Blender (headless, no window) loads each .glb / .fbx / .obj and saves lighter copies with fewer triangles (e.g. 50 %, 25 %, 10 %) as .glb, plus LOD0 (the full model as .glb). One model per part. Easier from the Convert files card (3D LODs tab).",
+  "runner": "mesh-lod",
+  "needs": ["blender"],
+  "heat": "cpu",
+  "params": {
+    "ratios": {"type": "choice", "choices": ["0.5,0.25,0.1", "0.75,0.5,0.25", "0.5,0.25", "0.5", "0.25,0.1"], "default": "0.5,0.25,0.1", "label": "LOD sizes (share of triangles kept)"}
+  },
+  "split": {"by": "items"},
+  "inputs": {"max_files": 2, "max_mb": 400},
+  "join": "none",
+  "timeout_min": 60,
+  "note": "Output: one folder per model with <name>_LOD0.glb, <name>_LOD1_50.glb ... and lods.json (triangles in each)."
+}
