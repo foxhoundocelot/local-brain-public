@@ -111,6 +111,15 @@ body.dash header,body.dash #panelBar:not(.off){display:none!important} body.dash
 #dash .ln{display:flex;justify-content:space-between;gap:.5em;padding:.08em 0;border-top:1px solid #2a3a4c;white-space:nowrap} #dash .ln>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
 #dash .sv{display:grid;grid-template-columns:1fr 1fr;gap:.05em .6em;font-size:.9em} #dash .sv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #dash .ast{display:flex;gap:.5em;align-items:center} #dash .ast img,#dash .ast .ph{width:5.5em;height:5.5em;flex:0 0 5.5em;border-radius:6px;background:#0f161e;object-fit:contain}
+/* 2.7.44: finished assets as big pictures under the queue; a small live window of a running video checker */
+#dash .dn{display:grid;grid-template-columns:repeat(auto-fill,minmax(7.5em,1fr));grid-template-rows:min-content;grid-auto-rows:0;column-gap:.45em;row-gap:0;margin-top:.25em;overflow:hidden;min-height:0}
+#dash .dn figure{margin:0;padding-bottom:.4em;min-width:0;overflow:hidden;position:relative} #dash .dn img,#dash .dn .ph{display:block;width:100%;height:7.5em;border-radius:6px;background:#0f161e;object-fit:contain}
+#dash .dn figcaption{position:absolute;left:0;right:0;bottom:.4em;padding:0 .3em;border-radius:0 0 6px 6px;background:rgba(10,14,20,.72);font-size:.85em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.3} #dash .dn figcaption span{color:var(--dim)}
+#dash .qg{display:flex;flex-direction:column;min-height:0} #dash .qg .dn{flex:0 0 auto}
+#dash .ast .vid{flex:0 0 12em;width:12em;position:relative;border:2px solid #cc99cc;border-radius:6px;overflow:hidden;background:#0f161e}
+#dash .ast .vid img{display:block;width:100%;height:6.75em;object-fit:cover;background:#0f161e}
+#dash .ast .vid span{position:absolute;left:0;right:0;bottom:0;font-size:.72em;line-height:1.3;padding:0 .3em;background:rgba(10,14,20,.78);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .ast .vid b{color:#cc99cc}
 #dash .ast .bar{height:.45em;background:#22303e;border-radius:2px;margin-top:.25em} #dash .ast .bar i{display:block;height:100%;background:#ffcc66;border-radius:2px}
 #dash .wxNow{display:flex;align-items:center;gap:.5em;margin-bottom:.2em} #dash .wxNow .ic{font-size:2.2em}
 #dash .wi{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.35em;border-radius:.7em .25em .25em .7em;background:var(--wc,#33465a);font-size:.95em;line-height:1}
@@ -120,10 +129,11 @@ body.dash header,body.dash #panelBar:not(.off){display:none!important} body.dash
 #dShip .shipName{color:#ff9900;font-weight:700;letter-spacing:.15em;font-size:1.25em;white-space:nowrap;line-height:4em} #dShip{height:4em;margin:-.2em 0;flex:0 0 auto} #dShip svg,#dShip img{height:100%;display:block} #dShip img{max-width:30em;object-fit:contain}
 #dGpu{display:flex;gap:.45em;flex:0 0 auto;min-width:0}
 #dGpu .gu{flex:1 1 0;min-width:0;background:var(--panel);border:1px solid var(--uc,var(--line));border-left:.45em solid var(--uc,var(--line));border-radius:3px 8px 8px 3px;padding:.3em .6em .45em;display:grid;grid-template-columns:auto 1fr;column-gap:.5em;align-items:center}
-#dGpu .gu .nm{grid-column:1/3;color:var(--uc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05em;margin-bottom:.1em}
+#dGpu .gu .hd{grid-column:1/3;display:flex;align-items:flex-start;gap:.4em;min-width:0;margin-bottom:.1em}
+#dGpu .gu .nm{flex:1 1 auto;min-width:0;color:var(--uc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05em}
 #dGpu .gu .tp{font-size:3em;font-weight:700;line-height:.95;color:var(--uc);font-family:system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em} #dGpu .gu .tp small{font-size:.32em;color:var(--dim);font-weight:600;letter-spacing:0;display:block;text-align:center}
 #dGpu .gu .sd{min-width:0;font-size:.95em;line-height:1.3;white-space:nowrap;overflow:hidden} #dGpu .gu .sd b{color:var(--text)}
-#dGpu .gu .tg{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:0 .4em;border-radius:.6em;background:var(--uc);color:#10161d;font-weight:700}
+#dGpu .gu .tg{flex:0 1 auto;margin:-.1em -.25em 0 auto;font-size:.9em;max-width:55%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:0 .4em;border-radius:.6em;background:var(--uc);color:#10161d;font-weight:700}
 #dGpu .gu.warm .tp{color:#ffcc66} #dGpu .gu.hot{border-color:#ff3344;box-shadow:0 0 0 1px #ff3344 inset} #dGpu .gu.hot .tp{color:#ff3344} #dGpu .gu.off{opacity:.4}
 /* 2.7.35 red alert: a critical warning (part at its critical temperature, or the hub lost) flashes the whole panel LCARS red */
 @keyframes redAlert{0%,100%{box-shadow:inset 0 0 0 .6em #ff2233,inset 0 0 6em #ff223388;background-color:#2a0508}50%{box-shadow:inset 0 0 0 .6em #550a10,inset 0 0 1em #ff223322;background-color:#10161d}}
@@ -144,6 +154,13 @@ body.redalert #dTop{border-left-color:#ff2233} body.redalert #dTop .ttl{color:#f
 #dWeek .we{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em} #dWeek .we i{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:middle}
 #dash{filter:brightness(1.25)}  /* 2.7.25 +10%, 2.7.27 +15% more: Owner wanted the board brighter */
 body.night #dash{filter:brightness(.5) sepia(.35) hue-rotate(-25deg) saturate(1.3)}
+/* 2.7.43 NEEDS YOU pop-up: LCARS card, amber/red flashing frame (steady and dimmed at night) */
+@keyframes nyFlash{0%,100%{border-color:#ff9900;box-shadow:0 0 0 .35em #ff990044,0 0 60px #000}50%{border-color:#ff3344;box-shadow:0 0 0 .35em #ff334466,0 0 60px #000}}
+#nyPop{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);z-index:9500;width:min(86vw,1100px);box-sizing:border-box;background:#10161d;border:.6em solid #ff9900;border-left:4.5em solid #ff9900;border-radius:1.2em 4em 4em 1.2em;padding:1.4em 2.2em;font-family:system-ui,sans-serif;animation:nyFlash 1s steps(2,jump-none) infinite;font-size:min(1.7vw,2.9vh)}
+#nyPop .nyH{color:#ff9900;font-weight:800;letter-spacing:.25em;font-size:1.3em}#nyPop .nyWho{font-weight:800;font-size:2.4em;line-height:1.1;margin-top:.15em}
+#nyPop .nyWhat{color:#fff;font-weight:700;font-size:2.1em;line-height:1.15;margin:.2em 0}#nyPop .nyWhere{color:#99ccff;font-size:1.35em}#nyPop .nyMore{color:#ffcc66;font-size:1.2em;margin-top:.3em}
+#nyPop button{margin-top:.8em;font-size:1.4em;padding:.45em 2.4em;border:0;border-radius:2em;background:#ff9900;color:#000;font-weight:800;letter-spacing:.1em}
+body.night #nyPop{animation:none;filter:brightness(.55)}
 </style>
 </head>
 <body>
@@ -600,23 +617,61 @@ function dPc(pc, k, GW) {
   return `<div class="pc" style="--lc:${lc}">${h}</div>`;
 }
 function dSide(st, gl, q) {
-  let h = dSleep() + dAsset(q) + dRunner() + dGemBox() + dWx() + dMail() + dPkgs() + dBackup();   // 2.7.32: the calendar + daily weather moved to the 7-day strip (dWeek)
-  if (q && !q.error) { const J = q.jobs || [], live = J.filter(j => j.stage !== 'done'), rev = J.filter(j => j.stage === 'done' && !j.approved);
-    const run = live.filter(j => !j.failed && j.stage !== 'waiting'), wait = live.filter(j => !j.failed && j.stage === 'waiting'), bad = live.filter(j => j.failed);
-    h += `<div class="pc grow" style="--lc:#ffcc66"><h4>Asset queue${q.paused ? ' <span class="tWarm">paused</span>' : ''}</h4>
-      <div class="dk" style="margin:0 0 .2em"><span><b style="color:var(--text)">${run.length}</b> running</span><span><b style="color:var(--text)">${wait.length}</b> waiting</span><span><b style="color:var(--text)">${rev.length}</b> to review</span><span class="${bad.length ? 'tHot' : ''}">${bad.length} failed</span><span>${J.length - live.length} done</span></div>
-      ${live.slice().sort((a, b) => (a.failed - b.failed) || ((a.stage === 'waiting') - (b.stage === 'waiting')) || dPct(b) - dPct(a)).map(j => `<div class="ln"><span>${esc(j.name)} <span class="dim">${esc(j.set || '')}</span></span><span class="${j.failed ? 'tHot' : 'dim'}">${j.failed ? 'failed' : esc(j.where || j.stage || '')}${j.pct != null ? ' ' + j.pct + '%' : ''}</span></div>`).join('')}
-      ${rev.slice(0, 40).map(j => `<div class="ln"><span>${esc(j.name)}</span><span class="${j.needs_review ? 'tHot' : 'dim'}">${j.needs_review ? 'needs review' : 'finished'}${j.score != null ? ' ' + j.score + '/10' : ''}</span></div>`).join('')}
-      ${J.length ? '' : '<div class="dk">empty</div>'}</div>`; }
+  let h = dNeedsYou() + dSleep() + dAsset(q) + dRunner() + dGemBox() + dWx() + dMail() + dPkgs() + dBackup();   // 2.7.32: the calendar + daily weather moved to the 7-day strip (dWeek)
+  h += dQueue(q);
   if (gl && !gl.error) { const t = gl.today || {}, live = (gl.jobs || []).filter(j => j.status === 'running' || j.status === 'queued');
     h += `<div class="pc" style="--lc:#cc99cc"><h4>Glia jobs${gl.on ? '' : ' <span class="tWarm">handing out off</span>'}</h4>
       <div class="dk" style="margin:0 0 .2em"><span>today ${t.parts || 0} parts</span><span>${((t.wh || 0) / 1000).toFixed(2)} kWh</span><span>$${(t.usd || 0).toFixed(2)}</span></div>
       ${live.slice(0, 6).map(j => { const c = j.counts || {}; return `<div class="ln"><span>${esc(j.title)}</span><span class="dim">${esc(j.status)} ${c.done || 0}/${j.n}${c.failed ? ' <span class="tHot">' + c.failed + ' failed</span>' : ''}${j.pct != null ? ' ' + j.pct + '%' : ''}</span></div>`; }).join('') || '<div class="dk">nothing running</div>'}
       <div class="sv" style="margin-top:.2em">${(gl.pcs || []).map(p => `<span class="${p.online ? '' : 'dim'}">${esc(p.name)}: ${p.running && p.running.length ? 'running ' + p.running.length : esc(p.why || 'free')}</span>`).join('')}</div></div>`; }
-  if (st && !st.error) h += `<div class="pc" style="--lc:#99ccff"><h4>Services on ${esc(st.hub || 'hub')}</h4><div class="sv">${(st.services || []).map(s => `<span><span class="dot ${s.up ? 'ok' : 'bad'}"></span>${esc(s.name)}</span>`).join('')}</div></div>`;
+  // 2.7.44 (Owner): the 'Services on the Dell' tile is gone from the wall board (the Status page still lists them); its room went to the queue
   h += `<div class="dk lg">graphs, last 5 min:<i style="background:#56c4c9"></i>CPU %<i style="background:#f2b441"></i>CPU °C<i style="background:#cc99cc"></i>GPU %<i style="background:#b79bf0"></i>RAM %</div>`;
   return h;
 }
+// 2.7.44 (Owner): "shrink the asset queue to just show the next 5 in the line up ... and put bigger thumbnails of completed
+// assets". Counts, the next 5 (running first, then waiting), then the newest finished assets as big pictures filling the rest
+function dQSort(a, b) { return (a.failed - b.failed) || ((a.stage === 'waiting') - (b.stage === 'waiting')) || dPct(b) - dPct(a) || (a.seq || 0) - (b.seq || 0); }
+function dPicSrc(name, pic, size) {
+  const key = name + '|' + pic + '|' + size;
+  if (/^none:/.test(DPIC[key] || '') && Date.now() > +DPIC[key].slice(5)) delete DPIC[key];
+  const ks = Object.keys(DPIC); if (ks.length > 60) ks.slice(0, ks.length - 40).forEach(k => delete DPIC[k]);
+  if (!DPIC[key]) { DPIC[key] = 'wait'; req('qpic', {name, pic, size}).then(t => { DPIC[key] = t && t.data ? `data:${t.type};base64,${t.data}` : 'none:' + (Date.now() + 120000);
+    if (DPIC[key].startsWith('data:')) document.querySelectorAll('img[data-k]').forEach(im => { if (im.dataset.k === key) im.src = DPIC[key]; }); }); }
+  return [key, (DPIC[key] || '').startsWith('data:') ? DPIC[key] : ''];
+}
+function dQueue(q) {
+  if (!q || q.error) return '';
+  const J = q.jobs || [], live = J.filter(j => j.stage !== 'done'), rev = J.filter(j => j.stage === 'done' && !j.approved);
+  const run = live.filter(j => !j.failed && j.stage !== 'waiting'), wait = live.filter(j => !j.failed && j.stage === 'waiting'), bad = live.filter(j => j.failed);
+  const next = live.slice().sort(dQSort).slice(0, 5), more = live.length - next.length;
+  const done = J.filter(j => j.stage === 'done').sort((a, b) => (b.done_at || 0) - (a.done_at || 0)).slice(0, 12);
+  const cell = j => { const pic = (j.pics || []).slice(-1)[0], [key, src] = pic ? dPicSrc(j.name, pic, 320) : ['', ''];
+    const tag = j.needs_review ? '<span class="tHot">review</span>' : j.score != null ? `<span>${j.score}/10</span>` : j.approved ? '<span>ok</span>' : '';
+    return `<figure>${pic ? `<img data-k="${esc(key)}" alt="" ${src ? `src="${src}"` : ''}>` : '<div class="ph"></div>'}<figcaption>${esc(j.name)} ${tag}</figcaption></figure>`; };
+  return `<div class="pc grow qg" style="--lc:#ffcc66"><h4>Asset queue${q.paused ? ' <span class="tWarm">paused</span>' : ''}</h4>
+    <div class="dk" style="margin:0 0 .2em"><span><b style="color:var(--text)">${run.length}</b> running</span><span><b style="color:var(--text)">${wait.length}</b> waiting</span><span><b style="color:var(--text)">${rev.length}</b> to review</span><span class="${bad.length ? 'tHot' : ''}">${bad.length} failed</span><span>${J.length - live.length} done</span></div>
+    ${next.map((j, n) => `<div class="ln"><span><span class="dim">${n + 1}.</span> ${esc(j.name)} <span class="dim">${esc(j.set || '')}</span></span><span class="${j.failed ? 'tHot' : 'dim'}">${j.failed ? 'failed' : esc(j.where || j.stage || '')}${j.pct != null ? ' ' + j.pct + '%' : ''}</span></div>`).join('')}
+    ${more > 0 ? `<div class="dk">+${more} more in line</div>` : live.length ? '' : '<div class="dk">nothing in line</div>'}
+    ${done.length ? `<div class="dk dnl" style="margin-top:.3em"><span style="color:var(--lc)">Just finished</span></div><div class="dn">${done.map(cell).join('')}</div>` : ''}</div>`;
+}
+// 2.7.44 (Owner): "when a vid checker is running could you stream a preview in a small window next to the asset thumbnail".
+// The hub says in every panel_poll whether a video checker runs (vidpeek: {name, step, at, len} or null); while one does, the
+// board asks for the saved game picture the checker is on every 2 s (a slow playback; nothing is decoded on a graphics card)
+let VIDP = null, VIDSRC = '', VIDCAP = '', VIDBUSY = false, VIDDRAW = 0;
+function dVid() {
+  if (!VIDP) return '';
+  return `<div class="vid" id="dVid"><img id="dVidImg" alt="" ${VIDSRC ? `src="${VIDSRC}"` : ''}><span id="dVidCap"><b>● video check</b> ${VIDCAP || esc(VIDP.name + ' · ' + VIDP.step)}</span></div>`;
+}
+function vidTick() {
+  if (!VIDP || VIDBUSY || !$('dash') || document.hidden) return;
+  VIDBUSY = true;
+  req('vidpeek', {size: 360}).then(t => { VIDBUSY = false; if (!t || t.error || !VIDP) return;
+    if (t.off) { VIDP = null; VIDSRC = ''; VIDCAP = ''; const v = $('dVid'); if (v) v.remove(); return; }
+    VIDSRC = `data:${t.type};base64,${t.data}`; VIDCAP = esc(t.name + ' · ' + t.step + ' · ' + t.at);
+    const im = $('dVidImg'); if (im) im.src = VIDSRC; const c = $('dVidCap'); if (c) c.innerHTML = '<b>● video check</b> ' + VIDCAP;
+    else if ($('dAst') && Date.now() - VIDDRAW > 15000) { VIDDRAW = Date.now(); drawDash(); } }).catch(() => { VIDBUSY = false; });
+}
+setInterval(vidTick, 2000);
 // the asset closest to finished, with its newest picture (pictures come over the panel's own session and are kept, not fetched every 10 s)
 const DPIC = {};
 function dPct(j) { return j.pct != null ? j.pct : ({waiting: 0, shape: 33, build: 67}[j.stage] || 0); }
@@ -625,13 +680,13 @@ function dAsset(q) {
   const live = (q.jobs || []).filter(j => j.stage !== 'done' && !j.failed).sort((a, b) => dPct(b) - dPct(a) || (b.seq || 0) - (a.seq || 0));
   const j = live[0];
   if (!j) { const last = (q.jobs || []).filter(x => x.stage === 'done').sort((a, b) => (b.done_at || 0) - (a.done_at || 0))[0];
-    return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="dk">nothing in progress${last ? ' · last done: ' + esc(last.name) : ''}</div></div>`; }
+    return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="ast" id="dAst">${dVid()}<div class="dk" style="flex:1">nothing in progress${last ? ' · last done: ' + esc(last.name) : ''}</div></div></div>`; }
   const pic = (j.pics || []).slice(-1)[0], key = j.name + '|' + (pic || ''), p = Math.max(0, Math.min(100, Math.round(dPct(j))));
   if (pic && !DPIC[key]) { DPIC[key] = 'wait'; req('qpic', {name: j.name, pic, size: 240}).then(t => { DPIC[key] = t && t.data ? `data:${t.type};base64,${t.data}` : 'none'; const im = $('dAstImg'); if (im && im.dataset.k === key && DPIC[key] !== 'none') im.src = DPIC[key]; }); }
   const src = DPIC[key] && DPIC[key] !== 'wait' && DPIC[key] !== 'none' ? DPIC[key] : '';
-  return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="ast">${pic ? `<img id="dAstImg" data-k="${esc(key)}" alt="" ${src ? `src="${src}"` : ''}>` : '<div class="ph"></div>'}
+  return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="ast" id="dAst">${pic ? `<img id="dAstImg" data-k="${esc(key)}" alt="" ${src ? `src="${src}"` : ''}>` : '<div class="ph"></div>'}
     <div style="flex:1;min-width:0"><b style="font-size:1.1em">${esc(j.name)}</b><div class="dim">${esc(j.set || '')} · ${esc(j.where || j.stage || '')}</div>
-    <div class="bar"><i style="width:${p}%"></i></div><div><b>${p}%</b>${j.pct == null ? ' <span class="dim">(by stage)</span>' : ''}${live.length > 1 ? ` <span class="dim">· next: ${esc(live[1].name)} ${Math.round(dPct(live[1]))}%</span>` : ''}</div></div></div></div>`;
+    <div class="bar"><i style="width:${p}%"></i></div><div><b>${p}%</b>${j.pct == null ? ' <span class="dim">(by stage)</span>' : ''}${live.length > 1 ? ` <span class="dim">· next: ${esc(live[1].name)} ${Math.round(dPct(live[1]))}%</span>` : ''}</div></div>${dVid()}</div></div>`;
 }
 // short heads-up lines from the next 3 hours (15-minute steps) and the next 18 hours: rain starting soon, stopping, storms, freezing, wind
 function wxAlerts(d) {
@@ -855,8 +910,7 @@ function trillWav() { if (TRILL) return TRILL;
   const b = new Uint8Array(d.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
   return (TRILL = btoa(bin)); }
 function wakeSay() { const t = hubNow().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
-  if (LB.playClip) { try { LB.playClip(trillWav(), false); } catch (e) {} }
-  lbSpeak('The time is ' + t + '.', true); return t; }
+  playSlot('alarm').then(() => lbSpeak('The time is ' + t + '.', true)); return t; }
 function wakeAlarm(sl) {
   if (typeof panelScreen === 'function') panelScreen(true); if (LB.brightness) LB.brightness(1);
   wakeSay(); const say = setInterval(wakeSay, 60000);
@@ -873,6 +927,45 @@ function wakeAlarm(sl) {
   $('wkSnooze').onclick = () => { end(); setTimeout(() => { if (!sMark('wake' + sl.id) && !$('wakeUp')) wakeAlarm(sl); }, 5 * 60000); };
 }
 setInterval(sleepTick, 1000);
+// 2.7.43 (Owner): NEEDS YOU. The hub sends {on, name, n, items: [{id, src, title, where, age_s}], sounds} in every panel_poll:
+// everything waiting on his click (Claude asking for Allow, a Board Room tool ask, an agent task or Local Coder change, an update).
+// A NEW item: a pop-up card (who, what, where to answer; flashing LCARS frame) until he taps Got it or it is answered, plus the
+// needs_you sound and one short spoken line in Local-Brain's voice, again at most every 10 minutes while anything waits.
+// Asleep (his sleep plan, night mode): the card only, steady and dimmed, no sound and the screen is not woken.
+var NYD = null; const NYSEEN = {}, NYACK = {}; let NYSAID = 0;
+const NYSRC = {Claude: '#cc99ff', agy: '#4f8ff7', 'Local-Brain': '#ff9900'};
+const nyAge = s => s < 60 ? 'just now' : s < 3600 ? Math.floor(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min';
+function nyLine(it, n, name) { const who = it.src === 'Claude' ? 'Claude needs your approval' : it.src === 'agy' ? 'Gemini needs your approval' : 'Local-Brain needs you';
+  return (name ? name + ', ' : '') + who + (n > 1 ? '. ' + n + ' things are waiting.' : '.'); }
+function nyPopup(list) { let o = $('nyPop');
+  if (!o) { o = document.createElement('div'); o.id = 'nyPop'; document.body.appendChild(o); }
+  const f = list[list.length - 1];
+  o.innerHTML = `<div class="nyH">NEEDS YOU</div><div class="nyWho" style="color:${NYSRC[f.src] || '#ff9900'}">${esc(f.src)}</div><div class="nyWhat">${esc(f.title)}</div>`
+    + (f.where ? `<div class="nyWhere">Answer it: ${esc(f.where)}</div>` : '') + (list.length > 1 ? `<div class="nyMore">+${list.length - 1} more waiting (see the Needs you tile)</div>` : '') + '<button id="nyOk">Got it</button>';
+  $('nyOk').onclick = () => { list.forEach(i => { NYACK[i.id + '@' + i.since] = 1; }); o.remove(); };
+}
+function nyTick() {
+  const d = NYD; if (!d || !(S.kiosk || S.view_only)) return;
+  SNDM = d.sounds || {};
+  const nk = i => i.id + '@' + i.since;          // a new ask under the same id (same Claude window) has a new since: counts as new
+  const items = d.on ? (d.items || []) : [], ids = new Set(items.map(nk)), fresh = items.filter(i => !NYSEEN[nk(i)]);
+  items.forEach(i => { NYSEEN[nk(i)] = 1; });
+  Object.keys(NYSEEN).forEach(k => { if (!ids.has(k)) { delete NYSEEN[k]; delete NYACK[k]; } });
+  const show = items.filter(i => !NYACK[nk(i)]);
+  if (show.length) nyPopup(show); else if ($('nyPop')) $('nyPop').remove();
+  const now = Date.now();
+  if (fresh.length && !NIGHT && typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true);
+  if (items.length && !NIGHT && VCFG().on && ((fresh.length && now - NYSAID > 20000) || now - NYSAID >= 600000)) {
+    NYSAID = now; const f = fresh.length ? fresh[fresh.length - 1] : items[items.length - 1];
+    playSlot('needs_you').then(() => lbSpeak(nyLine(f, Math.max(items.length, d.n || 0), d.name), true)); }
+  const t = $('dNY'); if (t) { t.outerHTML = dNeedsYou(); if (typeof dashFit === 'function') dashFit(); }
+}
+function dNeedsYou() { const d = NYD; if (!d || !d.on) return '';
+  const it = (d.items || []).slice().reverse(), n = Math.max(d.n || 0, it.length);
+  if (!n) return '<div class="pc" id="dNY" style="--lc:#5fcf8c"><h4>Needs you</h4><div class="dk">All clear: nothing waits on you</div></div>';
+  return `<div class="pc" id="dNY" style="--lc:#ff3344"><h4>Needs you <span class="tHot">${n} waiting</span></h4>` + it.slice(0, 4).map(i =>
+    `<div class="ln"><span><b style="color:${NYSRC[i.src] || '#ff9900'}">${esc(i.src)}</b> ${esc(i.title)}</span><span class="dim">${nyAge(i.age_s || 0)}</span></div>${i.where ? `<div class="dk" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(i.where)}</div>` : ''}`).join('')
+    + (n > 4 ? `<div class="dk">+${n - 4} more</div>` : '') + '</div>'; }
 function dSleep() {
   const sl = SCHED && SCHED.sleep; if (!sl) return '';
   const now = Date.now();
@@ -889,13 +982,41 @@ function quietNow(c) { if (typeof NIGHT !== 'undefined' && NIGHT) return true;  
   c = c || VCFG(); const d = hubNow(), m = d.getHours() * 60 + d.getMinutes(), hm = x => { const p = String(x || '0:0').split(':'); return +p[0] * 60 + (+p[1] || 0); };
   const a = hm(c.from), b = hm(c.to); return a === b ? false : a < b ? m >= a && m < b : m >= a || m < b; }
 // 2.7.26: Local-Brain's own voice (made on the hub, Tools\lb_voice.py); the board's Android voice when the hub has none or does not answer
-async function lbSpeak(text, noTone) { text = String(text);
-  if (LB.playClip && PANEL_OK && PANEL_OK[0]) { try { const r = await req('voice', {text}); if (r && r.data && LB.playClip(r.data, !noTone)) return; } catch (e) {} }
-  if (LB.say) LB.say(text, true); }
+// 2.7.43 (Owner: "the beeps are a bit shrill"): no more of the board's own alert beep (Android ToneGenerator). Before a spoken line
+// the board plays a sound SLOT: the hub's Kiosk-Sounds\<slot>.wav/.mp3 when there is one (his LCARS pack), else a soft, low tone made here.
+// Slots: chime (before warnings), alert (critical), needs_you (Needs You), alarm (wake alarm).
+let SNDM = {}; const SNDC = {}, SOFT = {};
+// 2.7.44 (Owner): when the board starts and reaches the hub it says "Local Brain monitor online. Sync initiated." in Local-Brain's
+// voice. The hub's Kiosk-Sounds\boot.wav is that line made ahead (works when the hub voice is slow); without it the hub voice says it.
+// Not in quiet hours or a sleep window, not with the voice switched off.
+let BOOTSAID = false; const BOOT_LINE = 'Local Brain monitor online. Sync initiated.';
+async function bootSay() { const c = VCFG(); if (!c.on || quietNow(c)) return;
+  const d = SNDM.boot && LB.playClip ? await sndGet('boot') : null;
+  if (d) { try { if (LB.playClip(d, false)) return; } catch (e) {} }
+  lbSpeak(BOOT_LINE, true); }
+async function sndGet(slot) { const m = SNDM[slot]; if (!m) return null; const c = SNDC[slot]; if (c && c.mt === m[1]) return c.data;
+  try { const r = await req('sound', {slot}); if (r && r.data) { SNDC[slot] = {mt: m[1], data: r.data}; return r.data; } } catch (e) {} return null; }
+function toneWav(notes, nl, amp, decay) { const sr = 22050, n = Math.round(sr * (notes.length * nl + 0.5)), d = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr; let v = 0;
+    notes.forEach((f, k) => { const a = t - k * nl; if (a >= 0) v += (Math.sin(2 * Math.PI * f * a) + 0.25 * Math.sin(4 * Math.PI * f * a)) * Math.exp(-a * decay) * Math.min(1, a * 60); });
+    d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * amp)) * 32767, true); }
+  const b = new Uint8Array(d.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return btoa(bin); }
+function softTone(slot) { if (slot === 'alarm') return trillWav();
+  return SOFT[slot] || (SOFT[slot] = slot === 'needs_you' ? toneWav([523, 659, 523], 0.17, 0.2, 5) : slot === 'alert' ? toneWav([392, 294], 0.22, 0.24, 4) : toneWav([440, 330], 0.15, 0.16, 6)); }
+async function playSlot(slot) { if (!LB.playClip) return false; const d = (await sndGet(slot)) || softTone(slot); try { return !!LB.playClip(d, false); } catch (e) { return false; } }
+async function lbSpeak(text, noTone, slot) { text = String(text); let v = null;
+  if (LB.playClip && PANEL_OK && PANEL_OK[0]) { try { const r = await req('voice', {text}); if (r && r.data) v = r.data; } catch (e) {} }
+  const toned = !noTone && await playSlot(slot || 'chime');
+  if (v && LB.playClip(v, false)) return;
+  if (LB.say) setTimeout(() => LB.say(text, false), toned ? 900 : 0); }   // Android's own voice is not in the clip queue: let the sound finish
 function voiceSay(text, force) { const c = VCFG(); if (!force && (!c.on || quietNow(c))) return false; lbSpeak(text); return true; }
 const ALR = {seen: null, hot: {}, crit: {}, failed: null, gfail: null, live: [], lost: 0};
 // critical warnings (a part at its critical temperature, or the board losing the hub for a minute) ignore quiet hours and the on/off switch and wake a dark screen
-function voiceCritical(text) { if (typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true); lbSpeak('Critical. ' + String(text)); }
+function voiceCritical(text) { if (typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true); lbSpeak('Critical. ' + String(text), false, 'alert'); }
 function dAlerts(pcs, q, gl) {
   const c = VCFG(), now = [], speak = [], critical = [];
   const first = ALR.seen === null, was = ALR.seen || {};
@@ -934,15 +1055,33 @@ function dPack(P) {
 function dashFit(force) {
   const d = $('dash'), P = $('dPcs'), sd = $('dSide'); if (!d || !P) return;
   const n = Math.max(1, P.children.length), key = n + '|' + innerWidth + 'x' + innerHeight;
-  const fits = () => d.scrollHeight <= d.clientHeight + 1 && P.scrollHeight <= P.clientHeight + 1 && sd.scrollHeight <= sd.clientHeight + 1 && [...P.children, ...P.querySelectorAll('.pc2 > .pc'), ...sd.children].every(c => c.scrollWidth <= c.clientWidth + 1 && (c.classList.contains('grow') ? c.clientHeight >= c.firstElementChild.offsetHeight * 4 : c.scrollHeight <= c.clientHeight + 1));
+  let strict = true;   // 2.7.44: first try to make room for one row of finished-asset pictures; a screen that cannot: fit without them
+  const fits = () => d.scrollHeight <= d.clientHeight + 1 && P.scrollHeight <= P.clientHeight + 1 && sd.scrollHeight <= sd.clientHeight + 1 && [...P.children, ...P.querySelectorAll('.pc2 > .pc'), ...sd.children].every(c => c.scrollWidth <= c.clientWidth + 1 && (c.classList.contains('grow') && !(strict && c.classList.contains('qg')) ? c.clientHeight >= c.firstElementChild.offsetHeight * 4 : c.scrollHeight <= c.clientHeight + 1));
   const set = (c, f) => { P.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; d.style.setProperty('--f', f + 'px'); dPack(P); };
-  if (!force && DASH.key === key) { set(DASH.cols, DASH.f); if (fits()) return; }
-  let best = null;
-  for (let c = 1; c <= Math.min(n, 6); c++) { let lo = 7, hi = 24; set(c, lo); if (!fits()) continue;
-    while (hi - lo > 0.4) { const m = (lo + hi) / 2; set(c, m); if (fits()) lo = m; else hi = m; }
-    if (!best || lo > best.f + 0.2) best = {cols: c, f: lo}; }
+  if (!force && DASH.key === key) { strict = DASH.strict !== false; set(DASH.cols, DASH.f); if (fits()) return; }
+  const pass = st => { strict = st; let b = null;
+    for (let c = 1; c <= Math.min(n, 6); c++) { let lo = 7, hi = 24; set(c, lo); if (!fits()) continue;
+      while (hi - lo > 0.4) { const m = (lo + hi) / 2; set(c, m); if (fits()) lo = m; else hi = m; }
+      if (!b || lo > b.f + 0.2) b = {cols: c, f: lo, st}; }
+    return b; };
+  // the best fit without the pictures, then the same columns with one row of pictures if that keeps 85% of the text size
+  const lb = pass(false); let best = lb, sb = null;
+  if (lb) { strict = true; let lo = Math.max(7, lb.f * 0.85), hi = lb.f; set(lb.cols, lo);
+    if (fits()) { while (hi - lo > 0.4) { const m = (lo + hi) / 2; set(lb.cols, m); if (fits()) lo = m; else hi = m; } sb = {cols: lb.cols, f: lo, st: true}; } }
+  if (sb) best = sb; strict = best ? best.st : false;
   if (!best) best = {cols: Math.min(n, 4), f: 7};
-  DASH.key = key; DASH.cols = best.cols; DASH.f = Math.floor(best.f * 4) / 4; set(DASH.cols, DASH.f);
+  DASH.key = key; DASH.strict = strict; DASH.cols = best.cols; DASH.f = Math.floor(best.f * 4) / 4; set(DASH.cols, DASH.f);
+}
+// 2.7.44: the finished-asset pictures fill the queue tile's spare room with whole rows only (the fit above counts one row)
+function dThumbReset() { const dn = document.querySelector('#dSide .dn'); if (!dn) return; dn.style.gridAutoRows = ''; dn.style.maxHeight = ''; dn.style.display = ''; if (dn.previousElementSibling) dn.previousElementSibling.style.display = ''; }
+function dThumbRows() {
+  const dn = document.querySelector('#dSide .dn'), f = dn && dn.firstElementChild; if (!f) return;
+  dThumbReset();
+  const q0 = dn.parentElement;
+  if (q0.scrollHeight > q0.clientHeight + 1) { dn.style.display = 'none'; if (dn.previousElementSibling) dn.previousElementSibling.style.display = 'none'; return; }   // a very full side column at the smallest text: no pictures rather than a cut-off tile
+  const rh = f.getBoundingClientRect().height, q = dn.parentElement, room = q.getBoundingClientRect().bottom - dn.getBoundingClientRect().top - (parseFloat(getComputedStyle(q).paddingBottom) || 0);
+  const n = rh > 0 ? Math.max(1, Math.floor((room + 0.5) / rh)) : 1;
+  if (n > 1) { dn.style.gridAutoRows = rh + 'px'; dn.style.maxHeight = (n * rh) + 'px'; }
 }
 // 2.7.34: Drives tile (every drive on every PC, tagged with the PC; Cluster + Asset drive first) and Task runner tile
 let DRV = {at: 0, v: null}, RUN = {at: 0, v: null};
@@ -992,8 +1131,9 @@ function dGpuStrip(pcs) {
     const big = tp != null ? `${Math.round(tp)}°<small>${die ? 'die' : 'temp'}</small>` : g.util != null ? `${Math.round(g.util)}%<small>load</small>` : `--<small>no data</small>`;
     const ln2 = [tp != null && g.util != null ? `<b>${Math.round(g.util)}%</b> load` : '', g.watts != null ? `<b>${Math.round(g.watts)}</b> W` : ''].filter(Boolean).join(' · ');
     const ln3 = g.mem != null && g.mem > 0 ? `<b>${(g.mem / 1024).toFixed(1)}</b>${g.mem_total ? ' / ' + Math.round(g.mem_total / 1024) : ''} GB${g.fan != null ? ' · fan ' + g.fan + '%' : ''}` : g.fan != null ? 'fan ' + g.fan + '%' : '';
-    return `<div class="gu ${cls}" style="--uc:${lc}"><span class="nm">${esc(dGpu(g.name))}</span><span class="tp">${big}</span>
-      <span class="sd"><span class="tg">${esc(p.name)}</span>${ln2 ? '<br>' + ln2 : ''}${ln3 ? '<br>' + ln3 : ''}</span></div>`; }).join('');
+    // 2.7.44 (Owner): the PC name ran into the numbers; it sits in the tile's top-right corner now, on the card's name line
+    return `<div class="gu ${cls}" style="--uc:${lc}"><span class="hd"><span class="nm">${esc(dGpu(g.name))}</span><span class="tg">${esc(p.name)}</span></span><span class="tp">${big}</span>
+      <span class="sd">${[ln2, ln3].filter(Boolean).join('<br>') || '&nbsp;'}</span></div>`; }).join('');
 }
 const dAgo = ms => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
 // 2.7.41 (Owner): Local-Brain's Gemini mailbox (Claude asks Gemini on the Dell: Ask-Gemini\in -> out) in the side column:
@@ -1148,10 +1288,10 @@ async function drawDash() {
   $('dPcs').innerHTML = pcs.map((p, k) => dPc(p, k, GW)).join('') + dHalf(dSaved() + dUsage()) + dDrives(pcs);
   $('dSide').innerHTML = dSide(st, gl, q);
   $('dWeek').innerHTML = dWeek();
-  DASH.draws++; dashFit(DASH.draws % 6 === 1);
+  DASH.draws++; dashFit(DASH.draws % 6 === 1); dThumbRows();
   pcs.forEach((p, k) => { const cv = document.querySelector(`canvas[data-sp="${k}"]`); if (cv) dSpark(cv, p.hist); });
 }
-addEventListener('resize', () => { if ($('dash')) { dashFit(true); } });
+addEventListener('resize', () => { if ($('dash')) { dThumbReset(); dashFit(true); dThumbRows(); } });
 // ---------------------------------------------------------------- the asset queue: sort, approve or redo, look at the pictures
 let QSORT = (() => { try { return localStorage.getItem('qSort') || 'progress'; } catch (e) { return 'progress'; } })(), QSHOW = 30;
 function qSorted(jobs) {
@@ -1456,14 +1596,19 @@ function panelScreen(on) { PANEL_SCREEN = on ? 'on' : 'off'; LB.screen(on); let 
   if (!o) { o = document.createElement('div'); o.id = 'panelBlack'; o.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999'; o.onclick = () => panelScreen(true); document.body.appendChild(o); } }
 async function panelPoll() {
   let st = {}; try { st = JSON.parse(LB.panelStatus() || '{}'); } catch (e) {}
-  const r = await req('panel_poll', {status: Object.assign(st, {app: S.version, page: tab, screen: PANEL_SCREEN, specs: panelSpecs()})});
+  const r = await req('panel_poll', {status: Object.assign(st, {app: S.version, page: tab, screen: PANEL_SCREEN, specs: panelSpecs(), watch: KRW.id || '', blocks: KRW.blocks})});
   if (!r || r.error) { const why = r && /view-only|not a status panel/.test(r.error || '') ? 'pair again as a status panel' : (r && r.error) || 'no answer';
     if (++ALR.lost === 4) voiceCritical('The status panel has lost contact with the hub ' + (S.hub || '') + '.');
     if (ALR.lost >= 4 && $('dWarn')) $('dWarn').innerHTML = dRedAlert(true);
     hdr(false, 'OFFLINE'); panelBar(false, 'Not connected to ' + (S.hub || 'the hub') + ': ' + why + '. Check the board is on the home Wi-Fi. Trying again every 15 s.'); return; }
+  krPoll(r);                                         // 2.7.45: kiosk remote settings (night override goes into r.sched)
   if (r.sched) { SCHED = r.sched; sleepTick(); }     // 2.7.20: the hub's calendar + sleep plan
+  if (r.needs_you) { NYD = r.needs_you; try { nyTick(); } catch (e) {} }
+      if ('vidpeek' in r) { const was = !!VIDP; VIDP = r.vidpeek || null; if (!VIDP) { VIDSRC = ''; VIDCAP = ''; } if (was !== !!VIDP && $('dash')) drawDash(); }     // 2.7.44: video checker window     // 2.7.43: Needs You
   ALR.lost = 0; hdr(true, S.hub + ' · online'); panelBar(true, 'Connected to ' + S.hub + ' · ' + hubNow().toLocaleTimeString());
+  if (!BOOTSAID) { BOOTSAID = true; try { bootSay(); } catch (e) {} }     // 2.7.44: the start-up line, once, after the first answer (connected: the hub voice can be asked)
   for (const c of r.cmds || []) {
+    if (krCmd(c)) continue;                         // 2.7.45: tab / hush / dismiss from the kiosk remote
     if (c.cmd === 'reload') { setTimeout(() => location.reload(), 300); return; }
     if (c.cmd === 'screen_on') panelScreen(true);
     if (c.cmd === 'screen_off') panelScreen(false);
@@ -1491,8 +1636,113 @@ function panelStart() { panelWide(); addEventListener('resize', panelWide);
   document.querySelectorAll('nav button').forEach(b => { if (!['status', 'queue', 'assets', 'settings'].includes(b.dataset.t)) b.hidden = true; });
   let pg = 'status'; try { pg = localStorage.getItem('panelPage') || 'status'; } catch (e) {}
   panelScreen(true); show(['status', 'queue', 'assets'].includes(pg) ? pg : 'status');
-  panelPoll(); setInterval(() => { if (!document.hidden) panelPoll(); }, 15000);
+  krLoop();                                          // 2.7.45: the hub sets the poll speed (2 s while a remote is open)
   setInterval(() => { if (!document.hidden && (tab === 'queue' || tab === 'assets') && !$('shade')) show(tab); }, 60000);
+}
+// ---------------------------------------------------------------- 2.7.45: kiosk remote (hub 88r_kiosk_remote.py)
+// A tablet on the home Wi-Fi drives this panel through the hub. New one-shot commands on the same encrypted poll:
+//   tab {id}   show one of the owner's WATCH TABS: the Cluster page with only the PCs and tiles he picked (dashFit makes them big)
+//   hush       stop the wake alarm / spoken line      dismiss   close the pop-up on screen (Needs You, a picture viewer)
+// Settings ride on every poll answer as r.kr {tabs, cycle, bright, night}: brightness, night mode override (auto/on/off),
+// page rotation. r.every_s: the hub asks for a 2 s poll while a remote is open (15 s otherwise).
+// The panel reports which watch tab it shows and the names of its tiles (so the tablet can offer them in the tab editor).
+let KR = (() => { try { return JSON.parse(localStorage.getItem('krCfg') || 'null') || {}; } catch (e) { return {}; } })();
+const KRW = {id: '', blocks: [], last: null, every: 15, pause: 0, next: 0, bkey: ''};
+try { const p = localStorage.getItem('panelPage') || ''; if (p.indexOf('tab:') === 0) KRW.id = p.slice(4); } catch (e) {}
+const krTabs = () => Array.isArray(KR.tabs) ? KR.tabs : [];
+const krTab = () => KRW.id ? (krTabs().find(t => t.id === KRW.id) || null) : null;
+function krKey(el) {                       // a tile's name = its title (first text of its h4), e.g. "Asset queue", "Sleep"
+  const hs = el.matches && el.matches('h4') ? [el] : [...el.querySelectorAll('h4')];
+  const one = h => { const n = [...h.childNodes].find(x => x.nodeType === 3 && x.textContent.trim()); return (n ? n.textContent : h.textContent).trim().slice(0, 40); };
+  if (hs.length) return el.classList.contains('pc2') ? hs.map(one).join(' + ').slice(0, 40) : one(hs[0]);
+  return el.classList.contains('lg') ? 'Graph legend' : '';
+}
+function krTitle(name) {
+  const top = $('dTop'); if (!top) return; let w = $('dWatch');
+  if (!name) { if (w) w.remove(); return; }
+  if (!w) { w = document.createElement('span'); w.id = 'dWatch'; w.style.cssText = 'color:#cc99cc;font-weight:700;letter-spacing:.12em;text-transform:uppercase;margin-left:.6em;white-space:nowrap'; const t = $('dTtl'); if (t) t.after(w); else top.prepend(w); }
+  w.textContent = '▸ ' + name;
+}
+function krFilter() {                      // runs right before every dashFit: trims the Cluster page down to the watch tab
+  const P = $('dPcs'), sd = $('dSide'); if (!P || !sd) return false;
+  const t = krTab(), key = t ? t.id + JSON.stringify(t) : '';
+  const changed = KRW.last !== key; KRW.last = key;
+  if (!t) {
+    const b = [];
+    [...P.children].forEach(el => { if (!el.hasAttribute('data-pcid')) { const k = krKey(el); if (k && !b.includes(k)) b.push(k); } });
+    [...sd.children].forEach(el => { const k = krKey(el); if (k && !b.includes(k)) b.push(k); });
+    KRW.blocks = b.slice(0, 40);
+    ['dGpu', 'dWeek', 'dSum'].forEach(id => { if ($(id)) $(id).style.display = ''; }); P.style.display = ''; sd.style.display = '';
+    krTitle(''); return changed;
+  }
+  [...P.children].forEach(el => { const id = el.getAttribute('data-pcid'); if (id != null ? !t.pcs.includes(id) : !t.blocks.includes(krKey(el))) el.remove(); });
+  [...sd.children].forEach(el => { if (!t.blocks.includes(krKey(el))) el.remove(); });
+  if (!sd.children.length) sd.style.display = 'none'; else sd.style.display = '';
+  if (!P.children.length) P.style.display = 'none'; else P.style.display = '';
+  if ($('dGpu')) $('dGpu').style.display = t.gpu ? '' : 'none';
+  if ($('dWeek')) $('dWeek').style.display = t.week ? '' : 'none';
+  if ($('dSum')) $('dSum').style.display = 'none';           // the header shows the tab's name instead of the cluster summary
+  krTitle(t.name); return changed;
+}
+const _krFit = dashFit;
+dashFit = function (force) { let ch = false; try { ch = krFilter(); } catch (e) {} const r = _krFit(force || ch); if (krTab()) krGrow(); return r; };
+function krGrow() {                        // a watch tab has few tiles: let the text grow past the normal 24 px cap while it still fits
+  const d = $('dash'), P = $('dPcs'), sd = $('dSide'); if (!d || !P || !sd) return;
+  const cut = () => [...d.querySelectorAll('*')].filter(e => e.clientWidth && e.scrollWidth > e.clientWidth + 1).length;   // clipped / "..." texts
+  const base = cut();
+  const ok = () => d.scrollHeight <= d.clientHeight + 1 && P.scrollHeight <= P.clientHeight + 1 && sd.scrollHeight <= sd.clientHeight + 1
+    && [...P.children, ...sd.children].every(c => c.scrollWidth <= c.clientWidth + 1 && (c.classList.contains('grow') || c.scrollHeight <= c.clientHeight + 1)) && cut() <= base;
+  let f = DASH.f; const top = Math.min(44, DASH.f * 1.8);
+  while (f + 1 <= top) { d.style.setProperty('--f', (f + 1) + 'px'); dPack(P); if (!ok()) break; f += 1; }
+  d.style.setProperty('--f', f + 'px'); dPack(P); DASH.f = f;
+}
+const _krPc = dPc;                          // tag each PC tile with its id, so a watch tab can keep just the PCs it names
+dPc = function (pc, k, GW) { return String(_krPc(pc, k, GW)).replace('<div class="pc', `<div data-pcid="${esc(pc.id)}" class="pc`); };
+function krGo(k, manual) {
+  if (manual) KRW.pause = Date.now() + 120000;
+  if (String(k).indexOf('tab:') === 0) { const id = k.slice(4); if (!krTabs().some(t => t.id === id)) return false;
+    KRW.id = id; try { localStorage.setItem('panelPage', k); } catch (e) {} show('status'); return true; }
+  if (!['status', 'queue', 'assets'].includes(k)) return false;
+  KRW.id = ''; try { localStorage.setItem('panelPage', k); } catch (e) {} show(k); return true;
+}
+function krPoll(r) {                       // before r.sched is used: the night override goes into the hub's sleep answer
+  if (r.kr && typeof r.kr === 'object') { KR = r.kr; try { localStorage.setItem('krCfg', JSON.stringify(KR)); } catch (e) {} }
+  KRW.every = Math.max(1, Math.min(60, +r.every_s || 15));
+  const n = KR.night || 'auto';
+  if (n !== 'auto') { if (r.sched) r.sched.asleep = n === 'on'; else SCHED = Object.assign({}, SCHED || {}, {asleep: n === 'on'}); }
+  if (KRW.id && !krTab()) { KRW.id = ''; if (tab === 'status') show('status'); }
+  if (KRW.id && tab === 'status' && $('dash')) { const t = krTab(), k = t.id + JSON.stringify(t); if (k !== KRW.last) drawDash(); }
+  krApply();
+}
+function krCmd(c) {                        // true = handled here; false = the original code handles it too
+  if (c.cmd === 'tab') { krGo('tab:' + String((c.args || {}).id || ''), true); return true; }
+  if (c.cmd === 'page') { KRW.id = ''; KRW.pause = Date.now() + 120000; return false; }
+  if (c.cmd === 'hush') { const up = $('wkUp'); if (up) up.click(); if (LB.alarm) { try { LB.alarm(false); } catch (e) {} }
+    if (window.speechSynthesis) { try { speechSynthesis.cancel(); } catch (e) {} } return true; }
+  if (c.cmd === 'dismiss') { const ny = $('nyOk'); if (ny) ny.click(); const sh = $('shade'); if (sh) sh.remove(); document.body.classList.remove('navon'); return true; }
+  if (c.cmd === 'screen_on') KRW.bkey = '';
+  return false;
+}
+function krApply() {                       // the remote's brightness, outside night mode (sleepTick dims for the night)
+  if (!(S.kiosk || S.view_only) || !LB.brightness) return;
+  const b = Math.max(0.03, Math.min(1, +KR.bright || 1)), key = b + '|' + NIGHT + '|' + PANEL_SCREEN;
+  if (key === KRW.bkey) return; KRW.bkey = key;
+  if (PANEL_SCREEN === 'on' && !NIGHT) { try { LB.brightness(b); } catch (e) {} }
+}
+setInterval(() => {                        // page rotation + brightness upkeep
+  if (!(S.kiosk || S.view_only) || !S.paired) return;
+  krApply();
+  const c = KR.cycle || {}, pages = (c.pages || []).filter(p => p.indexOf('tab:') !== 0 || krTabs().some(t => 'tab:' + t.id === p));
+  if (!c.secs || pages.length < 2 || Date.now() < KRW.pause || $('shade') || $('wakeUp') || $('nyPop') || PANEL_SCREEN !== 'on') { KRW.next = 0; return; }
+  if (!KRW.next) { KRW.next = Date.now() + c.secs * 1000; return; }
+  if (Date.now() < KRW.next) return;
+  KRW.next = Date.now() + c.secs * 1000;
+  const cur = KRW.id ? 'tab:' + KRW.id : tab, i = pages.indexOf(cur);
+  krGo(pages[(i + 1) % pages.length], false);
+}, 1000);
+async function krLoop() {                  // replaces the fixed 15 s poll: the hub says how often (2 s while a remote is open)
+  try { if (!document.hidden) await panelPoll(); } catch (e) {}
+  setTimeout(krLoop, (document.hidden ? 15 : KRW.every) * 1000);
 }
 LINK = link();
 let KC = null; try { KC = LB.kioskConfig ? JSON.parse(LB.kioskConfig() || 'null') : null; } catch (e) { KC = null; }

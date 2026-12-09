@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
+<title>Kiosk Remote</title>
+<!-- Dec 9 2026 (88r_kiosk_remote.py): the kiosk remote, served by the hub's node door (8191, home network only).
+     Written for older Android Chrome too (Galaxy Tab A SM-T580): no ?. or ??, no :has, plain flex/grid. -->
+<style>
+:root{--or:#ff9900;--bl:#99ccff;--pu:#cc99cc;--ye:#ffcc66;--gr:#99cc66;--rd:#ff7766;--te:#66cccc;--li:#b79bf0;--tx:#e8eef4;--dim:#9db0c2;--bg:#000}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#000;color:var(--tx);font:18px/1.35 "Antonio","Bahnschrift","Roboto Condensed","Arial Narrow",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:#000;border:0;cursor:pointer}
+input{font:inherit}
+#app{display:flex;flex-direction:column;min-height:100%;padding:10px 12px 14px}
+/* LCARS top bar: elbow + strip */
+#top{display:flex;align-items:stretch;gap:8px;height:74px}
+#elbow{width:150px;background:var(--or);border-radius:40px 0 0 0;position:relative;display:flex;align-items:flex-end;padding:0 0 8px 18px;color:#000;font-weight:700;letter-spacing:2px;font-size:15px}
+#elbow:after{content:"";position:absolute;right:-1px;bottom:0;width:40px;height:26px;background:#000;border-radius:26px 0 0 0}
+#bar{flex:1;display:flex;flex-direction:column;gap:6px}
+#bar .strip{height:26px;background:var(--or);border-radius:0 13px 13px 0;display:flex;align-items:center;justify-content:flex-end;padding:0 14px;color:#000;font-weight:700;letter-spacing:3px;font-size:16px}
+#bar .info{flex:1;display:flex;align-items:center;gap:14px;padding:0 4px;flex-wrap:wrap}
+#ttl{color:var(--or);font-size:30px;font-weight:700;letter-spacing:4px;text-transform:uppercase;line-height:1}
+#conn{font-weight:700;letter-spacing:2px}
+#conn.ok{color:#5fcf8c} #conn.bad{color:var(--rd)}
+#seen{color:var(--dim);font-size:15px}
+#clock{margin-left:auto;color:var(--bl);font-size:28px;font-weight:700;letter-spacing:2px}
+/* body: LCARS side rail + sections */
+#body{display:flex;gap:10px;margin-top:8px;flex:1}
+#rail{width:150px;display:flex;flex-direction:column;gap:6px}
+#rail div{background:var(--pu);color:#000;font-weight:700;letter-spacing:2px;font-size:14px;padding:6px 10px;text-align:right;min-height:40px;display:flex;align-items:flex-end;justify-content:flex-end}
+#rail div:nth-child(2){background:var(--bl)} #rail div:nth-child(3){background:var(--ye)} #rail div:nth-child(4){background:var(--te)} #rail div:nth-child(5){background:var(--li)}
+#rail .fill{flex:1;background:var(--or);border-radius:0 0 0 40px}
+#main{flex:1;min-width:0;display:flex;flex-direction:column;gap:12px}
+.sec{border-left:12px solid var(--lc,var(--or));border-radius:14px 0 0 14px;padding:8px 0 10px 14px;background:#0a0d11}
+.sec h2{margin:0 0 8px;font-size:17px;letter-spacing:3px;color:var(--lc,var(--or));text-transform:uppercase;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.cols{display:flex;gap:12px;flex-wrap:wrap} .cols>.sec{flex:1 1 360px}
+.pill{background:var(--pc,var(--bl));border-radius:26px;padding:0 22px;height:56px;min-width:118px;font-weight:700;font-size:19px;letter-spacing:1.5px;text-transform:uppercase;display:inline-flex;align-items:center;justify-content:center;transition:filter .1s,transform .1s}
+.pill:active{filter:brightness(1.35);transform:scale(.97)}
+.pill.sm{height:46px;min-width:62px;font-size:16px;padding:0 13px}
+.pill.on{background:#fff;box-shadow:0 0 0 4px var(--pc,var(--bl)) inset}
+.pill.wait{animation:blink .6s steps(2) infinite}
+.pill.off{background:#33465a;color:#c8d3dd}
+.pill.add{background:#000;color:var(--or);box-shadow:0 0 0 3px var(--or) inset}
+.pill.danger{--pc:var(--rd)}
+@keyframes blink{50%{filter:brightness(.55)}}
+.lab{color:var(--dim);font-size:15px;letter-spacing:1px;min-width:96px;text-transform:uppercase}
+#say{min-height:26px;color:var(--ye);font-size:17px;letter-spacing:1px;margin:2px 0 0 2px}
+#say.err{color:var(--rd)}
+.tabrow{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid #1b2530} .tabrow:first-child{border-top:0}
+.tabrow .nm{flex:1;font-size:20px;color:var(--tx)} .tabrow .what{color:var(--dim);font-size:14px;display:block}
+/* overlay (tab editor, pairing) */
+#shade{position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.86);display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto;z-index:10}
+#shade .box{width:100%;max-width:1000px;border-left:16px solid var(--or);border-radius:24px 0 0 24px;background:#0a0d11;padding:14px 18px 18px}
+#shade h1{color:var(--or);letter-spacing:4px;font-size:26px;margin:0 0 10px;text-transform:uppercase}
+#shade input[type=text]{width:100%;background:#000;color:#fff;border:3px solid var(--bl);border-radius:26px;padding:10px 20px;font-size:22px;margin:4px 0 12px;-webkit-user-select:text;user-select:text}
+.chip{background:#33465a;color:#e8eef4;border-radius:22px;height:48px;padding:0 18px;font-size:17px;font-weight:700;letter-spacing:1px;display:inline-flex;align-items:center}
+.chip.on{background:var(--cc,var(--bl));color:#000}
+.chip.offline{opacity:.6}
+.hint{color:var(--dim);font-size:15px;margin:2px 0 8px}
+#pair .code{font-size:44px;letter-spacing:10px;text-align:center;text-transform:uppercase}
+@media (max-width:900px){#rail{display:none} #elbow{width:90px} #ttl{font-size:24px} .pill{min-width:100px;height:54px;font-size:17px;padding:0 16px}}
+body.dim1 #app{opacity:.45}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top"><div id="elbow">LCARS</div>
+    <div id="bar"><div class="strip" id="strip">KIOSK REMOTE</div>
+      <div class="info"><span id="ttl">Kiosk Remote</span><span id="conn">● CONNECTING</span><span id="seen"></span><span id="clock"></span></div></div></div>
+  <div id="body">
+    <div id="rail"><div>WALL</div><div>SCREEN</div><div>ROTATE</div><div>ACTIONS</div><div>TABS</div><div class="fill"></div></div>
+    <div id="main">
+      <div id="boards" class="row" style="display:none"></div>
+      <div class="sec" style="--lc:var(--or)"><h2>On the wall</h2><div class="row" id="pages"></div><div id="say"></div></div>
+      <div class="cols">
+        <div class="sec" style="--lc:var(--bl)"><h2>Screen</h2>
+          <div class="row" style="margin-bottom:10px"><span class="lab">Power</span><button class="pill" style="--pc:#5fcf8c" data-cmd="screen_on">On</button><button class="pill" style="--pc:var(--rd)" data-cmd="screen_off">Off</button></div>
+          <div class="row" style="margin-bottom:10px" id="bright"><span class="lab">Bright</span></div>
+          <div class="row" id="night"><span class="lab">Night</span></div></div>
+        <div class="sec" style="--lc:var(--ye)"><h2>Rotate pages</h2>
+          <div class="row" style="margin-bottom:10px" id="cyc"><span class="lab">Every</span></div>
+          <div class="hint">Lit pages take turns on the wall. Tapping a page above pauses the rotation for 2 minutes.</div>
+          <div class="row" id="cycp"></div></div>
+      </div>
+      <div class="sec" style="--lc:var(--te)"><h2>Actions</h2><div class="row">
+        <button class="pill" style="--pc:var(--te)" data-cmd="dismiss">Close pop-up</button>
+        <button class="pill" style="--pc:var(--pu)" data-cmd="hush">Stop alarm / voice</button>
+        <button class="pill" style="--pc:var(--ye)" data-cmd="reload">Reload panel</button>
+        <button class="pill" style="--pc:var(--li)" data-cmd="update">Update panel app</button></div></div>
+      <div class="sec" style="--lc:var(--li)"><h2>My watch tabs</h2>
+        <div class="hint">A watch tab is a wall page with only the PCs and tiles you pick, shown big. Make one for anything you want to keep an eye on.</div>
+        <div id="tabs"></div><div class="row" style="margin-top:8px"><button class="pill add" id="newTab">+ New tab</button></div></div>
+    </div>
+  </div>
+</div>
+<script>
+'use strict';
+var API = '/neuron/x/kremote', TOK = '', ST = null, BOARD = '', WAIT = {}, POLL = 0, LASTOK = 0;
+try { TOK = localStorage.getItem('krTok') || ''; BOARD = localStorage.getItem('krBoard') || ''; } catch (e) {}
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]; }); }
+function api(body) {
+  return fetch(API, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-KR-Token': TOK}, body: JSON.stringify(body), cache: 'no-store'})
+    .then(function (r) { return r.json().then(function (j) { if (!r.ok) { var e = new Error(j.error || ('HTTP ' + r.status)); e.pair = !!j.pair; throw e; } return j; }); });
+}
+function say(t, bad) { var s = $('say'); s.textContent = t || ''; s.className = bad ? 'err' : ''; clearTimeout(say.t); if (t) say.t = setTimeout(function () { s.textContent = ''; }, 6000); }
+function clock() { var d = new Date(); $('clock').textContent = d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }
+setInterval(clock, 1000); clock();
+
+// ---------------------------------------------------------------- pairing (once per tablet)
+function pairScreen(msg, code) {
+  closeShade();
+  var sh = document.createElement('div'); sh.id = 'shade';
+  sh.innerHTML = '<div class="box" id="pair"><h1>Pair this tablet</h1>' +
+    '<div class="hint">On the hub (the Dell): Local-Brain &gt; Neurons &gt; Phone app &gt; <b>Add a kiosk remote</b> (or double-click <b>C:\\LocalAI\\Tools\\Kiosk-Remote-Pair.bat</b>). Type the 8-character code it shows.</div>' +
+    '<input type="text" class="code" id="pc" maxlength="9" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX" value="' + esc(code || '') + '">' +
+    '<input type="text" id="pn" maxlength="40" value="Tablet remote" placeholder="name for this tablet">' +
+    '<div class="row"><button class="pill" style="--pc:var(--or)" id="pgo">Pair</button></div><div id="pm" class="hint" style="color:var(--rd);margin-top:10px">' + esc(msg || '') + '</div></div>';
+  document.body.appendChild(sh);
+  $('pgo').onclick = function () {
+    $('pm').textContent = 'Pairing...';
+    api({action: 'pair', code: $('pc').value, name: $('pn').value}).then(function (r) {
+      TOK = r.token; try { localStorage.setItem('krTok', TOK); } catch (e) {}
+      if (history.replaceState) history.replaceState(null, '', API);
+      closeShade(); poll(true);
+    }).catch(function (e) { $('pm').textContent = e.message; });
+  };
+  if (code) $('pgo').onclick();
+}
+function closeShade() { var s = $('shade'); if (s) s.parentNode.removeChild(s); }
+
+// ---------------------------------------------------------------- state from the hub (every 2 s while visible)
+function board() { if (!ST) return null; var b = null; ST.boards.forEach(function (x) { if (x.id === BOARD) b = x; }); return b || ST.boards[0] || null; }
+function poll(now) {
+  clearTimeout(POLL);
+  if (!TOK) return pairScreen('');
+  if (document.hidden && !now) { POLL = setTimeout(poll, 4000); return; }
+  api({action: 'state'}).then(function (r) { ST = r; LASTOK = Date.now(); draw(); POLL = setTimeout(poll, 2000); })
+    .catch(function (e) {
+      if (e.pair) { TOK = ''; try { localStorage.removeItem('krTok'); } catch (x) {} return pairScreen(e.message); }
+      $('conn').className = 'bad'; $('conn').textContent = '● HUB NOT ANSWERING'; $('seen').textContent = e.message; POLL = setTimeout(poll, 4000); });
+}
+document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(true); });
+
+function pageKey(b) { if (!b) return ''; return b.watch ? 'tab:' + b.watch : (b.page || ''); }
+function pageName(k) { if (k === 'status') return 'Cluster'; if (k === 'queue') return 'Queue'; if (k === 'assets') return 'Assets';
+  var n = k; (ST ? ST.tabs : []).forEach(function (t) { if ('tab:' + t.id === k) n = t.name; }); return n.replace(/^tab:/, ''); }
+var TCOL = ['var(--pu)', 'var(--ye)', 'var(--te)', 'var(--li)', 'var(--gr)', 'var(--rd)'];
+function draw() {
+  var b = board();
+  $('ttl').textContent = 'Kiosk Remote';
+  $('strip').textContent = (ST.hub || 'LOCAL-BRAIN') + ' · KIOSK REMOTE';
+  // boards (only when there is more than one status panel)
+  var bs = $('boards');
+  if (ST.boards.length > 1) { bs.style.display = '';
+    bs.innerHTML = '<span class="lab">Panel</span>' + ST.boards.map(function (x) { return '<button class="pill sm' + (b && x.id === b.id ? ' on' : '') + '" data-board="' + esc(x.id) + '">' + esc(x.name) + '</button>'; }).join(''); }
+  else bs.style.display = 'none';
+  if (!b) { $('conn').className = 'bad'; $('conn').textContent = '● NO STATUS PANEL PAIRED'; $('seen').textContent = 'Pair the wall panel first (hub: Add a status panel).'; }
+  else { $('conn').className = b.online ? 'ok' : 'bad'; $('conn').textContent = b.online ? '● PANEL ONLINE' : '● PANEL OFFLINE';
+    $('seen').textContent = b.name + ' · showing ' + pageName(pageKey(b)) + ' · screen ' + (b.screen || '?') + (b.app ? ' · app ' + b.app : '') + (b.online ? '' : (b.ago != null ? ' · last seen ' + Math.round(b.ago / 60) + ' min ago' : ' · not seen yet'));
+    Object.keys(WAIT).forEach(function (k) { if (WAIT[k].done(b) || Date.now() - WAIT[k].t > 20000) delete WAIT[k]; }); }
+  var cur = pageKey(b), cyc = ST.cycle || {secs: 0, pages: []};
+  // pages
+  var P = [['status', 'Cluster', 'var(--or)'], ['queue', 'Queue', 'var(--bl)'], ['assets', 'Assets', 'var(--te)']].concat(ST.tabs.map(function (t, i) { return ['tab:' + t.id, t.name, TCOL[i % TCOL.length]]; }));
+  $('pages').innerHTML = P.map(function (p) { return '<button class="pill' + (p[0] === cur ? ' on' : '') + (WAIT['pg'] && WAIT['pg'].k === p[0] ? ' wait' : '') + '" style="--pc:' + p[2] + '" data-page="' + esc(p[0]) + '">' + esc(p[1]) + '</button>'; }).join('');
+  // brightness + night
+  var BR = [[0.1, '10%'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']];
+  $('bright').innerHTML = '<span class="lab">Bright</span>' + BR.map(function (x) { return '<button class="pill sm' + (Math.abs((ST.bright || 1) - x[0]) < 0.02 ? ' on' : '') + '" style="--pc:var(--bl)" data-bright="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+  $('night').innerHTML = '<span class="lab">Night</span>' + [['auto', 'Auto (sleep plan)'], ['on', 'On'], ['off', 'Off']].map(function (x) { return '<button class="pill sm' + (ST.night === x[0] ? ' on' : '') + '" style="--pc:var(--pu)" data-night="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+  // rotation
+  var CY = [[0, 'Off'], [15, '15 s'], [30, '30 s'], [60, '1 min'], [120, '2 min'], [300, '5 min']];
+  $('cyc').innerHTML = '<span class="lab">Every</span>' + CY.map(function (x) { return '<button class="pill sm' + ((cyc.secs || 0) === x[0] ? ' on' : '') + '" style="--pc:var(--ye)" data-cyc="' + x[0] + '">' + x[1] + '</button>'; }).join('');
+  $('cycp').innerHTML = P.map(function (p) { return '<button class="chip' + (cyc.pages.indexOf(p[0]) >= 0 ? ' on' : '') + '" style="--cc:var(--ye)" data-cycp="' + esc(p[0]) + '">' + esc(p[1]) + '</button>'; }).join('');
+  // tabs list
+  $('tabs').innerHTML = ST.tabs.length ? ST.tabs.map(function (t, i) {
+    var what = [t.pcs.length ? t.pcs.length + ' PC' + (t.pcs.length > 1 ? 's' : '') : '', t.blocks.length ? t.blocks.join(', ') : '', t.gpu ? 'GPU strip' : '', t.week ? 'Week' : ''].filter(Boolean).join(' · ');
+    return '<div class="tabrow"><span class="nm">' + esc(t.name) + '<span class="what">' + esc(what) + '</span></span>' +
+      '<button class="pill sm" style="--pc:' + TCOL[i % TCOL.length] + '" data-show="' + esc(t.id) + '">Show</button><button class="pill sm" style="--pc:var(--bl)" data-edit="' + esc(t.id) + '">Edit</button>' +
+      (i > 0 ? '<button class="pill sm off" data-up="' + esc(t.id) + '">▲</button>' : '') + '<button class="pill sm danger" data-del="' + esc(t.id) + '">Delete</button></div>'; }).join('')
+    : '<div class="hint">No watch tabs yet.</div>';
+}
+
+// ---------------------------------------------------------------- taps
+function send(cmd, args, wait) {
+  var b = board(); if (!b) return say('No status panel paired yet.', true);
+  if (wait) { WAIT[wait.key] = {k: wait.k, t: Date.now(), done: wait.done}; draw(); }
+  api({action: 'cmd', board: b.id, cmd: cmd, args: args || {}}).then(function (r) { say(r.message || 'Sent.'); poll(true); }).catch(function (e) { say(e.message, true); delete WAIT[(wait || {}).key]; });
+}
+function setting(body) { api(Object.assign({action: 'set'}, body)).then(function (r) { Object.assign(ST, r); draw(); say(r.message || 'Saved.'); }).catch(function (e) { say(e.message, true); }); }
+document.addEventListener('click', function (e) {
+  var t = e.target; while (t && t !== document && !(t.dataset && Object.keys(t.dataset).length)) t = t.parentNode;
+  if (!t || t === document || !ST) return;
+  var d = t.dataset;
+  if (d.board) { BOARD = d.board; try { localStorage.setItem('krBoard', BOARD); } catch (x) {} draw(); }
+  else if (d.page) { var k = d.page; send(k.indexOf('tab:') === 0 ? 'tab' : 'page', k.indexOf('tab:') === 0 ? {id: k.slice(4)} : {page: k}, {key: 'pg', k: k, done: function (b) { return pageKey(b) === k; }}); }
+  else if (d.cmd) {
+    if (d.cmd === 'update' && !confirm('Install the hub\'s newest panel app on the wall board now?')) return;
+    send(d.cmd, {}); t.classList.add('wait'); setTimeout(function () { t.classList.remove('wait'); }, 2500); }
+  else if (d.bright) setting({bright: +d.bright});
+  else if (d.night) setting({night: d.night});
+  else if (d.cyc !== undefined) { var c = ST.cycle || {pages: []}, pg = c.pages.length ? c.pages : ['status'];
+    setting({cycle: {secs: +d.cyc, pages: pg}}); }
+  else if (d.cycp) { var c2 = ST.cycle || {secs: 0, pages: []}, l = c2.pages.slice(), i = l.indexOf(d.cycp);
+    if (i >= 0) l.splice(i, 1); else l.push(d.cycp); setting({cycle: {secs: c2.secs, pages: l}}); }
+  else if (d.show) send('tab', {id: d.show}, {key: 'pg', k: 'tab:' + d.show, done: function (b) { return pageKey(b) === 'tab:' + d.show; }});
+  else if (d.edit) editTab(d.edit);
+  else if (d.up) api({action: 'tab_move', id: d.up, dir: 'up'}).then(function (r) { Object.assign(ST, r); draw(); });
+  else if (d.del) { var nm = pageName('tab:' + d.del); if (!confirm('Delete the tab "' + nm + '"?')) return;
+    api({action: 'tab_del', id: d.del}).then(function (r) { Object.assign(ST, r); draw(); say(r.message); }).catch(function (x) { say(x.message, true); }); }
+});
+$('newTab').onclick = function () { editTab(''); };
+
+// ---------------------------------------------------------------- the tab editor: name, PCs, tiles
+function editTab(id) {
+  var t = {id: '', name: '', pcs: [], blocks: [], gpu: false, week: false};
+  ST.tabs.forEach(function (x) { if (x.id === id) t = JSON.parse(JSON.stringify(x)); });
+  var b = board(), blocks = (b && b.blocks) || [];
+  t.blocks.forEach(function (x) { if (blocks.indexOf(x) < 0) blocks.push(x); });
+  closeShade();
+  var sh = document.createElement('div'); sh.id = 'shade';
+  sh.innerHTML = '<div class="box" style="border-color:var(--li)"><h1 style="color:var(--li)">' + (id ? 'Edit watch tab' : 'New watch tab') + '</h1>' +
+    '<div class="hint">1. A name for the tab</div><input type="text" id="tn" maxlength="30" placeholder="e.g. Render farm" value="' + esc(t.name) + '">' +
+    '<div class="hint">2. Which PCs (each gets a big tile with all its numbers and jobs)</div><div class="row" id="tpcs"><span class="hint">Asking the hub...</span></div>' +
+    '<div class="hint" style="margin-top:12px">3. Which tiles from the wall page</div><div class="row" id="tbl">' +
+      (blocks.length ? blocks.map(function (x) { return '<button class="chip' + (t.blocks.indexOf(x) >= 0 ? ' on' : '') + '" style="--cc:var(--ye)" data-tb="' + esc(x) + '">' + esc(x) + '</button>'; }).join('')
+        : '<span class="hint">The panel has not listed its tiles yet (it does after it shows the Cluster page once, with app 2.7.45 or newer).</span>') +
+      '<button class="chip' + (t.gpu ? ' on' : '') + '" style="--cc:var(--pu)" data-tx="gpu">GPU strip</button><button class="chip' + (t.week ? ' on' : '') + '" style="--cc:var(--pu)" data-tx="week">7-day week</button></div>' +
+    '<div class="row" style="margin-top:16px"><button class="pill" style="--pc:var(--li)" id="tsave">Save</button><button class="pill" style="--pc:var(--or)" id="tsaveshow">Save and show it</button><button class="pill off" id="tcancel">Cancel</button></div>' +
+    '<div id="tm" class="hint" style="color:var(--rd);margin-top:8px"></div></div>';
+  document.body.appendChild(sh);
+  api({action: 'pcs'}).then(function (r) {
+    var pcs = r.pcs || []; t.pcs.forEach(function (x) { if (!pcs.some(function (p) { return p.id === x; })) pcs.push({id: x, name: x + ' (gone?)', online: false}); });
+    $('tpcs').innerHTML = pcs.map(function (p) { return '<button class="chip' + (t.pcs.indexOf(p.id) >= 0 ? ' on' : '') + (p.online ? '' : ' offline') + '" style="--cc:var(--bl)" data-tp="' + esc(p.id) + '">' + esc(p.name) + '</button>'; }).join('') || '<span class="hint">No PCs reported.</span>';
+  }).catch(function (e) { $('tpcs').innerHTML = '<span class="hint">' + esc(e.message) + '</span>'; });
+  sh.onclick = function (e) {
+    var x = e.target; if (!x.dataset) return;
+    if (x.dataset.tp) { var i = t.pcs.indexOf(x.dataset.tp); if (i >= 0) t.pcs.splice(i, 1); else t.pcs.push(x.dataset.tp); x.classList.toggle('on'); }
+    if (x.dataset.tb) { var j = t.blocks.indexOf(x.dataset.tb); if (j >= 0) t.blocks.splice(j, 1); else t.blocks.push(x.dataset.tb); x.classList.toggle('on'); }
+    if (x.dataset.tx) { t[x.dataset.tx] = !t[x.dataset.tx]; x.classList.toggle('on'); }
+  };
+  function save(show) {
+    t.name = $('tn').value.trim();
+    api({action: 'tab_save', tab: t}).then(function (r) { Object.assign(ST, r); closeShade(); draw(); say(r.message);
+      if (show && r.tab) send('tab', {id: r.tab.id}, {key: 'pg', k: 'tab:' + r.tab.id, done: function (b) { return pageKey(b) === 'tab:' + r.tab.id; }}); })
+      .catch(function (e) { $('tm').textContent = e.message; });
+  }
+  $('tsave').onclick = function () { save(false); }; $('tsaveshow').onclick = function () { save(true); }; $('tcancel').onclick = closeShade;
+}
+
+// ---------------------------------------------------------------- start
+(function () {
+  var m = /[?&]pair=([A-Za-z0-9-]{8,9})/.exec(location.search);
+  if (m && !TOK) return pairScreen('', m[1]);
+  if (m && history.replaceState) history.replaceState(null, '', API);
+  poll(true);
+})();
+</script>
+</body>
+</html>
