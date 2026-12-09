@@ -1,0 +1,32 @@
+| Tool | Defined in |
+|---|---|
+| `archive_handoffs` | 90m_archive_handoff.py |
+| `archive_refile` | 90n_archive_topics.py |
+| `blendhelp` | 89n_blendhelp.py |
+| `blendjob` | 89s_blendjobs.py |
+| `callosum` | 89zzzz_callosum.py |
+| `cards` | 89zzz_cards.py |
+| `cards_selftest` | 80_node_updates_power_cards.py |
+| `faces` | 77_faces.py |
+| `glia` | 89zzzzz_glia.py |
+| `gpuslots` | 89zz_gpuslots.py |
+| `handoffs` | 90l_handoffs.py |
+| `heartbeat` | 94j_heartbeat.py |
+| `mvpaint` | 89v_mvpaint.py |
+| `new_signing_key` | 80_node_updates_power_cards.py |
+| `p_%s_%s` | 85_portable.py |
+| `pc_status` | 89zzzzzz_status.py |
+| `pchelp` | 89k_pchelp.py |
+| `phone_model` | 88p_phone_lend.py |
+| `propshapes` | 89y_relief.py |
+| `relief` | 89y_relief.py |
+| `scripted` | 89x_scripted.py |
+| `shape3d` | 89t_shape3d.py |
+| `side_paint2` | 89s_sidepaint2.py |
+| `speed_profile` | 90b_speed.py |
+| `tagteam` | 89o_tagteam.py |
+| `triposg` | 89z_triposg.py |
+| `unity_loop` | 89l_unityloop.py |
+| `update_gate` | 94z_update_gate.py |
+| `voxplan` | 89zt_voxplan.py |
+| `x_name` | 05_ext.py |

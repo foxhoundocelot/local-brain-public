@@ -1,0 +1,54 @@
+@page { size: Letter; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font: 10.5pt/1.45 Inter, 'Segoe UI', 'DejaVu Sans', sans-serif; color: #1d1d1f; margin: 0 auto; max-width: 185mm; }
+@media screen { body { padding: 10mm 6mm 30mm; } section { border-bottom: 1px solid #eee; padding-bottom: 8mm; margin-bottom: 8mm; } }
+h1, h2, h3 { font-family: 'Inter Display', Inter, 'Segoe UI', sans-serif; line-height: 1.2; break-after: avoid; page-break-after: avoid; }
+h1.ch { font-size: 22pt; font-weight: 700; margin: 0 0 5mm; padding-bottom: 3mm; border-bottom: 3px solid #e8a317; }
+h2 { font-size: 15pt; font-weight: 650; margin: 6mm 0 2.5mm; }
+h3 { font-size: 12pt; font-weight: 650; margin: 5mm 0 2mm; color: #9a6200; }
+p { margin: 0 0 2.6mm; }
+a { color: #1f5fbf; text-decoration: none; }
+code { font: 8.8pt/1.4 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; background: #f1f1f4; padding: 0 3px; border-radius: 3px; }
+ul, ol { margin: 0 0 3mm; padding-left: 6mm; } li { margin-bottom: 1mm; }
+section.chap { break-before: page; page-break-before: always; }
+section.cover { height: 245mm; display: flex; flex-direction: column; padding: 18mm 0 6mm; }
+.cv-top { letter-spacing: .32em; font-weight: 600; color: #b67800; font-size: 11pt; }
+.ed2 { display: inline-block; background: #e8a317; color: #fff; font-weight: 700; letter-spacing: .2em; font-size: 9pt; padding: 1mm 3mm; border-radius: 3px; margin-left: 3mm; }
+.cover h1 { font-size: 34pt; font-weight: 800; margin: 6mm 0 4mm; line-height: 1.07; }
+.cv-sub { font-size: 12.5pt; color: #444; max-width: 160mm; }
+.cv-art { flex: 1; display: flex; align-items: center; }
+.cv-art figure { width: 100%; }
+.cv-ed { color: #666; font-size: 9.3pt; border-top: 1px solid #ccc; padding-top: 3mm; }
+section.toc { break-before: page; page-break-before: always; }
+.toc h2 { font-size: 22pt; margin-bottom: 5mm; }
+.toc ul { list-style: none; padding: 0; margin: 0; }
+.toc li a { display: flex; align-items: baseline; color: inherit; padding: .8mm 0; }
+.toc li.l1 { font-weight: 650; margin-top: 2mm; font-size: 10.8pt; }
+.toc li.l2 { padding-left: 7mm; font-size: 9.6pt; color: #333; margin: 0; }
+.toc .dots { flex: 1; border-bottom: 1px dotted #bbb; margin: 0 2mm; transform: translateY(-1mm); }
+.howto-use { margin-top: 8mm; background: #fff7e6; border-left: 4px solid #e8a317; padding: 3mm 4mm; font-size: 9.8pt; }
+figure { margin: 3mm 0 4mm; break-inside: avoid; page-break-inside: avoid; }
+figure img { display: block; width: 100%; border-radius: 6px; border: 1px solid #222; }
+figure.half img { width: 70%; margin: 0 auto; }
+figure.svg svg { width: 100%; height: auto; display: block; border: 1px solid #e2e2e6; border-radius: 6px; }
+figcaption { font-size: 8.8pt; color: #555; text-align: center; margin-top: 1.2mm; }
+figure.code { margin: 2.5mm 0 4mm; }
+figure.code pre { background: #0b0e15; border: 1px solid #2a3040; border-left: 3px solid #8b7cf6; border-radius: 6px; padding: 2.5mm 3.2mm;
+  font: 7.7pt/1.38 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace; white-space: pre-wrap; word-break: break-word; color: #d6dbe8; margin: 0; }
+figure.code figcaption { text-align: left; font-size: 8pt; color: #6a7386; }
+figure.code .where { color: #9aa1b0; }
+figure.code { break-inside: auto; page-break-inside: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 9pt; margin: 2mm 0 4mm; }
+th { text-align: left; background: #2b2d31; color: #fff; font-weight: 600; padding: 1.6mm 2.2mm; }
+td { padding: 1.4mm 2.2mm; border-bottom: 1px solid #e2e2e6; vertical-align: top; }
+tr { break-inside: avoid; page-break-inside: avoid; }
+thead { display: table-header-group; }
+td code { font-size: 8pt; }
+.box { padding: 2.6mm 3.6mm; margin: 3mm 0 4mm; border-radius: 0 6px 6px 0; font-size: 9.8pt; break-inside: avoid; }
+.box.tip { background: #eef6ff; border-left: 4px solid #3d7bd9; }
+.box.note { background: #fff7e6; border-left: 4px solid #e8a317; }
+.box.warn { background: #fff1f1; border-left: 4px solid #d33; }
+.box.staged { background: #fff7e6; border-left: 4px dashed #e8a317; }
+.box.ok { background: #effaf4; border-left: 4px solid #2e9e6a; }
+.badge { display: inline-flex; align-items: center; justify-content: center; width: 6mm; height: 6mm; border-radius: 50%; background: #e8264f; color: #fff; font-weight: 700; font-size: 8.4pt; }

@@ -103,3 +103,4 @@ Panel/downloads/
 # Dec 6: the hub calendar (work shifts, sleep plan, schedule photos) is personal
 Panel/schedule/
 Panel/voice-cache/
+!/docs/
