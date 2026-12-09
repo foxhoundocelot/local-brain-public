@@ -939,6 +939,34 @@ def _load_activity():
         log('The work check (activity.py) could not load, so this PC sends no list of running work: %s' % e)
         return None
 ACTM = _load_activity()
+# ----------------------------------------------------------------------------- Dec 9: Screens (screens.py, next to this file)
+# Local-Brain's Parsec-style remote desktop. Sunshine streams this PC's screen (set up once with Screens-Setup-This-PC.bat);
+# screens.py reports its state in the heartbeat ('screens') and runs the hub's SIGNED 'screens' commands (pair, notice,
+# unpair_all, status). neuron.ini "screens = no" switches it off here.
+def _load_screens():
+    try:
+        spec = importlib.util.spec_from_file_location('lb_screens', J(HERE, 'screens.py'))
+        m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m
+    except Exception as e:
+        log('Screens (screens.py) could not load, so this PC offers no remote screen: %s' % e); return None
+SCRM = _load_screens()
+def screens_sum():
+    if SCRM is None: return None
+    try: return SCRM.status(HERE, ini)
+    except Exception as e: return {'v': getattr(SCRM, 'SC_VERSION', '?'), 'sunshine': 'error', 'note': str(e)[:150]}
+def run_screens(cmd):
+    """a signed Screens command from Local-Brain (kind 'screens'); the signature is the permission"""
+    t0 = time.time(); cid = str(cmd.get('cmd') or '')[:20]
+    try:
+        b = signed_body((cmd.get('args') or {}).get('signed'), 'screens')
+        cid = str(b.get('cid'))[:20]
+        if SCRM is None: raise RuntimeError('screens.py is missing or broken on this PC')
+        log('Screens command %s from Local-Brain: %s' % (cid, str(b.get('op'))[:20]))
+        out = SCRM.handle(HERE, ini, b, [x for x in (HUB.get('addr'),) if x])
+        return {'cmd': cid, 'ok': True, 'note': str(out)[:300], 'out': str(out)[:4000], 'code': 0, 'secs': round(time.time() - t0, 1)}
+    except Exception as e:
+        log('Screens command %s refused or failed: %s' % (cid, e))
+        return {'cmd': cid, 'ok': False, 'note': str(e)[:300], 'out': '', 'code': None, 'secs': round(time.time() - t0, 1)}
 ACT_DIR = J(HERE, 'Activity')
 def work_scan():
     if ACTM is None or not WIN or ini('activity_scan', 'yes').lower() in ('no', 'off', '0', 'false'): return {'jobs': [], 'also': [], 'services': [], 'folded': set()}
@@ -1625,7 +1653,7 @@ def beat_body():
             'upd': {k: UPD.get(k, '') for k in ('state', 'note', 'sha', 'at')}, 'pic': pic_state(), 'cluster': want_cluster(), 'pause_why': _PAUSE['why'][:120], 'apps': [a for a in APPS['list'] if a.get('pid') not in WORK['folded']][:10], 'elevated': is_elevated(),
             'work': [dict(j, secs=max(0, int(time.time() - j['since']))) for j in WORK['jobs']], 'work_also': WORK['also'], 'work_services': WORK['services'],       # 2.16: everything that runs (a helper folded into a job is not also an app)
             'link': {'beat_every': beat_every(), 'slow': link_slow()}, 'access': access_sum(), 'pair': pair_state(),
-            'tags': [str(t)[:20] for t in (PROFILE['data'].get('tags') or [])][:12], 'help': help_sum(), 'handoff': ho_sum(),
+            'tags': [str(t)[:20] for t in (PROFILE['data'].get('tags') or [])][:12], 'help': help_sum(), 'handoff': ho_sum(), 'screens': screens_sum(),
             'os_arch': (os.environ.get('PROCESSOR_ARCHITEW6432') or os.environ.get('PROCESSOR_ARCHITECTURE') or platform.machine()).lower()}
 # v2.1: links with lost or slow packets (a PC behind two access points and a Wi-Fi mesh): the heartbeat is gzipped both
 # ways (fewer packets to lose), its timeout grows with the link's own round trip, a failed beat is retried once before
@@ -2207,6 +2235,10 @@ def run_hub_cmd(cmd):
         return
     if cmd.get('action') == 'help':                       # 2.9: PC help (signed; and only while someone at this PC switched it on)
         r = run_help(cmd)
+        with LOCK: RESULTS.append(r)
+        return
+    if cmd.get('action') == 'screens':                    # Dec 9: Screens (signed; screens.py)
+        r = run_screens(cmd)
         with LOCK: RESULTS.append(r)
         return
     if cmd.get('action') == 'get_file':                   # 2.0: a file pushed from Local-Brain (signed too)

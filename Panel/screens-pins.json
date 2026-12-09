@@ -1,0 +1,9 @@
+{
+ "_note": "Local-Brain Screens: the versions it installs. Downloads are checked against *_sha256 when filled in, else against the SHA-256 GitHub lists for that file. Fill the hashes in after the first good install (Logs\\screens.log and each PC's Neuron\\logs\\screens-setup-hash.txt list them).",
+ "sunshine": {"repo": "LizardByte/Sunshine", "tag": "v2026.1208.44423",
+              "windows_asset": "(?i)windows.*(amd64|x64|x86_64).*installer.*\\.(exe|msi)$", "windows_sha256": "",
+              "linux_asset": "(?i)ubuntu.{VERSION_ID}.*amd64\\.deb$", "linux_sha256": ""},
+ "gateway": {"repo": "MrCreativ3001/moonlight-web-stream", "tag": "v3.0.2",
+             "windows_asset": "(?i)windows.*\\.zip$", "windows_sha256": "",
+             "linux_asset": "(?i)linux.*(x86_64|amd64).*\\.(zip|tar\\.gz)$", "linux_sha256": ""}
+}

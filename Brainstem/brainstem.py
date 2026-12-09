@@ -17,7 +17,7 @@ import base64, ctypes, hashlib, hmac, json, os, re, secrets, socket, struct, sys
 import webbrowser, subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 HERE = os.path.dirname(os.path.abspath(__file__))
 WIN = os.name == 'nt'
 DATA = os.path.join(os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'Brainstem') if WIN else os.path.join(os.path.expanduser('~'), '.brainstem')
@@ -286,8 +286,8 @@ class Hub:
 
 
 HUB = Hub()
-OPS_LOOK = {'bs_hello', 'bs_overview', 'bs_waiting', 'status', 'queue', 'room', 'routes', 'hello'}
-OPS_DO = {'bs_answer', 'bs_room_tools', 'room_do', 'chat', 'queue_pause', 'queue_resume'}
+OPS_LOOK = {'bs_hello', 'bs_overview', 'bs_waiting', 'status', 'queue', 'room', 'routes', 'hello', 'sc_list'}
+OPS_DO = {'bs_answer', 'bs_room_tools', 'room_do', 'chat', 'queue_pause', 'queue_resume'}       # sc_open goes only through /screen below
 OP_TIMEOUT = {'chat': 330, 'room_do': 60}
 
 
@@ -348,6 +348,16 @@ class UI(BaseHTTPRequestHandler):
             if what == 'forget':
                 if os.path.isfile(CONF_FILE): os.remove(CONF_FILE)
                 HUB.ses = None; return self.send(200, {'ok': True})
+            if what == 'screen':                                          # Dec 9: Screens - a one-use link from the hub, opened here
+                res = HUB.call('sc_open', {'node': str(b.get('node') or '')[:64]}, 30)
+                if res.get('error'): return self.send(200, {'error': res['error']})
+                path = str(res.get('path') or '')
+                if not re.match(r'^/lb-open\?t=[A-Za-z0-9_-]{20,}$', path): return self.send(200, {'error': 'the hub sent no usable Screens link'})
+                tls_host = re.sub(r'[^A-Za-z0-9.-]', '', str(res.get('tls_host') or ''))
+                if tls_host and res.get('tls_port'): url = 'https://%s:%d%s' % (tls_host, int(res['tls_port']), path)
+                else: url = 'http://%s:%d%s' % (HUB.last_addr, int(res.get('port') or 8194), path)
+                open_screen(url)
+                return self.send(200, {'ok': True, 'pc': res.get('pc', '')})
             if what == 'op':
                 op = str(b.get('op') or '')
                 if op not in OPS_LOOK | OPS_DO: return self.send(400, {'error': 'not an op Brainstem sends'})
@@ -356,6 +366,17 @@ class UI(BaseHTTPRequestHandler):
         except HubError as e: return self.send(200, {'error': str(e), 'offline': True})
         except Exception as e: return self.send(200, {'error': 'Brainstem error: %s' % str(e)[:200]})
         self.send(404, {'error': 'not found'})
+
+
+def open_screen(url):
+    """Dec 9: a PC's screen in its own big Edge window (own profile, so the viewer's cookie stays apart from Brainstem's)"""
+    if WIN:
+        for exe in (os.path.join(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'), r'Microsoft\Edge\Application\msedge.exe'),
+                    os.path.join(os.environ.get('ProgramFiles', r'C:\Program Files'), r'Microsoft\Edge\Application\msedge.exe')):
+            if os.path.isfile(exe):
+                subprocess.Popen([exe, '--app=' + url, '--user-data-dir=' + os.path.join(DATA, 'screens'), '--start-maximized', '--no-first-run'],
+                                 creationflags=0x08000000); return
+    webbrowser.open(url)
 
 
 def open_window(url):

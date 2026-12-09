@@ -622,6 +622,7 @@ public class MainActivity extends Activity {
                     }
                     JSONObject send = send(strArr[0], session, str, str2, i);
                     send.put("_via", strArr[1]);
+                    send.put("_host", strArr[0]);       // Dec 9 (Screens): the address that answered, so a Screens link uses the same way in
                     if ("hello".equals(str)) {
                         learn(send);
                     }
@@ -987,6 +988,24 @@ public class MainActivity extends Activity {
                 keyStore.load(null);
                 keyStore.deleteEntry(MainActivity.ALIAS);
             } catch (Exception e) {
+            }
+        }
+
+        // Dec 9 (Screens): open a PC's screen in the phone's browser. Only a one-use Screens link from the hub
+        // (http(s)://<hub>:<port>/lb-open?t=...) is opened; anything else is refused.
+        @JavascriptInterface
+        public boolean openScreen(String url) {
+            try {
+                Uri u = Uri.parse(url == null ? "" : url);
+                String sc = u.getScheme();
+                if (!("http".equals(sc) || "https".equals(sc)) || u.getHost() == null || u.getPort() <= 0) return false;
+                if (!"/lb-open".equals(u.getPath()) || u.getQueryParameter("t") == null || u.getQueryParameter("t").length() < 20) return false;
+                Intent it = new Intent(Intent.ACTION_VIEW, u);
+                it.addCategory(Intent.CATEGORY_BROWSABLE);
+                MainActivity.this.startActivity(it);
+                return true;
+            } catch (Exception e) {
+                return false;
             }
         }
 

@@ -41,6 +41,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
   <button data-p="rooms">Board rooms <span class="badge" id="rb"></span></button>
   <button data-p="chat">Chat</button>
   <button data-p="queue">Asset queue</button>
+  <button data-p="screens">Screens</button>
   <button data-p="settings">Settings</button>
   <div class="link"><span class="dot" id="ldot"></span><span id="ltext">-</span></div>
 </nav>
@@ -89,6 +90,12 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
   <h1>Asset queue</h1>
   <div class="row"><span id="qstate" class="muted"></span><span class="grow"></span><button class="b" id="qpause">Pause queue</button><button class="b" id="qresume">Resume queue</button></div>
   <table style="margin-top:10px"><thead><tr><th>Job</th><th>Set</th><th>Step</th><th>%</th><th>Where</th><th>Note</th></tr></thead><tbody id="qrows"></tbody></table>
+</section>
+
+<section id="p-screens" class="hide">
+  <h1>Screens</h1>
+  <p class="muted">See and use a cluster PC's screen, like Parsec. Press Open: it comes up in its own big window, with mouse, keyboard and game pads. Away from home this goes through Tailscale only.</p>
+  <div id="scnote"></div><div class="grid" id="scpcs"></div>
 </section>
 
 <section id="p-settings" class="hide">
@@ -214,8 +221,17 @@ $('#forgetbtn').onclick=async()=>{if(!confirm('Forget this pairing? You will nee
 $('#quitbtn').onclick=async()=>{await api('quit');document.body.innerHTML='<main><h1>Brainstem stopped.</h1><p class="muted">Start it again from its shortcut.</p></main>'};
 
 // ---------- loop
+// ---------- Screens (Dec 9): the hub gives a one-use link; Brainstem itself opens it (the page never sees the link)
+async function drawScreens(){const r=await op('sc_list');const n=$('#scnote'),g=$('#scpcs');
+  if(!r.on){n.innerHTML='<div class="card">Screens is switched off on the hub (Screens tab, or C:\\LocalAI\\Tools\\Screens-Setup.bat).</div>';g.innerHTML='';return}
+  n.innerHTML=r.can_open?'':'<div class="card" style="margin-bottom:10px">This laptop may not open screens yet. On the hub: double-click C:\\LocalAI\\Tools\\Screens-Setup.bat and type 3.</div>';
+  g.innerHTML=(r.pcs||[]).filter(p=>p.state!='hub').map(p=>'<div class="card'+(['offline','off','old'].includes(p.state)?' off':'')+'"><h3>'+esc(p.name)+'</h3><div class="muted" style="margin:6px 0">'+esc(p.say)+'</div>'+
+    ((p.state=='ready'||p.state=='pair')&&r.can_open?'<button class="b pri" data-sc="'+esc(p.id)+'">Open</button>':'')+(p.viewers?' <span class="muted">'+num(p.viewers)+' viewing</span>':'')+'</div>').join('')||'<div class="card">No PCs set up for Screens yet.</div>';
+  g.querySelectorAll('button[data-sc]').forEach(b=>b.onclick=async()=>{b.disabled=true;b.textContent='Opening...';
+    try{const j=await api('screen',{node:b.dataset.sc});if(j.error)throw new Error(j.error);toast('Opening '+(j.pc||'the screen')+'...')}catch(e){toast(e.message,true)}
+    b.disabled=false;b.textContent='Open'});}
 async function refresh(){if(!ST.paired)return;try{
-  if(page=='overview')await drawOverview();else if(page=='rooms')await drawRoom(!ROOMV);else if(page=='queue')await drawQueue();else if(page=='settings')loadState();}catch(e){if(page!='approvals')toast(e.message,true)}}
+  if(page=='overview')await drawOverview();else if(page=='rooms')await drawRoom(!ROOMV);else if(page=='queue')await drawQueue();else if(page=='screens')await drawScreens();else if(page=='settings')loadState();}catch(e){if(page!='approvals')toast(e.message,true)}}
 async function start(){await loadState();if(!ST.paired)return;try{HELLO=await op('bs_hello');loadState()}catch(e){}
   if('Notification' in window&&Notification.permission=='default')Notification.requestPermission();await pollWait();refresh();}
 setInterval(pollWait,5000);setInterval(()=>{if(document.hidden)return;if(page=='overview')refresh();if(page=='rooms')drawRoom(false).catch(()=>{});if(page=='queue')refresh();},8000);

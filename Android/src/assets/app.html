@@ -462,7 +462,7 @@ async function drawStatus() {
   if (r.error) { $('main').innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
   const amps = w => w == null ? '' : ` · ${(w / 120).toFixed(2)} A`, n = (v, u) => v == null ? '--' : v + (u || '');
   const open = (() => { try { return JSON.parse(localStorage.getItem('sensOpen') || '{}'); } catch (e) { return {}; } })();
-  $('main').innerHTML = `<div id="sensWrap"><h2>Cluster <span class="small dim">updates every 10 s</span></h2><div class="card" id="brCard"></div><div class="card" id="glCard"></div>` + r.pcs.map((pc, k) => { const w = pc.now, g = w.gpus || [];
+  $('main').innerHTML = `<div id="sensWrap"><h2>Cluster <span class="small dim">updates every 10 s</span></h2><div class="card" id="scCard" style="display:none"></div><div class="card" id="brCard"></div><div class="card" id="glCard"></div>` + r.pcs.map((pc, k) => { const w = pc.now, g = w.gpus || [];
       const ct = w.cpu_temp != null ? w.cpu_temp : ((w.cpus || []).map(c => c.temp).filter(x => x != null).sort((a, b) => b - a)[0]);
       const watts = g.reduce((a, x) => a + (x.watts || 0), 0) + (w.cpus || []).reduce((a, x) => a + (x.watts || 0), 0);
       return `<div class="card" style="padding:10px"><div class="row" style="justify-content:space-between;align-items:center" data-pc="${esc(pc.id)}">
@@ -477,7 +477,7 @@ async function drawStatus() {
         ${(w.disks || []).length ? `<details><summary class="small dim">Disks</summary>${w.disks.map(d => `<div class="tile"><span>${esc(d.d)}</span><span>${n(d.free)} GB free of ${n(d.total)}</span></div>`).join('')}</details>` : ''}`
         : '<div class="small dim">offline</div>'}</div>`; }).join('')
     + (st && !st.error ? `<div class="card"><h3>Services on ${esc(st.hub)}</h3>${(st.services || []).map(s => `<div class="tile"><span>${esc(s.name)}</span><span class="${s.up ? '' : 'dim'}">${s.up ? 'on' : 'off'}</span></div>`).join('')}</div>` : '') + '</div>';
-  browserPoll(); gliaCard();
+  browserPoll(); gliaCard(); screensCard();
   r.pcs.forEach((pc, k) => { const box = document.querySelector(`.graphs[data-k="${k}"]`); if (!box) return; const h = pc.hist;
     const gp = h.g || [], cols = ['#ffcc66', '#99ccff', '#cc99cc', '#9c6', '#ff7766', '#66cccc'];
     const lbl = gp.map((x, i) => String((pc.now.gpus[i] || {}).name || 'GPU ' + (i + 1)).replace(/NVIDIA |Tesla |GeForce | Laptop GPU| SUPER/g, ''));
@@ -1386,6 +1386,26 @@ async function drawLimits(sel) {
 // ---------------------------------------------------------------- the hub's browser: its questions pop up here too, and a live view on Cluster
 let BRSHOWN = new Set(), BRSEQ = 0;
 // Glia jobs (hub 89zzzzz_glia.py): non-AI work on the cluster PCs, with cancel / retry (not on a look-only phone away from home)
+// Dec 9: Screens - open a PC's screen (Parsec-style) in the phone's browser. The hub decides who may (Tools\Screens-Setup.bat).
+async function screensCard() {
+  const box = $('scCard'); if (!box || S.kiosk || S.view_only) return;
+  const r = await req('sc_list'); if (!$('scCard')) return;
+  if (!r || r.error || !r.on) { box.style.display = 'none'; return; }
+  const pcs = (r.pcs || []).filter(p => p.state !== 'hub');
+  box.style.display = '';
+  box.innerHTML = `<h3>Screens <span class="small dim">see and use a PC</span></h3>${r.can_open ? '' : '<div class="small dim">This phone may not open screens yet. On the hub: double-click C:\\LocalAI\\Tools\\Screens-Setup.bat and type 3.</div>'}
+    ${pcs.map(p => `<div class="tile" style="align-items:center"><span><b>${esc(p.name)}</b><br><span class="small dim">${esc(p.say)}</span></span>
+      <span>${(p.state === 'ready' || p.state === 'pair') && r.can_open ? `<button class="btn go" data-sc="${esc(p.id)}" style="padding:6px 12px">Open</button>` : ''}</span></div>`).join('') || '<div class="small dim">No PCs set up for Screens yet.</div>'}`;
+  box.querySelectorAll('button[data-sc]').forEach(b => b.onclick = async () => {
+    b.disabled = true; b.textContent = '...';
+    const t = await req('sc_open', {node: b.dataset.sc});
+    b.disabled = false; b.textContent = 'Open';
+    if (t.error) return alert(t.error);
+    const host = String(t._host || S.hub || '').replace(/:\d+$/, '');
+    const url = t.tls_host && t.tls_port ? `https://${t.tls_host}:${t.tls_port}${t.path}` : `http://${host}:${t.port}${t.path}`;
+    if (!LB.openScreen || !LB.openScreen(url)) alert('This app version cannot open screens yet: update the app (Settings > Check for update).');
+  });
+}
 async function gliaCard() {
   const box = $('glCard'); if (!box) return;
   const g = await req('glia'); if (!$('glCard')) return;
