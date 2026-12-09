@@ -1,0 +1,276 @@
+{
+ "version": 1,
+ "about": "Dendrites lane table. route[kind][level] = lanes to try, best first; the first one that is free wins. A lane is a Board Room seat id. Lanes this PC does not have are skipped. family = the model family (a check is always done by another family when one is installed). bill = whose quota it uses. Cluster extras can be added in site.json under dendrites.route / dendrites.lanes.",
+ "lanes": {
+  "minerva": {
+   "family": "local-qwen",
+   "bill": "local",
+   "tier": "easy"
+  },
+  "thoth": {
+   "family": "local-gpt",
+   "bill": "local",
+   "tier": "medium"
+  },
+  "nemotron": {
+   "family": "hosted-free",
+   "bill": "free",
+   "tier": "easy"
+  },
+  "openrouter": {
+   "family": "hosted-free",
+   "bill": "free",
+   "tier": "easy"
+  },
+  "groq": {
+   "family": "hosted-free",
+   "bill": "free",
+   "tier": "easy"
+  },
+  "cerebras": {
+   "family": "hosted-free",
+   "bill": "free",
+   "tier": "easy"
+  },
+  "gemini": {
+   "family": "gemini",
+   "bill": "google-plan",
+   "tier": "medium"
+  },
+  "hydrogen": {
+   "family": "gemini",
+   "bill": "google-plan",
+   "tier": "easy"
+  },
+  "gempro": {
+   "family": "gemini",
+   "bill": "google-plan",
+   "tier": "medium"
+  },
+  "carbon": {
+   "family": "gemini",
+   "bill": "google-plan",
+   "tier": "hard"
+  },
+  "agy-sonnet": {
+   "family": "claude",
+   "bill": "google-plan",
+   "tier": "medium"
+  },
+  "agy-opus": {
+   "family": "claude",
+   "bill": "google-plan",
+   "tier": "hard"
+  },
+  "haiku": {
+   "family": "claude",
+   "bill": "claude-plan",
+   "tier": "easy"
+  },
+  "sonnet": {
+   "family": "claude",
+   "bill": "claude-plan",
+   "tier": "medium"
+  },
+  "claude": {
+   "family": "claude",
+   "bill": "claude-plan",
+   "tier": "medium"
+  },
+  "opus": {
+   "family": "claude",
+   "bill": "claude-plan",
+   "tier": "hard"
+  },
+  "fable": {
+   "family": "claude",
+   "bill": "claude-plan",
+   "tier": "hard"
+  },
+  "gpt": {
+   "family": "openai",
+   "bill": "chatgpt-plan",
+   "tier": "hard"
+  }
+ },
+ "route": {
+  "code": {
+   "easy": [
+    "minerva",
+    "haiku",
+    "groq",
+    "cerebras"
+   ],
+   "medium": [
+    "sonnet",
+    "gemini",
+    "agy-sonnet",
+    "thoth"
+   ],
+   "hard": [
+    "opus",
+    "carbon",
+    "agy-opus",
+    "fable"
+   ]
+  },
+  "review": {
+   "easy": [
+    "groq",
+    "cerebras",
+    "nemotron",
+    "minerva"
+   ],
+   "medium": [
+    "gemini",
+    "sonnet",
+    "thoth"
+   ],
+   "hard": [
+    "fable",
+    "opus",
+    "gpt",
+    "carbon"
+   ]
+  },
+  "lore": {
+   "easy": [
+    "minerva",
+    "groq",
+    "openrouter"
+   ],
+   "medium": [
+    "thoth",
+    "gemini"
+   ],
+   "hard": [
+    "fable",
+    "opus",
+    "carbon"
+   ]
+  },
+  "research": {
+   "easy": [
+    "groq",
+    "cerebras",
+    "minerva"
+   ],
+   "medium": [
+    "gemini",
+    "thoth"
+   ],
+   "hard": [
+    "opus",
+    "carbon"
+   ]
+  },
+  "plan": {
+   "easy": [
+    "gemini",
+    "minerva"
+   ],
+   "medium": [
+    "gempro",
+    "gemini",
+    "thoth"
+   ],
+   "hard": [
+    "carbon",
+    "opus"
+   ]
+  },
+  "chore": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva",
+    "thoth"
+   ],
+   "hard": [
+    "thoth",
+    "sonnet"
+   ]
+  },
+  "picture": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva",
+    "gemini"
+   ],
+   "hard": [
+    "gemini",
+    "sonnet"
+   ]
+  },
+  "3d": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva",
+    "gemini"
+   ],
+   "hard": [
+    "gemini",
+    "sonnet"
+   ]
+  },
+  "voice": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva"
+   ],
+   "hard": [
+    "minerva",
+    "gemini"
+   ]
+  },
+  "sound": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva"
+   ],
+   "hard": [
+    "minerva",
+    "gemini"
+   ]
+  },
+  "render": {
+   "easy": [
+    "minerva",
+    "groq"
+   ],
+   "medium": [
+    "minerva"
+   ],
+   "hard": [
+    "minerva",
+    "thoth"
+   ]
+  }
+ },
+ "plan_caps": {
+  "claude-plan": 2,
+  "google-plan": 2,
+  "chatgpt-plan": 1
+ },
+ "limits": {
+  "branches": 8,
+  "wall_min": 120,
+  "climbs": 2,
+  "plan_calls": 30,
+  "money_usd": 0
+ }
+}

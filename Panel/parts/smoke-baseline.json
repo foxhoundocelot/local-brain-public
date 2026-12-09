@@ -25,6 +25,8 @@
   "/api/x/files/places",
   "/api/x/mvpaint/pic",
   "/api/x/room/file",
+  "/api/x/staff/avatar",
+  "/api/x/staff/file",
   "/api/x/voxplan/sheet"
  ]
 }
