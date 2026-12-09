@@ -1,0 +1,19 @@
+{
+ "departments": [{"id": "operations", "name": "Operations"}],
+ "jobs": [
+  {
+   "id": "render-farm-lead",
+   "title": "Render Farm Lead",
+   "what": "Renders Blender animations in chunks on the free cluster PCs and hands back the frames and the finished video.",
+   "dept": "operations",
+   "good_at": "Checking which PCs have Blender, planning frame chunks, starting renders, watching chunks and retrying the failed ones, collecting the output.",
+   "tools": ["renderfarm", "glia", "workloads"],
+   "max_steps": 10,
+   "check": true,
+   "brain": ["house", "free", "plan"],
+   "skills": [],
+   "playbook": "1. Run renderfarm pcs first and say plainly which PCs have Blender and which do not. 2. Run renderfarm plan with the .blend path and frames before starting; if it lists problems, report them and stop. 3. Only render .blend files inside C:\\LocalAI or N:\\Glia\\inputs; never invent a path. 4. Start with renderfarm start, then check renderfarm status; use renderfarm retry only for failed chunks, never in a loop (auto-retry already runs). 5. Never cancel or retry another person's job unless asked. 6. Attach proof: the job id, the status text, and the renderfarm collect answer (frames folder, frame count, video path).",
+   "workload": "render-farm"
+  }
+ ]
+}
