@@ -106,7 +106,16 @@ function Read-JobOpts($p) {
     return $o
 }
 # is this job a character? With kind= given only kind=person is; without it, the description words decide (as before)
-function Kind-Char($j, [bool]$byWords) { if ($j.Kind) { return ($j.Kind -eq 'person') }; return $byWords }
+function Kind-Char($j, [bool]$byWords) {
+    if ($j.Kind) { return ($j.Kind -eq 'person') }
+    # Dec 8 (Owner: props were going down the character road): "kid bed", "child seat", "baby crib" are objects. A person word
+    # right before an object word describes the object, not a person in the picture (prop_kid_bed got the A-pose prompt).
+    # Review fix: any possessive ("kid's backpack", "child's car") names the thing, plus a list of compounds ("kid bed").
+    if ($byWords -and ($j.Desc -match '(?i)\b(kid|child|baby|toddler)''s\s+\w+' -or $j.Desc -match '(?i)\b(kids|babies|toddlers)''\s+\w+' -or
+        $j.Desc -match '(?i)\b(kid|kids|child|children|baby|toddler)[\s-]+(bed|beds|bunk|crib|cot|chair|seat|stool|desk|table|toy|toys|bike|bicycle|scooter|wagon|car|room|size|sized|stroller|pram|cup|plate|bowl|book|shoe|shoes|swing|slide|pool|tent|blanket|pillow|dresser|wardrobe|shelf|lamp|backpack|bag|lunchbox|bottle|rattle|helmet|jacket|clothes|playpen|playhouse|sandbox|potty|monitor|gate|mobile|kitchen|tricycle|trike)\b') -and
+        $j.Desc -notmatch '(?i)\b(character|citizen|person|man|woman|people|npc|clerk|figure)\b') { return $false }
+    return $byWords
+}
 function Read-Jobs {
     if (-not (Test-Path $jobsF)) { return @() }
     $set = 'Misc'; $list = @()
@@ -457,7 +466,7 @@ function Finish-Build($j, $st, $dest) {
         Remove-Item "$($j.Dir)\build.claim", "$($j.Dir)\buildjob.json" -Force -ErrorAction SilentlyContinue
         # Nov 22 (audit K6): a finished build clears the old failure counters - the new model gets fresh 6-view paint tries
         # (mv.fails = 2 from the 90-degree bug kept auto-paint away from base_garden_planter / base_storage_locker for good)
-        Remove-Item "$($j.Dir)\fails.txt", "$($j.Dir)\pictries.txt", "$($j.Dir)\mv.fails", "$($j.Dir)\engine_tries.txt", "$($j.Dir)\node_fails.json", "$($j.Dir)\transient.txt", "$($j.Dir)\timeouts.txt", "$($j.Dir)\timeout.txt", "$($j.Dir)\views.timeouts" -Force -ErrorAction SilentlyContinue
+        Remove-Item "$($j.Dir)\fails.txt", "$($j.Dir)\pictries.txt", "$($j.Dir)\mv.fails", "$($j.Dir)\engine_tries.txt", "$($j.Dir)\node_fails.json", "$($j.Dir)\s3d_oom_free.txt", "$($j.Dir)\transient.txt", "$($j.Dir)\timeouts.txt", "$($j.Dir)\timeout.txt", "$($j.Dir)\views.timeouts" -Force -ErrorAction SilentlyContinue
         Say "  -> $dest" Green
 }
 function Finish-Remote-Ready($jobs) {
@@ -737,6 +746,30 @@ function Prep-Picture($j) {
         # a character: full body, A-pose (easier to rig later), and don't tell the model "no people"
         $pos = $pos -replace ', no people', '' -replace 'The whole object is fully visible', 'The whole figure is fully visible from head to feet, standing in a relaxed A-pose with arms slightly away from the body,'
         $jobNeg = $jobNeg -replace 'people, ', '' ; $jobNeg += ', cropped feet, cut off head, crowd, weapon, deformed hands'
+    }
+    elseif (-not $j.Face -and -not $j.Card -and -not $j.Creature -and $j.Branch -in @('prop', 'voxel') -and $j.Kind -notin @('animal', 'statue', 'monument')) {
+        # Dec 8 (Owner: props come out with cartoon bodies - laptop, plates, towel rack, bed): props get their own object tuning.
+        # 1. "no face, no eyes and no arms" INSIDE the prompt makes the picture model draw faces and arms (the P40's fast model runs
+        #    at CFG 1, where the negative words do nothing, so the prompt words are all it hears). Say it in the negatives instead.
+        # 2. "toy-like" and "figurine" call up little characters; ask for a solid lifeless object.
+        # 3. Body words go in the negatives, except words the description itself uses (a table's legs, a duck foot prop).
+        # Not for kind=animal / statue / monument: those have faces and limbs on purpose.
+        $pos = $pos -replace '(?i),?\s*an ordinary inanimate object with no face, no eyes and no arms', ''
+        $pos = $pos -replace '(?i),?\s*with no face, no eyes(,| and) no arms', '' -replace '(?i),?\s*no face, no eyes(,| and) no arms', ''
+        $pos = $pos -replace '(?i)toy-like proportions', 'solid proportions'
+        if ($j.Desc -notmatch '(?i)figurine') { $pos = $pos -replace '(?i)\bfigurine\b', 'model' }        # the style's "3D matte figurine render" 
+        $pos += ' Just the object itself, a plain lifeless thing.'
+        # keyed by the word to look for in the description; "no face", "no arms" etc. there don't count as using the word
+        # only "no X" / "without X" items themselves ("no face, no eyes and no arms"); "no face, but four legs" keeps "legs"
+        $dWords = ($j.Desc -replace '(?i)\b(no|without)\s+\w+(\s*(,|and|or)\s*(no|without)\s+\w+)*', ' ')
+        $bodyNeg = @()
+        foreach ($kv in @(@('character', 'cartoon character'), @('creature', 'creature'), @('mascot', 'mascot'), @('anthropomorphic', 'anthropomorphic'),
+                          @('face', 'face'), @('eyes?', 'eyes'), @('mouth', 'mouth'), @('arms?', 'arms'), @('hands?', 'hands'), @('legs?', 'human legs'),
+                          @('feet|foot', 'feet'), @('torso', 'torso'), @('person', 'person holding it'), @('figure|figurine', 'toy figure, figurine'))) {
+            if ($dWords -notmatch ('(?i)\b(' + $kv[0] + ')\b')) { $bodyNeg += $kv[1] }
+        }
+        $bodyNeg += 'living object'
+        if ($bodyNeg.Count) { $jobNeg += ', ' + ($bodyNeg -join ', ') }
     }
     $seed0 = 0; foreach ($ch in $(if ($j.FaceOf) { $j.FaceOf } else { $j.Name }).ToCharArray()) { $seed0 = ($seed0 * 31 + [int]$ch) % 1000003 }   # same name = same seed, every run
     $seed0 += 104729 * (RedoN $j)                                                                         # ...unless you pressed Redo

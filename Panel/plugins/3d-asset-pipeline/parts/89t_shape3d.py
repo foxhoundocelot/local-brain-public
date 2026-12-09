@@ -25,14 +25,37 @@
 CFG.setdefault('s3d', {})
 for _k, _v in (('default', ''), ('faces', 50000), ('tex', 2048), ('trellis2_pcs', list(site('cluster.trellis2_pcs', None) or [])), ('multiview', False), ('mv_views', ['front', 'back']), ('wait_min', 20)):
     CFG['s3d'].setdefault(_k, _v)
+# Dec 8 (report card row 17: archivo ran out of card memory on the 8 GB 5060 and the 6 GB 3060 three times and was skipped):
+# after a plain one-picture try runs out of memory, the same PC gets one more go with these lighter settings, by node type
+# (both templates use the same nodes). The big ones: the 1536 upsample and 768 remesh grids, the 2048 normal bake, MoGe batch 4.
+# Applied only to that retry, so jobs that fit today keep their full quality. Change it in panel-config s3d.lite.
+CFG['s3d'].setdefault('lite', {'Trellis2UpsampleStage': {'target_resolution': 1024}, 'RemeshMesh': {'resolution': 512},
+                               'BakeNormalMapFromMesh': {'resolution': 1024}, 'BakeAmbientOcclusion': {'resolution': 1024, 'samples': 32},
+                               'MoGeInference': {'batch_size': 1}, 'RenderUVAtlas': {'resolution': 1024}, 'tex': 2048})
 S3D = {'boot': time.time(), 'seen': {}, 'tries': {}, 'last': '', 'error': '', 'done': 0, 'failed': 0, 'local': threading.local(), 'sent': {}}
 S3D_ENGINES = ('pixal3d', 'trellis2')
 S3D_TRY_DIR = J(QUEUE, 'Tries3D')
 S3D_HUMAN_RE = re.compile(r'(?i)\b(character|citizen|person|man|woman|kid|people|npc|figure|clerk)\b')
+# Dec 8 (Owner: props went down the character road): "kid bed", "baby crib", "child seat" are objects, not people
+S3D_KID_THING_RE = re.compile(r"(?i)\b(kid|child|baby|toddler)'s\s+\w+|\b(kids|babies|toddlers)'\s+\w+|"
+                              r"\b(kid|kids|child|children|baby|toddler)[\s-]+(bed|beds|bunk|crib|cot|chair|seat|stool|desk|table|toy|toys|bike|bicycle|"
+                              r"scooter|wagon|car|room|size|sized|stroller|pram|cup|plate|bowl|book|shoe|shoes|swing|slide|pool|tent|blanket|pillow|dresser|"
+                              r"wardrobe|shelf|lamp|backpack|bag|lunchbox|bottle|rattle|helmet|jacket|clothes|playpen|playhouse|sandbox|potty|monitor|gate|"
+                              r"mobile|kitchen|tricycle|trike)\b")
+S3D_ADULT_RE = re.compile(r'(?i)\b(character|citizen|person|man|woman|people|npc|clerk|figure)\b')
+# Review fix: out-of-memory comes in several wordings (ComfyUI, raw CUDA, PyTorch); any of them earns the lighter retry
+S3D_OOM_RE = re.compile(r'(?i)out of memory|outofmemory|cuda_?error_?memory_?allocation|cudaErrorMemoryAllocation|'
+                        r'allocation on device .* would exceed|CUBLAS_STATUS_ALLOC_FAILED|not enough (gpu |video )?memory')
+def s3d_is_oom(why): return bool(S3D_OOM_RE.search(str(why or '')))
+S3D_OOM_FREE_MAX = 6          # at most this many uncounted out-of-memory retries per asset, ever (node_fails entries expire after a day)
+def s3d_is_human(desc):
+    desc = str(desc or '')
+    if not S3D_HUMAN_RE.search(desc): return False
+    return not (S3D_KID_THING_RE.search(desc) and not S3D_ADULT_RE.search(desc))
 S3D_CLEAR = ('raw.glb', 'clean.glb', 'build.done', 'build.claim', 'buildjob.json', 'remote.built', 'remote.log', 'build.failed', 'claude_review.json',
              'claude_review.tries', 'claude_review.failed', 'mesh_check.json', 'needs_review.txt', 'approved.txt', 'shape.failed', 'shape.claim',
              'engine.fallback', 'engine.used', 'views.failed', 'back.redraw', 'back.bad',
-             'fails.txt', 'engine_tries.txt', 'node_fails.json', 'pictries.txt', 'mv.fails')      # Nov 22 (audit K6): a redo of a skipped asset really runs again
+             'fails.txt', 'engine_tries.txt', 'node_fails.json', 'pictries.txt', 'mv.fails', 's3d_oom_free.txt', 'shape.claim.oom')      # Nov 22 (audit K6): a redo of a skipped asset really runs again
 
 
 def s3d_engine(d):
@@ -162,11 +185,14 @@ def s3d_views(d, want=('front', 'left', 'back', 'right'), size=1024):
 
 
 # ---- the ComfyUI jobs (API form, made from ComfyUI's own templates; checked against ComfyUI 0.46)
-def s3d_workflow(engine, images, name, seed_add=0, faces=None, tex=None):
-    """engine: pixal3d / trellis2 (images = {'front': file name}) or pixal3d-mv (images = {view: file name})"""
+def s3d_workflow(engine, images, name, seed_add=0, faces=None, tex=None, lite=False):
+    """engine: pixal3d / trellis2 (images = {'front': file name}) or pixal3d-mv (images = {view: file name}).
+    lite = the lighter settings (CFG s3d.lite) for a retry on a card that ran out of memory"""
     mv = engine == 'pixal3d-mv'
     with open(J(QUEUE, 'wf_shape_pixal3d_mv.json' if mv else 'wf_shape_pixal3d.json'), encoding='utf-8-sig') as f: wf = json.load(f)
     faces = int(faces or CFG['s3d'].get('faces') or 50000); tex = int(tex or CFG['s3d'].get('tex') or 2048)
+    lt = (CFG['s3d'].get('lite') or {}) if lite else {}
+    if lt.get('tex'): tex = min(tex, int(lt['tex']))
     for nid, n in wf.items():
         ct, ins = n.get('class_type'), n.get('inputs', {})
         if ct == 'Save3DAdvanced': ins['filename_prefix'] = '3d/neuron_%s' % name
@@ -175,6 +201,9 @@ def s3d_workflow(engine, images, name, seed_add=0, faces=None, tex=None):
         elif ct == 'KSampler' and seed_add: ins['seed'] = int(ins.get('seed') or 0) + int(seed_add)
         elif ct == 'PrimitiveBoolean': ins['value'] = engine == 'trellis2'                  # the template's Pixal3D / TRELLIS.2 switch
         elif ct == 'LoadImage' and not mv: ins['image'] = images['front']
+        if isinstance(lt.get(ct), dict):
+            for k_, v_ in lt[ct].items():
+                if k_ in ins and not isinstance(ins[k_], list): ins[k_] = v_
     if mv:
         cond = next(n for n in wf.values() if n.get('class_type') == 'Pixal3DMultiViewConditioning')
         for v in ('front', 'left', 'back', 'right'):
@@ -216,8 +245,10 @@ def s3d_free_vram(nname):
     if '- LOW' in out: raise S3DBusy('%s: the card is still full (%s)' % (nname, out))
 
 
-def s3d_send(nid, nname, jid, name, engine, d, seed_add=0, faces=None, tex=None, views=None, keep=None, overrides=None):
-    """sends one job to a Neuron's 3D ComfyUI. Multi-view when asked for (engine pixal3d-mv); returns the engine really used"""
+def s3d_send(nid, nname, jid, name, engine, d, seed_add=0, faces=None, tex=None, views=None, keep=None, overrides=None, lite=False):
+    """sends one job to a Neuron's 3D ComfyUI. Multi-view when asked for (engine pixal3d-mv); returns the engine really used.
+    lite (Dec 8): one picture, lighter settings - the last try on a card that ran out of memory"""
+    if lite: engine = 'trellis2' if engine == 'trellis2' else 'pixal3d'
     safe = re.sub(r'[^\w-]', '', name)[:50]
     s3d_free_vram(nname)
     if engine == 'pixal3d-mv':
@@ -237,7 +268,7 @@ def s3d_send(nid, nname, jid, name, engine, d, seed_add=0, faces=None, tex=None,
         os.makedirs(keep, exist_ok=True)
         for fn, b in data.items():
             with open(J(keep, fn), 'wb') as f: f.write(b)
-    wf = s3d_workflow(engine, images, safe, seed_add, faces, tex)
+    wf = s3d_workflow(engine, images, safe, seed_add, faces, tex, lite=lite)
     # overrides: {"<node id>": {"<input>": value}} - test runs try other settings (steps, grid, remesh) without new templates;
     # CFG['s3d']['wf_set'] does the same for every job once a setting has proved itself
     for src_ in (CFG['s3d'].get('wf_set') or {}, overrides or {}):
@@ -267,7 +298,7 @@ def s3d_apply_default(jobs):
         d = j['dir']
         if j['engine'] or os.path.isfile(J(d, 'engine.txt')) or j['name'].startswith('card_'): continue
         if desc is None: desc = {k: v['desc'] for k, v in s3d_jobs_txt().items()}
-        if S3D_HUMAN_RE.search(desc.get(j['name'], '')) and 'creature' not in desc.get(j['name'], '').lower(): continue      # people keep the shared body flow
+        if s3d_is_human(desc.get(j['name'], '')) and 'creature' not in desc.get(j['name'], '').lower(): continue      # people keep the shared body flow
         try:
             with open(J(d, 'engine.txt'), 'w', encoding='utf-8') as f: f.write(e)
             j['engine'] = e
@@ -318,7 +349,7 @@ def s3d_back_gate(job):
         old = J(d, 'old', time.strftime('%Y%m%d-%H%M%S') + '-backcheck'); os.makedirs(old, exist_ok=True)
         shutil.move(J(d, 'back.png'), J(old, 'back.png'))
     desc = (s3d_jobs_txt().get(name) or {}).get('desc', '')
-    kind = 'character' if (S3D_HUMAN_RE.search(desc) or re.search(r'(?i)\b(creature|buddy)\b', desc)) else 'prop'
+    kind = 'character' if (s3d_is_human(desc) or re.search(r'(?i)\b(creature|buddy)\b', desc)) else 'prop'
     try:
         views_start({'name': name, 'kind': kind, 'keys': ['back']})
         plog('3D engines: %s - %s; drawing a new back before the engine runs' % (name, 'no back picture' if iou == 0 else 'its back does not match the front (outline overlap %.2f)' % iou))
@@ -362,20 +393,53 @@ def shape_fail(d, name, why):
         if node:
             fl = s3d_fails(d)
             fl.append({'node': node, 'engine': (c.get('engine') if isinstance(c, dict) else None) or '?',
-                       'oom': 'out of memory' in str(why).lower(), 'at': now(), 'ts': time.time()})
+                       'oom': s3d_is_oom(why), 'at': now(), 'ts': time.time()})
             with open(J(d, 'node_fails.json'), 'w', encoding='utf-8') as f: f.write(json.dumps(fl[-20:]))
+            # Dec 8 (row 17): out of memory, and some PC still has a try left (an untried one, or a lighter go on this one):
+            # hand it out again here instead of writing shape.failed - that counted one of the queue's 3 tries each time, so
+            # archivo was SKIPPED after three out-of-memory errors without ever getting a lighter try.
+            # Safe to drop the claim here: this path only runs for an error the Neuron sent back (shape_receive, after
+            # pic_release - the PC has stopped), never for a timeout; engine jobs are never taken by the P40 (Run-Queue
+            # Engine3D) or the plain Hunyuan hand-out (shape_jobs_open above), so only s3d_handout picks it up again, next pass.
+            # The claim is moved away in one step, and only if it is still the claim of the job that failed.
+            e = 'trellis2' if str(c.get('engine') or '').startswith('trellis2') else 'pixal3d'
+            nf = J(d, 's3d_oom_free.txt'); used = 0
+            try:
+                with open(nf, encoding='utf-8') as fh: used = int((fh.read() or '0').strip() or 0)
+            except (OSError, ValueError): used = 0
+            if fl[-1]['oom'] and used < S3D_OOM_FREE_MAX and s3d_engine(d) and not os.path.isfile(J(d, 'allow_fallback.txt')) \
+                    and s3d_pick({'dir': d}, s3d_nodes(e, free_only=False)):
+                now_c = shape_claim_read(d) or {}
+                if not c or now_c.get('job') == c.get('job'):
+                    try: os.replace(J(d, 'shape.claim'), J(d, 'shape.claim.oom'))
+                    except OSError: pass
+                    with open(nf, 'w', encoding='utf-8') as fh: fh.write(str(used + 1))
+                    plog('3D engines: %s ran out of card memory on %s - handing it out again with a lighter try (not counted as a failed try, %d of %d)' % (name, node, used + 1, S3D_OOM_FREE_MAX))
+                    return
     except Exception as e: plog('3D engines: could not note the failed PC for %s: %s' % (name, e))
     return _shape_fail_before_s3d(d, name, why)
 
 
+def s3d_step(mine):
+    """Dec 8: the next try on one PC from its failures on this asset: 'full', 'plain' (one picture), 'lite' (one picture,
+    lighter settings) or None (that PC is done with it). Only out-of-memory failures earn a lighter try; anything else
+    (timeout, broken output) bars that PC as before."""
+    if not mine: return 'full'
+    if not all(x.get('oom') for x in mine) or len(mine) >= 3: return None
+    used = [str(x.get('engine') or '?') for x in mine]
+    if any(u.endswith('-lite') for u in used): return None
+    if all(u == 'pixal3d-mv' for u in used): return 'plain'
+    return 'lite'
 def s3d_pick(job, nodes):
-    """(nid, name, force_plain) - the first PC that hasn't already failed this asset; None if they all have"""
+    """(nid, name, step) - the first PC that hasn't used up its tries on this asset (step: see s3d_step); None if they all have.
+    Untried PCs come first, so a lighter retry only happens when no other PC can take the job at full settings."""
     fl = s3d_fails(job['dir'])
+    later = {}
     for nid, nm in nodes:
-        mine = [x for x in fl if str(x.get('node', '')).upper() == str(nm).upper()]
-        if not mine: return nid, nm, False
-        if len(mine) == 1 and mine[0].get('oom') and mine[0].get('engine') == 'pixal3d-mv': return nid, nm, True
-    return None
+        st = s3d_step([x for x in fl if str(x.get('node', '')).upper() == str(nm).upper()])
+        if st == 'full': return nid, nm, st
+        if st: later.setdefault(st, (nid, nm, st))
+    return later.get('plain') or later.get('lite')
 
 
 S3D_OFFLINE_SAID = {}
@@ -411,7 +475,8 @@ def s3d_handout():
             fl = s3d_fails(d)
             _shape_fail_before_s3d(d, job['name'], 'every PC with %s already failed it (%s)' % (e, ', '.join(sorted({str(x.get('node')) for x in fl}))))
             continue
-        nid, nname, plain = pick
+        nid, nname, step = pick
+        plain = step in ('plain', 'lite'); lite = step == 'lite'
         if time.time() < S3D_BUSY_UNTIL.get(nid, 0): continue          # Nov 22: its card was full a moment ago - try later
         mv = (not plain) and e == 'pixal3d' and CFG['s3d'].get('multiview') and 'pixal3d-mv' in s3d_node_tags(NODES.get(nid))
         if mv and 'back' in (CFG['s3d'].get('mv_views') or ['front', 'back']):
@@ -432,8 +497,10 @@ def s3d_handout():
             claim['job'] = jid
             use = e
             if mv or (not plain and e == 'pixal3d' and CFG['s3d'].get('multiview') and 'pixal3d-mv' in s3d_node_tags(NODES.get(nid))): use = 'pixal3d-mv'
-            if plain: plog('3D engines: %s ran out of memory on %s with pixal3d-mv before: trying plain pixal3d there' % (job['name'], nname))
-            use = s3d_send(nid, nname, jid, job['name'], use, d, seed_add=int(job.get('seed') or 12345) - 12345)
+            if step == 'plain': plog('3D engines: %s ran out of memory on %s with pixal3d-mv before: trying plain pixal3d there' % (job['name'], nname))
+            if lite: plog('3D engines: %s ran out of memory on %s before: trying once more there with lighter settings (one picture, smaller grids)' % (job['name'], nname))
+            use = s3d_send(nid, nname, jid, job['name'], use, d, seed_add=int(job.get('seed') or 12345) - 12345, lite=lite)
+            if lite: use += '-lite'
             claim['engine'] = use; claim['views'] = S3D['sent'].pop(jid, ['front'])
             with open(J(d, 'shape.claim'), 'w', encoding='utf-8') as f: f.write(json.dumps(claim))
             plog('3D engines: %s is making %s with %s' % (nname, job['name'], use))
