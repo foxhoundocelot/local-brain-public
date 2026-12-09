@@ -1,0 +1,13 @@
+{
+ "id": "voxel-twin",
+ "name": "Voxel twin",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Turns any painted 3D model (.glb / .fbx) into a voxel version (.vox + .obj + a before/after picture) with Blender on this PC. Free.",
+ "api": 2,
+ "app": "hub",
+ "public": true,
+ "default_on": "legacy",
+ "needs": {"vram_gb": 0, "engines": [], "files": [], "helpers": ["Blender on this PC"]},
+ "permissions": ["runs Blender on this PC (no window)", "reads the model files you pick", "writes to the voxel twins folder (VoxelTwins in the Assets folder by default)"]
+}
