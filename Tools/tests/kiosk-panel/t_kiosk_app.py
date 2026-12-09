@@ -240,8 +240,11 @@ with sync_playwright() as p:
     ok('N: saved $ is green and bold', sv and 'saved $218.99' in sv[0] and sv[1] == 'rgb(51, 255, 102)' and int(sv[2]) >= 700, sv)
     wj = pg.evaluate("(() => { const e = document.querySelectorAll('#dWeek .wk')[1].querySelector('.wj.on'); return e.scrollWidth <= e.clientWidth + 1 && e.getBoundingClientRect().bottom <= e.closest('.wk').getBoundingClientRect().bottom; })()")
     ok('N: the work shift is shown whole (not cut off)', wj)
-    dr = pg.evaluate("[...document.querySelectorAll('#dPcs .drv .dr')].map(e => e.innerText.replace(/\s+/g, ' '))")
-    ok('O: drives tile: Cluster drive then Asset drive on top, every drive tagged with its PC, hub drives included', len(dr) >= 8 and 'Cluster drive' in dr[0] and '(F:)' in dr[0] and 'Asset drive' in dr[1] and 'Asset Mirror' in dr[1] and 'Z440 Cortex' in dr[0] and any('DESKTOP' in x and '(C:)' in x for x in dr), dr[:4])
+    dr = pg.evaluate("[...document.querySelectorAll('#dPcs .drv .drg')].map(g => [g.querySelector('.drh').innerText, [...g.querySelectorAll('.dr')].map(e => e.innerText.replace(/\s+/g, ' '))])")
+    zc = dict(dr).get('Z440 Cortex', [])
+    ok('O: drives tile grouped by machine (Dec 8): one group per PC in PC tile order, the hub included, Cluster then Asset drive first in the Z440 group',
+       len(dr) >= 5 and dr[0][0].startswith('DESKTOP') and any(x.startswith('C:') for x in dr[0][1]) and len({g for g, _ in dr}) == len(dr)
+       and zc and zc[0].startswith('Cluster F:') and zc[1].startswith('Asset E:') and sum(len(x) for _, x in dr) >= 8, dr[:3])
     ok('O: drives tile fits on screen', pg.evaluate("(() => { const e = document.querySelector('#dPcs .drv'); const r = e.getBoundingClientRect(); return r.bottom <= innerHeight && e.scrollHeight <= e.clientHeight + 1; })()"))
     rn = pg.inner_text('#dSide')
     ok('O: task runner tile says what it is doing', 'TASK RUNNER' in rn.upper() and 'kz50-build' in rn and '12 min' in rn and '2 waiting' in rn.lower(), rn.replace(chr(10),' | ')[:400])
