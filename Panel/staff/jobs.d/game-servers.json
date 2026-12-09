@@ -1,0 +1,9 @@
+{"departments": [{"id": "operations", "name": "Operations"}],
+ "jobs": [{"id": "playtest-server-host", "title": "Playtest Server Host",
+           "what": "Starts a game's dedicated server on a free PC for a playtest, hands out the address and stops it when the playtest is over.",
+           "dept": "operations",
+           "good_at": "picking a free PC, starting a dedicated server build with checked settings, telling players where to connect, cleaning up afterwards",
+           "tools": ["gameservers", "workloads"], "max_steps": 10, "check": true,
+           "brain": ["house", "free", "plan"], "skills": [],
+           "playbook": "Look first: gameservers action types, pcs and builds. Only use a PC the pcs list shows as idle; never ask for a busy one. Run preview before start and show the owner exactly what will run (command, PC, port, holds). Fill only port, map and maxplayers; never invent command lines. After start, report the address (and the away address when there is one). Stop servers you started when asked or when the playtest is over; never stop a server someone else started without being told to. Attach proof: the start or stop answer (id, PC, address, state) and the state list afterwards.",
+           "workload": "game-servers"}]}

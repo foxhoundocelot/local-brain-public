@@ -78,6 +78,9 @@ Copy-List "$Root\Tools" "$P\Tools" @('Build-Chain.ps1', 'queue_timeouts.py', 'fa
 Copy-List "$Root\Tools" "$P\Tools" @('Gemini-Mailbox.ps1', 'GPU-Watch.ps1', 'blender_mcp_autostart.py', 'heartbeat.ps1')      # Dec 8: heartbeat.ps1 = the services' sign of life
 # Glia (render farm) and the Blender / script workers that the hub hands to the other PCs
 Copy-List "$Root\Tools" "$P\Tools" @('Glia-Worker.ps1', 'Blend-Worker.ps1', 'Script-Worker.ps1', 'glia_render_setup.py', 'glia_test_scene.py')
+# Dec 8 (glia-transcode): Glia plugin runners (Tools\Glia-Runners\<runner>.ps1 + helper .py ride in the packs); without them the
+# recipes on them (video-encode, texture-compress, mesh-lod) are left out
+if (Test-Path "$Root\Tools\Glia-Runners") { Copy-List "$Root\Tools\Glia-Runners" "$P\Tools\Glia-Runners" @('*.ps1', '*.py', 'README.md') }
 # Board Rooms: the seats' tool helpers, the two sign-in helpers the page tells the user to run, the hand-off check
 Copy-List "$Root\Tools" "$P\Tools" @('room_perm_mcp.py', 'lb_fs_mcp.py', 'Room-Claude-Login.bat', 'Room-OpenAI-Login.bat', 'check_handoff.py')
 # voice (94e_voice.py), and the docs / project look-up that the archive parts run
@@ -104,6 +107,8 @@ Copy-List "$Root\Tools" "$P\Tools" @('callosum.py')
 if (Test-Path "$Root\Tools\BigBrain") { robocopy "$Root\Tools\BigBrain" "$P\Tools\BigBrain" /E /XD __pycache__ logs /XF *.log /NFL /NDL /NJH /NJS /NP | Out-Null }
 # HELD (DECISIONS.md, ASK) - take the # off only after a look: scripted (two of the owner's own prop scripts, examples or not?)
 # Copy-List "$Root\Tools\scripted" "$P\Tools\scripted" @('*.py')
+# Dec 8 (code-checks): the Code Inspector on the Jobs page (94wf_codechecks.py) runs code_checks.py; the two .bat files are its by-hand run and installer
+Copy-List "$Root\Tools" "$P\Tools" @('code_checks.py', 'Run-Code-Checks.bat', 'Install-Code-Check-Tools.bat')
 # NOT shipped on purpose (all in build-private.txt): plan_usage.py, Brainstem-Approvals.bat, Build-Release.ps1, repo_split_site.py,
 # Tools\Unity, Tools\Old (owner only); ffmpeg, whisper, Ghidra, LibreHardwareMonitor, aria2 (other people's programs: an install
 # downloads its own).

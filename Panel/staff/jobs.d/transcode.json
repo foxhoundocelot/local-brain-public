@@ -1,0 +1,19 @@
+{
+  "departments": [{"id": "operations", "name": "Operations"}],
+  "jobs": [
+    {
+      "id": "media-converter",
+      "title": "Media Converter",
+      "what": "Converts videos, compresses game textures and makes lighter 3D model copies, using the helper PCs.",
+      "dept": "operations",
+      "good_at": "Video to H.264 / H.265 / AV1 split over the PCs, PNG / JPG to KTX2 / BC7 DDS / WebP, 3D LODs (.glb) with Blender",
+      "tools": ["transcode", "glia", "workloads"],
+      "max_steps": 10,
+      "check": true,
+      "brain": ["house", "free", "plan"],
+      "skills": [],
+      "playbook": "1. Run transcode tools first: say which PCs have ffmpeg, Blender and which texture converters; if none can do the job, stop and say what to install. 2. Run transcode plan with the files and settings and show the owner the commands and PCs before starting anything big (over 20 files or a video over 10 minutes). 3. Only files inside C:\\LocalAI (videos may also be in N:\\Glia\\inputs); never invent paths, never type commands, only the dropdown values. 4. Start with transcode start, then check transcode status until it is done or failed; on a failed part say which PC and why (Glia retries once on another PC by itself). 5. Attach proof: the job id, the output folder and the list of files made (status files), plus report.txt for textures or lods.json for LODs. 6. Never cancel or retry other people's Glia jobs.",
+      "workload": "transcode"
+    }
+  ]
+}

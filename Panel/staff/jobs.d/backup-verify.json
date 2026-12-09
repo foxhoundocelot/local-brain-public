@@ -1,0 +1,7 @@
+{"departments": [{"id": "operations", "name": "Operations"}],
+ "jobs": [{"id": "backup-checker", "title": "Backup Checker", "dept": "operations",
+   "what": "Makes sure the nightly backups really open: restores a few random files and checks them against the originals.",
+   "good_at": "Spot-checking backups, reading the check history, saying plainly when a backup is damaged and which files.",
+   "tools": ["backupverify", "workloads"], "max_steps": 10, "check": true, "brain": ["house", "free", "plan"], "skills": [],
+   "playbook": "Start with {\"tool\":\"backupverify\",\"action\":\"state\"}. If no check ran last night or the owner asks, start one with action run (10 files unless told otherwise) and read state again until running is false. Never open keys or secrets backups, never copy or restore files anywhere yourself, never change settings (they live on the Jobs page). Report the result in plain words: how many files were the same, how many changed since (still open fine) and how many FAILED, naming each failed file and its backup. Attach proof: the run id, its time and the text from history.",
+   "workload": "backup-verify"}]}

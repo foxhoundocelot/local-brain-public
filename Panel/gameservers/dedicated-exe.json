@@ -1,0 +1,17 @@
+{
+ "title": "Dedicated server (.exe)",
+ "what": "A dedicated-server build of your game (for example a Unity or Unreal server build, or a game's own dedicated server program). Copy the build folder to the builds folder on the cluster share, or point at it on the PC.",
+ "build": {"ext": [".exe"], "allow_pc_path": true},
+ "args": "-batchmode -nographics -port {port} -map {map} -maxplayers {maxplayers}",
+ "protocol": "udp",
+ "port": 7777,
+ "maxplayers": 8,
+ "maxplayers_cap": 64,
+ "map": "",
+ "maps": [],
+ "gpu_choice": true,
+ "idle_min": null,
+ "max_hours": null,
+ "udp_active_kb_min": 64,
+ "_help": "args: the program's arguments; only {port} {map} {maxplayers} are filled in (from checked fields). A word whose blank is empty is left out with the -flag before it. Copy this file to make another server type (the file name is its id)."
+}
