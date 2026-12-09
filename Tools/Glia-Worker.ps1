@@ -185,7 +185,13 @@ try {
         'blender-script' { $code = Run-BlenderScript $jj $out }
         'blender-render' { $code = Run-BlenderRender $jj $out }
         'ffmpeg-stitch'  { $code = Run-FfmpegStitch $jj $out }
-        default          { throw "unknown runner '$($jj.runner)' (this PC has an older Glia-Worker? the pack brings the hub's copy)" }
+        default          {
+            # Dec 8 (glia-plugins): a plugin runner comes in the pack as tools\runners\<runner>.ps1 and defines Run-Plugin
+            $plug = Join-Path $PSScriptRoot ("runners\" + $jj.runner + '.ps1')
+            if (-not ($jj.runner -match '^[a-z0-9][a-z0-9-]{0,40}$') -or -not (Test-Path $plug)) { throw "unknown runner '$($jj.runner)' (this PC has an older Glia-Worker? the pack brings the hub's copy)" }
+            . $plug
+            $code = Run-Plugin $jj $out
+        }
     }
     Say "$($jj.name): exit $code in $([math]::Round(((Get-Date) - $t0).TotalMinutes, 1)) min"
     Prog 100 'sending the result' -Now

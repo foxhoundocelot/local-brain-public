@@ -265,6 +265,8 @@ GLIA_MAX_INPUT
 GLIA_MAX_PARTS
 GLIA_OWN_PAUSE_S
 GLIA_PACKS
+GLIA_PACK_HOOKS
+GLIA_PLUGIN_DIR
 GLIA_RECIPES
 GLIA_RUNNERS
 GLIA_STATE
@@ -790,6 +792,8 @@ WEB_UA
 WHISPER_DIR
 WHISPER_MODELS
 WIN
+WL_KINDS
+WORKLOADS
 WORK_DIR
 WS
 WS_KINDS
@@ -1394,6 +1398,8 @@ _vp_page_state
 _vp_runner
 _vt
 _who_label
+_wl_ok
+_wl_runner
 _ws_mask
 _ws_owner_guess
 _xfer_tidy_at_start
@@ -1903,6 +1909,7 @@ glia_probe
 glia_recipes
 glia_reported_watts
 glia_retry
+glia_runner_names
 glia_running_on
 glia_save
 glia_sens
@@ -3027,6 +3034,10 @@ work_delete
 work_list
 work_path
 work_read
+workload_add
+workload_get
+workloads_action
+workloads_list
 ws_action
 ws_frames
 xfer_list
