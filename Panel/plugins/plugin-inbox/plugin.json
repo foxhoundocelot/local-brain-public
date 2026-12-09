@@ -1,0 +1,13 @@
+{
+ "id": "plugin-inbox",
+ "name": "Plug-in inbox",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "A folder where chats drop notes about new tools. Read every night, duplicates merged, the list remembered. Nothing is installed by itself.",
+ "api": 2,
+ "app": "hub",
+ "public": true,
+ "default_on": "legacy",
+ "needs": {"vram_gb": 0, "engines": [], "files": [], "helpers": []},
+ "permissions": ["reads and moves .md notes in the Plugin-Inbox folder", "writes one note (PLUGIN-CANDIDATES.md in the Handoff folder) for the library search"]
+}

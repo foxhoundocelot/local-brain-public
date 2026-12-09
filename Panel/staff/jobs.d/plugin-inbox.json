@@ -1,0 +1,11 @@
+{
+ "departments": [{"id": "operations", "name": "Operations", "colour": "#9fc5e8"}],
+ "jobs": [
+  {"id": "plugin-scout", "title": "Plug-in Scout", "what": "Reads the plug-in ideas other chats reported and tells you which are worth making into plug-ins.", "dept": "operations",
+   "good_at": "reading short tool notes, spotting two notes about the same tool, saying which ideas are worth building first",
+   "tools": ["p_plugin-inbox_ideas", "write_note"], "max_steps": 8, "check": true,
+   "brain": ["house", "free", "plan"], "skills": [], "kind": "plugin", "plugin": "plugin-inbox",
+   "start": {"runner_tool": "p_plugin-inbox_scout", "action": "scan"}, "status": {"route": "/api/p/plugin-inbox/state"},
+   "playbook": "You look after the plug-in inbox. Read the list of ideas (p_plugin-inbox_ideas).\nRules:\n- Never install, build or delete anything. You only report.\n- Name ideas that look like the same tool and say which parts of each are best.\n- Rank the new ideas: most useful and least work first, one line each with why.\n- Attach your proof: the idea names and who reported them, as they appear in the list."}
+ ]
+}
