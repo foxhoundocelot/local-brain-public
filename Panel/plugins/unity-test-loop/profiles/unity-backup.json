@@ -1,0 +1,49 @@
+{
+ "id": "unity-backup",
+ "name": "Unity project backup (dated copy)",
+ "game": "any",
+ "what": "Copies a Unity project on a cluster PC to a new dated backup folder (Library, Temp and Logs left out: Unity rebuilds them), then compares file count and bytes and says BACKUP OK or BACKUP CHECK FAILED. Best with Unity closed.",
+ "pc": "{pc}",
+ "holds": [
+  "{board}:unity"
+ ],
+ "minutes": 30,
+ "inputs": [
+  {
+   "id": "pc",
+   "label": "PC that has the project (Neurons page name)",
+   "required": true
+  },
+  {
+   "id": "board",
+   "label": "That PC's name on the board (z440, msi, am5...)",
+   "required": true
+  },
+  {
+   "id": "project",
+   "label": "Project folder on that PC",
+   "required": true
+  },
+  {
+   "id": "backups",
+   "label": "Folder on that PC for the backups (needs about the project's size free)",
+   "required": true
+  },
+  {
+   "id": "label",
+   "label": "Word added to the backup's name",
+   "default": "before-change"
+  }
+ ],
+ "steps": [
+  {
+   "id": "backup",
+   "title": "Make the dated backup and check it",
+   "kind": "node",
+   "timeout": 3600,
+   "what": "Only reads the project and writes a new backup folder. 9,800 files / 1.8 GB took about 75 s.",
+   "script": "$ErrorActionPreference='Continue'\n$proj = '{project}'.TrimEnd('\\'); $name = Split-Path $proj -Leaf\nif (!(Test-Path \"$proj\\Assets\")) { 'no Unity project at ' + $proj; exit 1 }\n$dst = '{backups}'.TrimEnd('\\') + '\\' + $name + '-' + (Get-Date -Format 'yyyy-MM-dd-HHmm') + '-{label}'\nNew-Item -ItemType Directory $dst -Force | Out-Null\nrobocopy $proj $dst /E /XD \"$proj\\Library\" \"$proj\\Temp\" \"$proj\\Logs\" /R:1 /W:1 /NP /NFL /NDL /NJH | Select -Last 12\n$rc = $LASTEXITCODE\n$skip = '^' + [regex]::Escape($proj) + '\\\\(Library|Temp|Logs)\\\\'\n$a = Get-ChildItem $proj -Recurse -File -Force | ? { $_.FullName -notmatch $skip }\n$b = Get-ChildItem $dst -Recurse -File -Force\n'robocopy exit ' + $rc\n'project files ' + $a.Count + ' / ' + ('{0:N0}' -f ($a | Measure Length -Sum).Sum) + ' bytes'\n'backup  files ' + $b.Count + ' / ' + ('{0:N0}' -f ($b | Measure Length -Sum).Sum) + ' bytes'\n'scripts in backup ' + (Get-ChildItem \"$dst\\Assets\" -Recurse -Filter *.cs -EA SilentlyContinue).Count\n'BACKUP ' + $dst\nif ($rc -ge 8 -or $a.Count -ne $b.Count) { 'BACKUP CHECK FAILED'; exit 5 }\n'BACKUP OK'"
+  }
+ ],
+ "results": {}
+}

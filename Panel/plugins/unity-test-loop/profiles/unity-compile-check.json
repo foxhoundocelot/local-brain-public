@@ -1,0 +1,92 @@
+{
+ "id": "unity-compile-check",
+ "name": "Unity script compile check on this hub (no Unity window)",
+ "game": "any",
+ "what": "Compiles a copy of a Unity project's C# scripts here on the hub with the compiler inside Unity, against Unity's engine files, so changed files can be checked for compile errors before they go to the build PC. Changed files override the originals. A pre-check: the real Unity compile is still the real test.",
+ "pc": "",
+ "holds": [],
+ "inputs": [
+  {
+   "id": "orig",
+   "label": "Folder with a copy of the project's scripts (e.g. its Assets folder)",
+   "required": true
+  },
+  {
+   "id": "stage",
+   "label": "Folder with the changed files, same layout (may be empty)",
+   "default": ""
+  },
+  {
+   "id": "unity",
+   "label": "Unity Editor folder on this hub (empty = the newest Unity Hub editor)",
+   "default": ""
+  },
+  {
+   "id": "skip",
+   "label": "Folder to leave out, relative to the scripts copy (e.g. an Editor folder; may be empty)",
+   "default": ""
+  },
+  {
+   "id": "keep",
+   "label": "...but keep files in it whose name holds this (may be empty)",
+   "default": ""
+  },
+  {
+   "id": "defines",
+   "label": "Defines, comma list",
+   "default": "UNITY_EDITOR,UNITY_6000_0_OR_NEWER"
+  },
+  {
+   "id": "stub",
+   "label": "Add the small URP stand-in? (yes or no)",
+   "default": "yes"
+  },
+  {
+   "id": "passes",
+   "label": "Check game code and Editor code apart, like Unity does? (2 = yes, 1 = one pass)",
+   "default": "2"
+  }
+ ],
+ "vars": {
+  "out": "{root}\\Logs\\test-loop\\compile-check\\{run}"
+ },
+ "steps": [
+  {
+   "id": "compile",
+   "title": "Compile the scripts",
+   "kind": "hub",
+   "timeout": 600,
+   "what": "Reads the two folders, writes the .rsp, .log and .dll of each pass to the run's own folder. Packages it cannot see (FishNet, Input System...) must be stubbed or their files left out.",
+   "cmd": [
+    "{python}",
+    "{plugin_tools}\\unity_cc.py",
+    "--orig",
+    "{orig}",
+    "--stage",
+    "{stage}",
+    "--unity",
+    "{unity}",
+    "--out",
+    "{out}",
+    "--skip",
+    "{skip}",
+    "--keep",
+    "{keep}",
+    "--defines",
+    "{defines}",
+    "--stub",
+    "{stub}",
+    "--passes",
+    "{passes}"
+   ]
+  }
+ ],
+ "results": {
+  "folder": "{out}",
+  "logs": [
+   "cc.log",
+   "game.log",
+   "editor.log"
+  ]
+ }
+}

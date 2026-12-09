@@ -1,0 +1,17 @@
+{
+ "id": "comment-check",
+ "name": "Comment check (any C# code)",
+ "game": "any",
+ "what": "Compares your code before and after a change and lists lines where real code slipped behind // by accident. The compiler cannot see this mistake.",
+ "pc": "",
+ "holds": [],
+ "inputs": [
+  {"id": "old", "label": "Folder with the code BEFORE the change", "required": true},
+  {"id": "new", "label": "Folder with the code AFTER the change", "required": true}
+ ],
+ "steps": [
+  {"id": "comments", "title": "Look for code hidden after //", "kind": "hub", "timeout": 120, "cmd": ["{comment_check}", "{old}", "{new}"],
+   "what": "Reads both folders (.cs and .shader files). Changes nothing."}
+ ],
+ "results": {}
+}

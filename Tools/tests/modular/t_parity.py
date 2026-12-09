@@ -44,16 +44,16 @@ NEW_ROUTES = {'GET /api/e/style', 'POST /api/e/style', 'GET /api/e/plans', 'POST
               'GET /api/e/mcp_tools', 'POST /api/e/mcp_call',
               'GET /api/e/pipelines', 'POST /api/e/pipelines',                                     # phase 4
               'GET /api/x/heartbeat', 'POST /api/x/heartbeat',                                     # Dec 8: service heartbeat (94j)
-              'GET /api/x/activity',                                                               # Dec 8: what runs on each PC (89zzzzzza)
-              'GET /api/x/kiosk-push', 'POST /api/x/kiosk-push'}                                                                 # Dec 8: what runs on each PC (89zzzzzza)
+              'GET /api/x/activity'}                                                               # Dec 8: what runs on each PC (89zzzzzza)
 NEW_BG = {0, 1}          # Dec 8: 89zzzzzza_activity adds one background loop (the hub's process scan)
+# Dec 8 (plugin-* branches): a built-in add-on's own /api/p/<id>/ routes and /p/<id>/ page scripts are always expected.
 NEW_SCRIPTS = {'/ui/style.js', '/ui/pipelines.js'}
 check('same hidden pages', a['hidden'] == b['hidden'], (a['hidden'], b['hidden']))
 check('every live route is still there', set(a['routes']) <= set(b['routes']), set(a['routes']) - set(b['routes']))
-check('only the expected new routes', set(b['routes']) - set(a['routes']) <= NEW_ROUTES | set(os.environ.get('PARITY_NEW_ROUTES', '').split()), set(b['routes']) - set(a['routes']))
+check('only the expected new routes', {r for r in set(b['routes']) - set(a['routes']) if ' /api/p/' not in r} <= NEW_ROUTES | set(os.environ.get('PARITY_NEW_ROUTES', '').split()), set(b['routes']) - set(a['routes']))
 check('same prefix routes', set(a['prefix']) <= set(b['prefix']), set(a['prefix']) ^ set(b['prefix']))
 check('every live page script still loads', set(a['scripts']) <= set(b['scripts']), set(a['scripts']) - set(b['scripts']))
-check('only the expected new page scripts', set(b['scripts']) - set(a['scripts']) <= NEW_SCRIPTS | set(os.environ.get('PARITY_NEW_SCRIPTS', '').split()), set(b['scripts']) - set(a['scripts']))
+check('only the expected new page scripts', {s for s in set(b['scripts']) - set(a['scripts']) if not s.startswith('/p/')} <= NEW_SCRIPTS | set(os.environ.get('PARITY_NEW_SCRIPTS', '').split()), set(b['scripts']) - set(a['scripts']))
 check('same Board Room seats in the same order', a['seats'] == b['seats'], (a['seats'], b['seats']))
 check('same background loops (plus the expected new ones)', b['bg'] - a['bg'] in NEW_BG, (a['bg'], b['bg']))
 check('branch finds the existing owner account', b['owner'] == 'pat', b['owner'])

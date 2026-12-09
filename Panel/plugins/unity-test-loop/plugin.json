@@ -1,0 +1,13 @@
+{
+ "id": "unity-test-loop",
+ "name": "Game test loop",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Let a game test itself: compile and comment checks, build, self-play with filming, video check, one plain report (pass/fail, fps chart, flags with the exact frame, pictures). Game profiles plug in.",
+ "api": 2,
+ "app": "hub",
+ "public": true,
+ "default_on": "legacy",
+ "needs": {"vram_gb": 0, "engines": [], "files": [], "helpers": ["a PC with the game (through the task runner)"]},
+ "permissions": ["starts games and Unity on helper PCs through the task runner", "books PCs on the Callosum board", "runs checks on this hub (Python, the video checker)", "reads the results folders the profiles name"]
+}

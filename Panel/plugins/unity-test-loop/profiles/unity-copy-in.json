@@ -1,0 +1,54 @@
+{
+ "id": "unity-copy-in",
+ "name": "Unity Inbox copy-in (Unity closed)",
+ "game": "any",
+ "what": "Does what the in-editor Unity Inbox does, but while Unity is closed: copies <inbox>\\Assets\\... into the project, keeps every project file it replaces in <inbox>\\_done\\<time>\\_replaced, moves the taken files to <inbox>\\_done\\<time> and checks each size. Refuses while the project is open in Unity.",
+ "pc": "{pc}",
+ "holds": [
+  "{board}:unity"
+ ],
+ "minutes": 10,
+ "inputs": [
+  {
+   "id": "pc",
+   "label": "PC that has the project (Neurons page name)",
+   "required": true
+  },
+  {
+   "id": "board",
+   "label": "That PC's name on the board (z440, msi, am5...)",
+   "required": true
+  },
+  {
+   "id": "inbox",
+   "label": "The project's Unity Inbox folder on that PC (it holds an Assets folder)",
+   "required": true
+  },
+  {
+   "id": "project",
+   "label": "Project folder on that PC",
+   "required": true
+  }
+ ],
+ "steps": [
+  {
+   "id": "look",
+   "title": "List what is waiting and whether Unity is open",
+   "kind": "node",
+   "timeout": 120,
+   "what": "Reads only.",
+   "script": "$in = '{inbox}'.TrimEnd('\\'); $proj = '{project}'.TrimEnd('\\')\nif (!(Test-Path \"$proj\\Assets\")) { 'no Unity project at ' + $proj; exit 1 }\n$open = $false\nif (Test-Path \"$proj\\Temp\\UnityLockfile\") { try { [IO.File]::Open(\"$proj\\Temp\\UnityLockfile\",'Open','ReadWrite','None').Close() } catch { $open = $true } }\nif ($open) { 'the project is OPEN in Unity - the copy-in step will refuse (the in-editor inbox takes the files instead)' } else { 'Unity is closed on this project' }\n$f = @(Get-ChildItem \"$in\\Assets\" -Recurse -File -EA SilentlyContinue)\n'waiting in the inbox: ' + $f.Count + ' files'\n$f | Select -First 40 | % { '  ' + $_.FullName.Substring($in.Length + 1) + '  ' + $_.Length }"
+  },
+  {
+   "id": "copyin",
+   "title": "Copy the inbox into the project",
+   "kind": "node",
+   "default": false,
+   "timeout": 600,
+   "warn": "changes the real project (every replaced file is kept in the inbox's _done folder); refuses while Unity has it open",
+   "what": "A few seconds for 20 files. One ok / SIZE MISMATCH line per file.",
+   "script": "# Unity is closed, so do what LocalAIInbox.cs does: copy <inbox>\\Assets\\... into the project, keep every\n# replaced project file in <inbox>\\_done\\<stamp>\\_replaced\\..., and move the taken files to <inbox>\\_done\\<stamp>\\...\n$ErrorActionPreference='Stop'\n$in = '{inbox}'.TrimEnd('\\'); $proj = '{project}'.TrimEnd('\\')\nif (!(Test-Path \"$proj\\Assets\")) { 'no Unity project at ' + $proj; exit 1 }\nif (!(Test-Path \"$in\\Assets\")) { 'nothing in ' + $in + '\\Assets - nothing to copy'; exit 0 }\nif (Test-Path \"$proj\\Temp\\UnityLockfile\") { try { [IO.File]::Open(\"$proj\\Temp\\UnityLockfile\",'Open','ReadWrite','None').Close() } catch { 'the project is open in Unity - not copying'; exit 4 } }\n$stamp = Get-Date -Format 'yyyy-MM-dd_HH-mm-ss'; $done = \"$in\\_done\\$stamp\"\n$files = Get-ChildItem \"$in\\Assets\" -Recurse -File\nforeach ($f in $files) {\n  $rel = $f.FullName.Substring($in.Length + 1)            # Assets\\...\n  $dst = Join-Path $proj $rel\n  if (Test-Path $dst) { $k = Join-Path \"$done\\_replaced\" $rel; New-Item -ItemType Directory (Split-Path $k) -Force | Out-Null; Copy-Item $dst $k -Force }\n  New-Item -ItemType Directory (Split-Path $dst) -Force | Out-Null\n  Copy-Item $f.FullName $dst -Force\n  $t = Join-Path $done $rel; New-Item -ItemType Directory (Split-Path $t) -Force | Out-Null; Move-Item $f.FullName $t -Force\n  $d = Get-Item $dst\n  '{0}  {1}  {2}' -f $rel, $d.Length, $(if ($d.Length -eq (Get-Item $t).Length) { 'ok' } else { 'SIZE MISMATCH' })\n}\nRemove-Item \"$in\\Assets\" -Recurse -Force -EA SilentlyContinue\n'COPIED ' + $files.Count + ' files; replaced originals in ' + \"$done\\_replaced\""
+  }
+ ],
+ "results": {}
+}

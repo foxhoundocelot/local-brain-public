@@ -1,0 +1,17 @@
+{
+ "id": "video-check",
+ "name": "Video check a filmed run",
+ "game": "any",
+ "what": "For a run that is already filmed (a folder with video\\frames and frames.csv): makes the video, finds hitches and errors, has Gemini watch the clips, and lists what it saw with the exact frame.",
+ "pc": "",
+ "holds": [],
+ "inputs": [
+  {"id": "folder", "label": "The run folder (it holds a video folder)", "required": true},
+  {"id": "clips", "label": "Most clips to send to Gemini", "default": "45"}
+ ],
+ "steps": [
+  {"id": "video", "title": "Video check", "kind": "hub", "timeout": 3600, "cmd": ["{video_check}", "{folder}", "--max-clips", "{clips}"],
+   "what": "Runs on this hub (needs ffmpeg; Gemini only if it is set up). Writes bug_report.md, full.mp4 and clips into the run's video folder."}
+ ],
+ "results": {"folder": "{folder}"}
+}

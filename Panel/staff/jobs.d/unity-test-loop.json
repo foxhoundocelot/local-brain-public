@@ -1,0 +1,11 @@
+{
+ "departments": [{"id": "quality", "name": "Quality Control", "colour": "#f5a04a"}],
+ "jobs": [
+  {"id": "game-tester", "title": "Game Tester", "what": "Runs a game's own self-test, films it, runs the video check and reports what failed, with the frame to look at.", "dept": "quality",
+   "good_at": "starting game test runs, reading pass/fail lists, fps and video-check flags, saying which problem matters most",
+   "tools": ["p_unity-test-loop_state", "p_unity-test-loop_start", "p_unity-test-loop_result", "write_note"], "max_steps": 12, "check": true,
+   "brain": ["house", "free", "plan"], "skills": [], "kind": "plugin", "plugin": "unity-test-loop",
+   "start": {"runner_tool": "p_unity-test-loop_run", "action": "start"}, "status": {"route": "/api/p/unity-test-loop/state"},
+   "playbook": "You test games with the Game test loop.\nRules:\n- Read the state first. Start only profiles that exist, with their default steps; never tick steps marked with a warning (they change a real project).\n- One run per PC at a time. If a run is waiting for the PC, wait; never push another job off the board.\n- When it ends, report: the failed checks first, then fps (average and the worst dip), then the video flags with their time.\n- Attach your proof: the run id and the exact failed lines from the report. A report with no proof is not finished."}
+ ]
+}
