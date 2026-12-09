@@ -1,0 +1,162 @@
+{
+ "version": 1,
+ "about": "Local-Brain stands on other people's work. None of these is bundled: each is downloaded from its own source when you turn on the feature that needs it, under its own licence. Licences as listed on each project's page in November 2026; the project's own page is what counts.",
+ "made_by": "Built by exampleuser. Made with help from Claude (Anthropic).",
+ "groups": [
+  {
+   "title": "Programs Local-Brain runs",
+   "items": [
+    {
+     "name": "Python",
+     "by": "Python Software Foundation",
+     "licence": "PSF License",
+     "url": "https://www.python.org",
+     "for": "Local-Brain, Neuron and Cortex themselves (the embeddable Python)"
+    },
+    {
+     "name": "llama.cpp",
+     "by": "Georgi Gerganov and contributors (ggml-org)",
+     "licence": "MIT",
+     "url": "https://github.com/ggml-org/llama.cpp",
+     "for": "the local chat AI, the vision checker, meaning search, and the phone app's own AI (built into the APK)"
+    },
+    {
+     "name": "whisper.cpp",
+     "by": "Georgi Gerganov and contributors (ggml-org)",
+     "licence": "MIT",
+     "url": "https://github.com/ggml-org/whisper.cpp",
+     "for": "transcripts (speech to text)"
+    },
+    {
+     "name": "ComfyUI",
+     "by": "comfyanonymous and contributors",
+     "licence": "GPL-3.0",
+     "url": "https://github.com/comfyanonymous/ComfyUI",
+     "for": "pictures, video, music, sound effects and 3D shapes"
+    },
+    {
+     "name": "FFmpeg",
+     "by": "the FFmpeg developers (Windows builds by BtbN)",
+     "licence": "LGPL / GPL",
+     "url": "https://ffmpeg.org",
+     "for": "audio and video for transcripts and the Studio"
+    },
+    {
+     "name": "Kiwix tools",
+     "by": "the Kiwix team",
+     "licence": "GPL-3.0",
+     "url": "https://github.com/kiwix/kiwix-tools",
+     "for": "the offline reference library server"
+    },
+    {
+     "name": "LibreHardwareMonitor",
+     "by": "the LibreHardwareMonitor contributors",
+     "licence": "MPL-2.0",
+     "url": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor",
+     "for": "CPU temperatures and sensors"
+    },
+    {
+     "name": "Ghidra",
+     "by": "the National Security Agency and contributors",
+     "licence": "Apache-2.0",
+     "url": "https://github.com/NationalSecurityAgency/ghidra",
+     "for": "the Firmware agent"
+    },
+    {
+     "name": "esptool",
+     "by": "Espressif Systems and contributors",
+     "licence": "GPL-2.0",
+     "url": "https://github.com/espressif/esptool",
+     "for": "the Bench: reading an ESP chip's flash"
+    },
+    {
+     "name": "Blender",
+     "by": "the Blender Foundation and contributors",
+     "licence": "GPL-2.0 or later",
+     "url": "https://www.blender.org",
+     "for": "turning 3D shapes into game-ready models"
+    },
+    {
+     "name": "Switchyard",
+     "by": "NVIDIA",
+     "licence": "open source (see its repository)",
+     "url": "https://github.com/NVIDIA",
+     "for": "the optional Switchyard chat router"
+    },
+    {
+     "name": "Tailscale",
+     "by": "Tailscale Inc.",
+     "licence": "BSD-3-Clause (client)",
+     "url": "https://tailscale.com",
+     "for": "optional: reaching your hub from your phones away from home (installed from tailscale.com, not shipped with Local-Brain)"
+    }
+   ]
+  },
+  {
+   "title": "Open models (downloaded only when you pick them)",
+   "items": [
+    {
+     "name": "Qwen3, Qwen3-VL, Qwen3-Embedding, Qwen-Image",
+     "by": "the Qwen team, Alibaba Cloud",
+     "licence": "Apache-2.0",
+     "url": "https://huggingface.co/Qwen",
+     "for": "chat, the vision checker, meaning search, pictures, and the phone AI"
+    },
+    {
+     "name": "Wan 2.2",
+     "by": "the Wan team, Alibaba",
+     "licence": "Apache-2.0",
+     "url": "https://github.com/Wan-Video/Wan2.2",
+     "for": "video"
+    },
+    {
+     "name": "ACE-Step",
+     "by": "ACE Studio and StepFun",
+     "licence": "Apache-2.0",
+     "url": "https://github.com/ace-step/ACE-Step",
+     "for": "music"
+    },
+    {
+     "name": "Stable Audio Open",
+     "by": "Stability AI",
+     "licence": "Stability AI Community License",
+     "url": "https://huggingface.co/stabilityai/stable-audio-open-1.0",
+     "for": "sound effects"
+    },
+    {
+     "name": "Hunyuan3D",
+     "by": "Tencent Hunyuan",
+     "licence": "Tencent Hunyuan Community License",
+     "url": "https://github.com/Tencent-Hunyuan",
+     "for": "3D shapes"
+    },
+    {
+     "name": "BiRefNet",
+     "by": "Peng Zheng and contributors",
+     "licence": "MIT",
+     "url": "https://github.com/ZhengPeng7/BiRefNet",
+     "for": "cutting objects out of pictures"
+    },
+    {
+     "name": "Gemma",
+     "by": "Google DeepMind",
+     "licence": "Gemma Terms of Use",
+     "url": "https://ai.google.dev/gemma",
+     "for": "small chat models on Neurons"
+    }
+   ]
+  },
+  {
+   "title": "Reference books",
+   "items": [
+    {
+     "name": "Kiwix ZIM archives",
+     "by": "Kiwix, and the authors of each source (Wikipedia, iFixit, Stack Exchange, LibreTexts, Project Gutenberg and more)",
+     "licence": "each archive's own licence (mostly Creative Commons)",
+     "url": "https://download.kiwix.org/zim",
+     "for": "the optional reference packs"
+    }
+   ]
+  }
+ ]
+}

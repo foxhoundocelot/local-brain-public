@@ -1,0 +1,42 @@
+{
+ "id": "room-brief",
+ "name": "Brief a Board Room from notes",
+ "version": 1,
+ "about": "Reads a folder of notes, writes a 5-line brief, and after you approve it posts the brief into a Board Room so the seats start from the facts.",
+ "inputs": {
+  "folder": {
+   "type": "folder",
+   "required": true,
+   "label": "Folder with the notes"
+  },
+  "room": {
+   "type": "text",
+   "default": "main",
+   "label": "Board Room name"
+  }
+ },
+ "steps": [
+  {
+   "id": "read",
+   "kind": "read_files",
+   "path": "{{inputs.folder}}",
+   "max_chars": 20000
+  },
+  {
+   "id": "brief",
+   "kind": "llm",
+   "prompt": "Write a brief of at most 5 lines for a team about to discuss this: the goal, what is decided, what is open.\n\n{{read.out}}"
+  },
+  {
+   "id": "ok",
+   "kind": "approve",
+   "text": "Post this brief into the room?"
+  },
+  {
+   "id": "post",
+   "kind": "room_post",
+   "room": "{{inputs.room}}",
+   "text": "{{brief.out}}"
+  }
+ ]
+}

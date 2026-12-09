@@ -1,0 +1,45 @@
+/* Neuron / Cortex 2.10: the new look, the same as Local-Brain's (Panel\ui\h_shell.css). Only applies while <html> has class
+   lb-shell; "Classic look" at the bottom of the page list takes it off (kept per PC in this window's localStorage).
+   Same cards, graphs, readouts and buttons: only colours, shapes and fonts change. */
+html.lb-shell{
+  --bg:#000; --panel:#0B0A10; --panel2:#16141E; --line:#2A2836; --text:#E8E4F0; --dim:#B8B2C8;
+  --heat:#FF9900; --load:#99CCFF; --ok:#33CC66; --bad:#CC6666; --online:#CC99CC;
+  --lcars:"Bahnschrift SemiCondensed","Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --num:var(--lcars);
+}
+html.lb-shell body{background:#000}
+html.lb-shell h1,html.lb-shell h2,html.lb-shell h3{font-family:var(--lcars)}
+html.lb-shell section>h2,html.lb-shell section.pg h2:first-child{color:var(--heat);text-transform:uppercase;letter-spacing:.06em;display:flex;align-items:center;gap:12px}
+html.lb-shell section>h2::before,html.lb-shell section.pg h2:first-child::before{content:"";width:46px;height:14px;border-radius:7px 3px 3px 7px;background:var(--heat);flex:0 0 auto}
+
+/* the PC's strip: same cards, graphs and readouts */
+html.lb-shell #strip{background:#000;border-bottom:2px solid #111;gap:8px;padding:8px 10px}
+html.lb-shell #strip .unit{background:var(--panel);border-radius:12px}
+html.lb-shell #strip .unit .side{font-family:var(--lcars)}
+html.lb-shell .graph{border-radius:6px;background-color:#05040a}
+html.lb-shell .bar{background:#05040a}
+
+/* page list: colour chip + label, the current page filled with its colour */
+html.lb-shell nav{background:var(--panel);border-right:2px solid #111;padding:12px 12px 10px;gap:3px}
+html.lb-shell nav button[data-tab]{display:flex;align-items:center;gap:10px;background:none;border:0;border-radius:9px;margin:0;padding:6px 8px;color:var(--text);font:15px var(--lcars);letter-spacing:.02em;text-align:left}
+html.lb-shell nav button[data-tab]::before{content:"";flex:0 0 12px;height:12px;border-radius:4px;background:var(--lc,var(--heat));pointer-events:none}
+html.lb-shell nav button[data-tab]:hover{background:var(--panel2);filter:none}
+html.lb-shell nav button[data-tab][aria-current=page]{background:var(--lc,var(--heat));color:#000;font-weight:700}
+html.lb-shell nav button[data-tab][aria-current=page]::before{background:#000}
+#nLookSw{margin-top:auto;padding:10px 8px 2px;font-size:12px;color:var(--dim);border-top:2px solid var(--line)}
+#nLookSw a{color:var(--dim)}
+#nBrand{display:none}
+html.lb-shell #nBrand{display:flex;align-items:center;gap:10px;margin:0 0 10px;padding:0 2px}
+html.lb-shell #nBrand i{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#00E5FF,#FF2BD6);flex:0 0 30px}
+html.lb-shell #nBrand b{font:700 18px var(--lcars);letter-spacing:.08em;color:var(--heat);text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* pages: same content, new skin */
+html.lb-shell main{background:#000}
+html.lb-shell .card,html.lb-shell .cl,html.lb-shell .tk{background:var(--panel);border-color:var(--line);border-radius:14px}
+html.lb-shell .btn{border-radius:10px}
+html.lb-shell .btn[data-lc]{border-radius:12px}
+html.lb-shell input,html.lb-shell select,html.lb-shell textarea{border-radius:8px;background:#05040a}
+html.lb-shell .tabs button{border-radius:10px}
+html.lb-shell pre.out{background:#05040a;border-radius:10px}
+html.lb-shell #toast{background:var(--panel2);border-radius:12px}
+@media (max-width:900px){html.lb-shell nav button[data-tab]{flex:0 0 auto}#nBrand,#nLookSw{display:none!important}}

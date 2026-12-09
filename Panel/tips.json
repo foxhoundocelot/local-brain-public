@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "first": [
+  {"text": "Ask the chat AI something. It runs on your own card and nothing leaves the house.", "page": "chat", "button": "Open Chat"},
+  {"text": "Turn on the workflows you want: pictures, video, music, transcripts, reference books.", "page": "features", "button": "Open Features"},
+  {"text": "Add your other PCs as Neurons: run Setup.bat from the stick on each one and pick Neuron.", "page": "neurons", "button": "Open Neurons"},
+  {"text": "Make a picture from a description.", "page": "pictures", "button": "Open Pictures"},
+  {"text": "See which models fit your cards, and test how fast they are.", "page": "models", "button": "Open Models"},
+  {"text": "Pick where backups go and set the backup time.", "page": "services", "button": "Open Services"}
+ ],
+ "pages": {
+  "make": "Type what you want made; Local-Brain picks the right tool and PC.",
+  "queue": "Game assets in progress. Add a line to start one; each step shows here as it finishes.",
+  "chat": "Pick who answers on the right (on a narrow window: the row on top). Local means private; online services need Online mode.",
+  "pictures": "Pictures from a description. The first one takes longer while the model loads.",
+  "studio": "Video, music and sound effects, made on the PCs that have the right files.",
+  "cards": "Trading-card art and builds for the card game.",
+  "neurons": "Your other PCs. Accept a new one only when its pairing code matches the one on its own screen.",
+  "models": "Every model file on every PC, and new ones that would fit your cards.",
+  "agents": "Agents do multi-step jobs. Anything that changes something waits for your Allow.",
+  "services": "The programs Local-Brain runs for you. Start, stop and see their logs here.",
+  "library": "Your own libraries and the offline reference books. Search them by words or by meaning.",
+  "night": "Jobs for the chat AI to do while you sleep.",
+  "aitools": "Which AI answered what, and how each one scored.",
+  "usage": "What was sent where today, and what it cost (local work is free).",
+  "tokens": "How much Minerva wrote, hour by hour.",
+  "memory": "What the chat AI remembers about you. Edit or delete any line.",
+  "users": "Accounts for the people in your house. Each has its own chats and memory.",
+  "features": "Turn workflows on and off. Everything on this page is free to run.",
+  "paid": "Your own paid accounts. Nothing paid runs unless you add it here.",
+  "plugins": "Add-ons. A plugin has the same rights as Local-Brain: only install ones you trust.",
+  "about": "Version, licence and updates."
+ }
+}

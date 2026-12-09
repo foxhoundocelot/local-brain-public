@@ -1,0 +1,10 @@
+{
+ "about": "Pictures, video, music, sound effects and 3D shapes through ComfyUI portable (downloaded from github.com/comfyanonymous/ComfyUI). It starts on demand with no window; LM Studio is unloaded first so the card is free.",
+ "roles": [{
+  "role": "pictures", "engine": "comfyui", "port": 8188, "health": "/system_stats", "root_file": "%USERPROFILE%\\comfy-root.txt",
+  "start": ["{root}\\ComfyUI_windows_portable\\python_embeded\\python.exe", "-s", "ComfyUI\\main.py", "--windows-standalone-build", "--listen", "127.0.0.1", "--port", "8188", "--disable-auto-launch"],
+  "cwd": "{root}\\ComfyUI_windows_portable", "models": ["qwen-image-2512"],
+  "before_picture": [["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "unload", "--all"]], "idle_free_min": 3
+ }],
+ "hub_actions": ["restart_engine", "draw_picture"]
+}

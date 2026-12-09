@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "about": "What a PC can do, by its graphics card. Used by the installer's scan, the Features page and the Models page. It is data: add a model by editing this file. Rows marked estimate turn into measured numbers once the test harness has run on a PC of that kind (the harness results win over this table).",
+ "rule": "A model fits a card when its file size + 1.5 GB <= the card's memory.",
+ "checks": {
+  "min_ram_gb_for_comfyui": 16,
+  "min_free_disk_gb": 60,
+  "i2v_14b": {"ram_gb": 32, "pagefile_gb": 24}
+ },
+ "tiers": [
+  {"id": "cpu", "title": "No graphics card, or a weak built-in one", "vram_min": 0, "vram_max": 3.9, "arch": "x64",
+   "chat": "4B-class models (Gemma 4 E4B)", "jobs": ["chat", "bench", "storage", "reference"], "measured": "Shop laptop: 8.4 tok/s on a Radeon iGPU, 4.6 tok/s on the CPU"},
+  {"id": "arm", "title": "Snapdragon (ARM64) laptop", "vram_min": 0, "vram_max": 999, "arch": "arm64",
+   "chat": "4B to 8B models in LM Studio", "jobs": ["chat", "bench", "reference"], "measured": "Surface: runs both", "notes": "needs python-arm64.zip"},
+  {"id": "nv6", "title": "NVIDIA card with 6 GB", "vram_min": 5.5, "vram_max": 7.4, "arch": "x64",
+   "chat": "4B to 8B models", "jobs": ["chat", "pictures_slow", "music", "sfx", "small"], "measured": "MSI GE76: SFX 10 s, music 8 s; Qwen3 14B only 3 tok/s (too big)"},
+  {"id": "nv8", "title": "NVIDIA card with 8 GB", "vram_min": 7.5, "vram_max": 11.4, "arch": "x64",
+   "chat": "up to 8B, fast", "jobs": ["chat", "pictures", "video", "video_14b_ram", "music", "sfx", "shapes"], "measured": "AM5 RTX 5060: Gemma E4B 47.7 tok/s; a 3 s clip in 138 s; 14B clip in 194 s"},
+  {"id": "nv12", "title": "NVIDIA card with 12 GB", "vram_min": 11.5, "vram_max": 15.4, "arch": "x64",
+   "chat": "up to about 14B", "jobs": ["chat", "pictures", "video", "music", "sfx", "shapes"], "estimate": true},
+  {"id": "nv16", "title": "NVIDIA card with 16 GB", "vram_min": 15.5, "vram_max": 23.4, "arch": "x64",
+   "chat": "up to about 20B", "jobs": ["chat", "pictures", "video", "music", "sfx", "shapes"], "estimate": true},
+  {"id": "nv24", "title": "NVIDIA card with 24 GB or more", "vram_min": 23.5, "vram_max": 999, "arch": "x64",
+   "chat": "30B-class models (Q4)", "jobs": ["chat", "pictures_fast", "video", "music", "sfx", "shapes", "texture_bake"], "measured": "Dell P40: Qwen3-30B-A3B at 22.8 tok/s"}
+ ],
+ "jobs": {
+  "chat": {"title": "Local chat", "needs": {}},
+  "pictures": {"title": "Pictures (Qwen-Image)", "needs": {"engine": "comfyui", "vram_gb": 8, "ram_gb": 16}},
+  "pictures_slow": {"title": "Pictures, slow (Qwen-Image)", "needs": {"engine": "comfyui", "vram_gb": 6, "ram_gb": 16}},
+  "pictures_fast": {"title": "Pictures, fastest", "needs": {"engine": "comfyui", "vram_gb": 20, "ram_gb": 16}},
+  "video": {"title": "Video (Wan 2.2 5B)", "needs": {"engine": "comfyui", "vram_gb": 8, "files": ["wan2.2_ti2v_5B_fp16.safetensors", "wan2.2_vae.safetensors", "umt5_xxl_fp8_e4m3fn_scaled.safetensors"]}},
+  "video_14b_ram": {"title": "Video from a start picture (Wan 2.2 14B)", "needs": {"engine": "comfyui", "vram_gb": 8, "ram_gb": 32, "pagefile_gb": 24}},
+  "music": {"title": "Music (ACE-Step)", "needs": {"engine": "comfyui", "vram_gb": 6, "files": ["ace_step_1.5_turbo_aio.safetensors"]}},
+  "sfx": {"title": "Sound effects (Stable Audio Open)", "needs": {"engine": "comfyui", "vram_gb": 4, "files": ["stable-audio-open-1.0.safetensors", "t5_base.safetensors"]}},
+  "shapes": {"title": "3D shapes (Hunyuan3D)", "needs": {"engine": "comfyui", "vram_gb": 8}},
+  "texture_bake": {"title": "Texture bake", "needs": {"vram_gb": 20}},
+  "small": {"title": "Vision checker, meaning search, speech to text", "needs": {"vram_gb": 4}},
+  "bench": {"title": "Bench (shop tools: ports, flash backup)", "needs": {}},
+  "storage": {"title": "Storage (backups, finished assets, reference library)", "needs": {"disk_free_gb": 200}},
+  "reference": {"title": "Reference library server (Kiwix)", "needs": {"disk_free_gb": 20}}
+ }
+}

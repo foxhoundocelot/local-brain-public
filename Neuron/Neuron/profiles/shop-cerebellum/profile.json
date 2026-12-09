@@ -1,0 +1,61 @@
+{
+ "title": "Shop laptop (Ryzen 7) - Cerebellum, the shop portal; small chat model on the Radeon iGPU (Vulkan)",
+ "work_on_battery": false,
+ "pause_when": [],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--gpu",
+    "max",
+    "--yes",
+    "--context-length",
+    "8192"
+   ]
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model"
+ ],
+ "notes": "The shop PC, wired, about 100 ft from the access point. Mainly a portal to the cluster (Cerebellum). Gemma 4 E4B on the CPU so it can answer quick questions on its own; heavy work goes to the other PCs. Nov 13: runs on the Radeon iGPU through LM Studio Vulkan (--gpu max): 8.4 tok/s vs 4.6 on the CPU."
+}

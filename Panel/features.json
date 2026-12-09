@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "about": "Every free workflow Local-Brain has, as a toggle. Turning one on installs what it needs on the PC that will run it and runs its self-check; turning it off hides it and offers to free the disk space. Everything here is free to run. Edit this file to add a row.",
+ "features": [
+  {"id": "chat", "title": "Local chat", "what": "A private chat AI on your own cards. Nothing leaves the house.", "runs_on": "hub, or any Neuron with LM Studio",
+   "job": "chat", "pages": ["chat"], "gb": 5, "install": {"kind": "models_page", "note": "Pick a chat model on the Models page (the model watcher lists ones that fit your cards)."}, "check": "llama"},
+  {"id": "pictures", "title": "Pictures", "what": "Pictures from a description (Qwen-Image), drawn by ComfyUI on your biggest card or on a Neuron.", "runs_on": "hub pictures card, or Neurons with ComfyUI",
+   "job": "pictures", "pages": ["pictures"], "gb": 30, "install": {"kind": "script", "script": "Setup-ComfyUI.ps1", "note": "Installs ComfyUI and the Qwen-Image files."}, "check": "comfy"},
+  {"id": "video", "title": "Video", "what": "Short clips (1 to 5 s) from a description or a start picture (Wan 2.2).", "runs_on": "Neurons with an 8 GB card or more",
+   "job": "video", "pages": ["studio"], "gb": 20, "install": {"kind": "node_models", "files": [
+     {"file": "wan2.2_ti2v_5B_fp16.safetensors", "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "dir": "diffusion_models"},
+     {"file": "wan2.2_vae.safetensors", "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "dir": "vae"},
+     {"file": "umt5_xxl_fp8_e4m3fn_scaled.safetensors", "repo": "Comfy-Org/Wan_2.2_ComfyUI_Repackaged", "dir": "text_encoders"}]}, "licence": "Wan 2.2: Apache 2.0"},
+  {"id": "music", "title": "Music", "what": "Songs and instrumentals from style tags, with or without lyrics (ACE-Step).", "runs_on": "Neurons with a 6 GB card or more",
+   "job": "music", "pages": ["studio"], "gb": 10, "install": {"kind": "node_models", "files": [{"file": "ace_step_1.5_turbo_aio.safetensors", "dir": "checkpoints"}]}, "licence": "ACE-Step: Apache 2.0"},
+  {"id": "sfx", "title": "Sound effects", "what": "Sound effects up to 45 s (Stable Audio Open).", "runs_on": "Neurons with a 4 GB card or more",
+   "job": "sfx", "pages": ["studio"], "gb": 5, "install": {"kind": "node_models", "files": [{"file": "stable-audio-open-1.0.safetensors", "dir": "checkpoints"}, {"file": "t5_base.safetensors", "dir": "text_encoders"}],
+   "note": "Stable Audio Open needs you to accept its licence on Hugging Face first, then download it into ComfyUI\\models\\checkpoints on that PC."}, "licence": "Stable Audio Open: Stability AI Community Licence (free under USD 1 M revenue)"},
+  {"id": "transcripts", "title": "Transcripts", "what": "Speech to text for videos and recordings (whisper), searchable in chat.", "runs_on": "hub (small card, else the processor)",
+   "job": "small", "pages": [], "gb": 2, "install": {"kind": "call", "fn": "trans_install"}, "check": "whisper"},
+  {"id": "meaning", "title": "Meaning search", "what": "Finds library passages by meaning, not only by the same words (a small embedding model).", "runs_on": "hub (small card, else the processor)",
+   "job": "small", "pages": [], "gb": 1, "install": {"kind": "models_page", "note": "Download a Qwen3-Embedding .gguf into models\\embed (Models page)."}, "check": "embed"},
+  {"id": "reference", "title": "Reference library", "what": "Offline encyclopaedias, medical, repair and programming references for you and the AI (Kiwix).", "runs_on": "hub or the storage PC",
+   "job": "reference", "pages": [], "gb": 0, "install": {"kind": "refpacks", "note": "Pick the packs you want (none are ticked)."}, "check": "reference"},
+  {"id": "agents", "title": "Agents", "what": "Agents that split big jobs, run cluster jobs, take apart firmware and check each other. Every change waits for your Allow.", "runs_on": "hub",
+   "job": "chat", "pages": ["agents"], "gb": 0, "install": {"kind": "none"}},
+  {"id": "firmware", "title": "Firmware tools", "what": "Ghidra and the Firmware agent: identify and take apart firmware dumps from hardware you own.", "runs_on": "hub",
+   "job": "chat", "pages": [], "gb": 2, "install": {"kind": "script", "script": "Install-Ghidra-Java25.bat", "note": "Installs Java 25 and Ghidra (both free)."}, "check": "ghidra"},
+  {"id": "bench", "title": "Bench", "what": "Shop tools on a Neuron: what is plugged in (ports, programmers) and a read-only backup of a chip's flash before a repair.", "runs_on": "a Neuron with the Bench job",
+   "job": "bench", "pages": [], "gb": 0, "install": {"kind": "node_job", "note": "Tick Bench when you install Neuron on the bench PC. esptool installs there with: pip install esptool"}},
+  {"id": "assets", "title": "Game assets", "what": "The asset queue: concept picture, 3D shape, textures, game-ready model, cards and Unity buttons.", "runs_on": "hub pictures card, plus Neurons with ComfyUI",
+   "job": "shapes", "pages": ["queue", "cards"], "gb": 40, "install": {"kind": "script", "script": "Setup-ComfyUI.ps1", "note": "Needs ComfyUI with Qwen-Image and Hunyuan3D, and Blender."}, "check": "comfy"}
+ ]
+}

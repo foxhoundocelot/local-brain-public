@@ -1,0 +1,34 @@
+{
+  "kind": "test-hello",
+  "title": "Test: busy CPU for a while (proves Glia works)",
+  "about": "Harmless: hashes random data for the given seconds, then writes hello.txt (PC name, threads, hashes done). Use it to check a PC takes Glia jobs.",
+  "runner": "test-hello",
+  "needs": [],
+  "heat": "light",
+  "params": {
+    "seconds": {
+      "type": "int",
+      "min": 5,
+      "max": 900,
+      "default": 30,
+      "label": "Seconds per part"
+    },
+    "parts": {
+      "type": "int",
+      "min": 1,
+      "max": 20,
+      "default": 2,
+      "label": "Parts (one per PC)"
+    }
+  },
+  "split": {
+    "by": "count",
+    "param": "parts"
+  },
+  "inputs": {
+    "max_files": 0
+  },
+  "join": "none",
+  "timeout_min": 30,
+  "note": "Output: one folder per part with hello.txt and _job.log."
+}

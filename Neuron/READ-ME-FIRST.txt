@@ -1,0 +1,32 @@
+NEURON  -  Local-Brain nodes (USB stick)
+========================================
+
+Each PC has its own folder in  PCs\ . On that PC:
+ 1. Plug in the network cable if it has one (Wi-Fi works too, just slower).
+ 2. Open its folder in PCs\ and double-click  Setup.bat  (say Yes to admin).
+    It installs LM Studio, downloads that PC's models, starts LM Studio's server
+    on the home network, copies Neuron to C:\Neuron, makes a Desktop shortcut
+    and asks whether to start Neuron at sign-in.
+ 3. Neuron's window opens and finds Local-Brain on the Dell by itself.
+    The PC shows up on Local-Brain's Neurons page.
+
+  PCs\Surface (ARM-LAPTOP)   Gemma 4 E4B + Qwen3 8B on the CPU
+  PCs\MSI GE76 (gaming-laptop)  RTX 3060 6 GB: Gemma 4 E4B, Qwen3 8B, Qwen3 14B
+  PCs\AM5 media PC (RTX 5060)     RTX 5060 8 GB: Gemma 4 E4B, Qwen3 8B, Qwen3 14B
+  PCs\Robot Brain (m15 R1)     robot brain, RTX 2060 6 GB: Gemma 4 E4B, Qwen3 8B
+
+Already set up? Update-Neuron.bat (top of the stick) copies the newest Neuron
+to C:\Neuron and restarts it. No admin, LM Studio is not touched.
+
+Then on the Dell: Local-Brain > Neurons > "Test every node at once".
+
+If something fails: Neuron-Setup-Log.txt (top of the stick) and C:\Neuron\logs.
+LM Studio's first start: click through its welcome screens; setup waits.
+NEURON-SPEC.md = the design. Local-Brain's guide (Panel\GUIDE.md, sections 13
+and 14) explains Neurons, profiles and phone access.
+
+PC away from home (off-site)? After Neuron-Setup.bat, double-click Neuron-Tailscale.bat (it installs
+Tailscale, signs in with the same account as the hub, opens the AI port to Tailscale addresses only).
+
+Someone else's PC (your brother's)? Don't use the stick: on the Dell double-click Make-LocalBrain-Setup.bat and send them
+C:\LocalAI\Neuron-Installer\LocalBrain-Setup.exe + LocalBrain-Setup-HowTo.txt. One file, no questions, home or away.

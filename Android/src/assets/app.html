@@ -1,0 +1,1532 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Local-Brain</title>
+<style>
+:root{--bg:#141c26;--panel:#1c2733;--panel2:#243241;--line:#33465a;--text:#e8eef4;--dim:#9db0c2;--heat:#f2b441;--load:#56c4c9;--ok:#5fcf8c;--bad:#ef5d52;--online:#b79bf0}
+*{box-sizing:border-box} html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.45 system-ui,sans-serif}
+button,input,textarea,select{font:inherit;color:inherit}
+header{display:flex;align-items:center;gap:10px;padding:12px 14px;background:#0f161e;border-bottom:1px solid var(--line)}
+header b{font-size:18px} header .st{margin-left:auto;font-size:13px;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--dim);display:inline-block;margin-right:6px} .dot.ok{background:var(--ok)} .dot.bad{background:var(--bad)}
+main{padding:12px 14px 90px} .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
+h2{font-size:19px;margin:4px 0 10px} h3{font-size:16px;margin:0 0 8px} .dim{color:var(--dim)} .small{font-size:13px}
+input,textarea,select{width:100%;background:#0f161e;border:1px solid var(--line);border-radius:8px;padding:10px;margin:4px 0 10px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:10px 14px} .btn.go{background:var(--heat);color:#10161d;border-color:var(--heat);font-weight:600}
+.row{display:flex;gap:8px;align-items:center} .row>*{flex:1}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0f161e;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;background:none;border:0;padding:12px 4px;color:var(--dim);font-size:14px} nav button.on{color:var(--heat);font-weight:600}
+.code{font-size:30px;letter-spacing:5px;text-align:center;font-weight:700;text-transform:uppercase}
+.msg{padding:9px 11px;border-radius:10px;margin:6px 0;white-space:pre-wrap;word-wrap:break-word} .msg.u{background:var(--panel2);margin-left:40px} .msg.a{background:var(--panel);border:1px solid var(--line);margin-right:20px}
+.msg .meta{color:var(--dim);font-size:12px}
+.msg .who{color:var(--lc,#99ccff);font-size:12px;font-weight:600;display:block} .rnote{color:var(--dim);font-size:12px;margin:4px 0;text-align:center}
+.seat{display:inline-block;border:1px solid var(--line);border-radius:12px;padding:4px 9px;margin:0 6px 6px 0;font-size:13px;color:var(--dim)} .seat.on{border-color:#99ccff;color:#99ccff} .seat.tick{background:#99ccff;color:#10161d;border-color:#99ccff;font-weight:600} .seat.off{opacity:.5}
+.mpic{display:block;max-width:100%;border-radius:8px;margin:6px 0;min-height:40px;background:#0f161e} .mpic.err{min-height:0;color:var(--dim);font-size:12px}
+.job{display:flex;justify-content:space-between;gap:8px;padding:5px 0;font-size:13px} .job .bar{height:4px;background:#22303e;border-radius:2px;margin-top:3px} .job .bar i{display:block;height:100%;background:#ffcc66;border-radius:2px}
+.badge{display:inline-block;padding:1px 7px;border-radius:9px;font-size:11px;background:#cc99cc;color:#111;margin-left:6px} .badge.hot{background:#ff7766} .badge.rest{background:#99ccff}
+.tile{display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)} .tile:first-child{border-top:0}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px} .grid img{width:100%;border-radius:8px;background:#0f161e}
+.err{color:var(--bad)} [hidden]{display:none!important}
+#shade{position:fixed;inset:0;background:rgba(5,9,14,.78);z-index:50;display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:6vh 12px}
+#shade .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:100%;max-width:520px;padding:16px}
+#shade h2{margin:0 0 6px} #shade ol{padding-left:22px;margin:8px 0} #shade li{margin:8px 0}
+.why{background:#3a1f22;color:#ffb4ac;border-radius:8px;padding:9px 11px;margin:8px 0;font-size:14px} .okmsg{background:#1d3a2a;color:#9be7b8;border-radius:8px;padding:9px 11px;margin:8px 0;font-size:14px}
+.step{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line)} .step:first-child{border-top:0}
+.mark{flex:0 0 26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:#2b3a4a;color:var(--dim)}
+.step.done .mark{background:#2f7a4f;color:#fff} .step.next .mark{background:var(--heat);color:#10161d} .step.skipped .t{color:var(--dim);text-decoration:line-through}
+.t{font-weight:600} .tag{font-size:11px;border:1px solid var(--line);border-radius:10px;padding:1px 7px;margin-left:6px;color:var(--dim);font-weight:400}
+#chatBox{display:flex;gap:8px;position:fixed;left:0;right:0;bottom:58px;padding:8px 14px;background:var(--bg);border-top:1px solid var(--line)} #chatBox textarea{margin:0;height:46px;resize:none}
+/* LCARS colours, the same palette as the hub: each button, tab and card gets one, picked from its label */
+header{border-left:16px solid #ff9900;border-radius:0 0 0 18px;position:relative} header b{color:#ff9900;letter-spacing:1px;text-transform:uppercase}
+header::after{content:"";position:absolute;left:-16px;right:0;bottom:-5px;height:5px;background:linear-gradient(90deg,#ff9900 0 30%,#cc99cc 30% 55%,#99ccff 55% 75%,#ffcc66 75%)}
+nav{border-top:0;gap:4px;padding:6px 6px calc(6px + env(safe-area-inset-bottom))} nav button{border-radius:14px;border:1px solid var(--lc,#33465a);color:var(--lc,var(--dim));font-weight:600;padding:10px 1px;font-size:12.5px;min-width:0}
+nav button.on{background:var(--lc,var(--heat));color:#10161d}
+.btn[data-lc]{background:none;border-color:var(--lc);color:var(--lc);font-weight:600} .btn[data-lc]:active{background:var(--lc);color:#10161d}
+.card{border-left:6px solid var(--lc,var(--line));border-radius:4px 12px 12px 4px} h2{color:#ff9900;text-transform:uppercase;letter-spacing:1px;font-size:18px} .card h3{color:var(--lc,var(--text))}
+.step .mark{border-radius:6px 50% 50% 6px} .t{letter-spacing:.2px}
+#shade .box{border-left:12px solid #cc99cc;border-radius:4px 14px 14px 4px} #shade h2{color:#cc99cc}
+.tile{border-top-color:#2a3a4c} .dot.ok{background:#99ccff} .code{color:#ffcc66}
+/* 2.7.11: a status panel on a big landscape screen lays out like the hub: cards side by side */
+body.wide{font-size:17px} body.wide main{padding:14px 22px 80px}
+body.wide #sensWrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:14px;align-items:start}
+body.wide #sensWrap>h2{grid-column:1/-1;margin:0} body.wide #sensWrap>.card{margin:0} .card:empty{display:none}
+body.wide .graphs{grid-template-columns:repeat(auto-fit,minmax(220px,1fr))!important}
+body.wide .grid{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+body.wide nav{left:auto;right:12px;bottom:10px;width:520px;border-radius:14px}
+/* 2.7.12: the kiosk dashboard: every Neuron in its own tile, all on one landscape screen, no scrolling. Sizes in em: the app scales --f until it fits */
+body.dash header,body.dash #panelBar:not(.off){display:none!important} body.dash #panelBar.off{position:fixed;left:8px;right:8px;top:8px;z-index:60;font-size:20px;padding:14px 18px} body.dash main{padding:0;height:100vh;overflow:hidden} body.dash nav{display:none!important} body.dash.navon nav{display:flex!important}
+#dash{height:100vh;display:flex;flex-direction:column;font-size:var(--f,13px);line-height:1.22;padding:.45em .6em;gap:.45em;overflow:hidden;font-variant-numeric:tabular-nums}
+#dTop{display:flex;align-items:center;gap:1em;border-left:1.1em solid #ff9900;background:#0f161e;border-radius:0 0 0 1em;padding:.3em .8em;flex:0 0 auto}
+#dTop .ttl{color:#ff9900;font-weight:700;letter-spacing:1px;font-size:1.4em;text-transform:uppercase;white-space:nowrap}
+#dConn{white-space:nowrap;font-weight:700} #dConn.ok{color:#5fcf8c} #dConn.bad{color:#ff7766}
+#dSum{flex:1;display:flex;flex-wrap:wrap;gap:.2em 1em;color:var(--dim)} #dSum b{color:var(--text)} #dSum .pwr b{color:#ffcc66;font-size:1.15em} #dSum .tok{color:#cc99cc} #dSum .agy{color:#99ccff} #dSum .agy .agG{color:#33ff66} #dSum .agy .agA{color:#ffcc66} #dSum .agy .agR{color:#ff3344} #dSum .sav{color:#33ff66;font-weight:800}
+#dClock{text-align:right;line-height:1.05;white-space:nowrap} #dClock .tm{font-size:2.1em;font-weight:700;color:#ffcc66} #dClock .dt{color:var(--dim)}
+#dBody{flex:1 1 0;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) 24%;gap:.5em}
+#dPcs{display:grid;column-gap:.45em;row-gap:0;align-content:start;grid-auto-rows:2px;grid-auto-flow:row dense;min-height:0;overflow:hidden}
+#dPcs > .pc{margin-bottom:.45em;align-self:start}  /* 2.7.38: packed like bricks: a short tile no longer reserves a tall row (dPack) */
+#dash .pc{background:var(--panel);border:1px solid var(--line);border-left:.45em solid var(--lc,#99ccff);border-radius:3px 8px 8px 3px;padding:.35em .5em;min-width:0;overflow:hidden}
+#dash .pc.drv{grid-column:1/-1}
+/* Dec 8 (Owner: "a ton of dead space"): Saved + AI usage are half tiles side by side in one row */
+#dash .pc2{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.45em;margin-bottom:.45em;align-self:start;min-width:0;overflow:hidden}
+#dash .pc2 > .pc{margin:0} #dash .pc2 > .pc:only-child{grid-column:1/-1}
+#dash .pc2 .sav .sw{grid-template-columns:auto minmax(0,1fr) auto;gap:.3em 1.2em}
+#dash .pc2 .sav .sw > :nth-child(1){grid-column:1;grid-row:1} #dash .pc2 .sav .sw > :nth-child(2){grid-column:1;grid-row:2;display:grid;grid-template-columns:auto auto;gap:0 .6em;align-items:baseline}
+#dash .pc2 .sav .sw > .br{grid-column:2;grid-row:1/3;justify-self:center} #dash .pc2 .sav .sw > .sp{grid-column:3;grid-row:1/3} #dash .pc2 .sav .sw > .gap{display:none}
+#dash .pc2 .use .ul{gap:.4em .9em} #dash .pc2 .use .grp{gap:.5em} #dash .pc2 .use .dn{width:6.9em} #dash .pc2 .use .pie{width:4.8em;height:4.8em} #dash .pc2 .use .dl{font-size:.92em}
+#dash .sav{--lc:#33dd66} #dash .sav .sw{display:grid;grid-template-columns:auto auto auto 1fr auto;gap:.2em 1.6em;align-items:start}
+#dash .sav .big{font-size:3em;font-weight:800;color:#33dd66;line-height:1} #dash .sav .mid{font-size:1.7em;font-weight:800;color:#33dd66;line-height:1.1}
+#dash .sav .cap{font-size:.8em;color:var(--dim)} #dash .sav .br{display:grid;grid-template-columns:auto auto auto;gap:0 .9em;font-size:.9em;white-space:nowrap}
+#dash .sav .br b{color:var(--text)} #dash .sav .br .m{color:#33dd66;font-weight:700;text-align:right} #dash .sav .br .m.neg{color:#ff7766}
+#dash .sav .sp{display:grid;grid-template-columns:auto auto;gap:0 .6em;font-size:.9em;white-space:nowrap} #dash .sav .sp b{color:var(--text);font-size:1.25em}
+#dash .use .ul{display:flex;flex-wrap:wrap;gap:.6em 1.6em;align-items:flex-start} #dash .use .grp{display:flex;gap:1em;align-items:flex-start}
+#dash .use .gt{writing-mode:vertical-rl;transform:rotate(180deg);color:var(--gc);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:.85em;align-self:center}
+#dash .use .dn{display:flex;flex-direction:column;align-items:center;width:8.2em}
+#dash .use .pie{width:6.2em;height:6.2em;border-radius:50%;background:conic-gradient(var(--pc) calc(var(--p) * 1%),#26313d 0);display:grid;place-items:center;box-shadow:0 0 0 2px #10161d inset}
+#dash .use .pie b{width:68%;height:68%;border-radius:50%;background:var(--panel);display:grid;place-items:center;align-content:center;font-size:1.55em;line-height:1;color:var(--pc)}
+#dash .use .pie b small{font-size:.42em;color:var(--dim);font-weight:600;margin-top:.15em}
+#dash .use .dl{margin-top:.25em;font-weight:700;color:var(--text);text-align:center;line-height:1.1} #dash .use .dr2{font-size:.8em;color:var(--dim);text-align:center;line-height:1.15}
+#dash .use .off .pie{opacity:.35} #dash .use .msg{color:var(--dim);font-size:.9em;align-self:center;max-width:14em} #dash .drl{display:grid;grid-template-columns:repeat(auto-fill,minmax(21em,1fr));gap:.15em .9em}
+#dash .dr{display:grid;grid-template-columns:2.1em 1fr auto;grid-template-rows:auto auto;column-gap:.4em;align-items:center;min-width:0}
+#dash .dr svg{grid-row:1/3;width:2.1em;height:1.5em} #dash .dr .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .dr .tg{font-size:.78em;padding:0 .45em;border-radius:.6em;background:var(--lc);color:#10161d;font-weight:700;white-space:nowrap}
+#dash .dr .bar{grid-column:2/4;display:flex;align-items:center;gap:.45em} #dash .dr .bar i{flex:1;height:.55em;background:#2a3542;border:1px solid #4a5a6a;position:relative}
+#dash .dr .bar i b{position:absolute;inset:0 auto 0 0;background:#26a0da} #dash .dr.low .bar i b{background:#da2626}
+#dash .dr .bar span{font-size:.85em;white-space:nowrap;color:var(--dim)} #dash .dr.pin .nm b{color:#ffcc66}
+#dash .pc.off{opacity:.45} #dash .pc h4{margin:0 0 .2em;color:var(--lc,var(--text));font-size:1.05em;text-transform:uppercase;letter-spacing:.5px}
+#dash .hd{display:flex;align-items:baseline;gap:.5em;white-space:nowrap} #dash .hd b{font-size:1.15em;color:var(--lc)} #dash .hd .r{margin-left:auto} #dash .dot{width:.65em;height:.65em}
+#dash .sub{font-size:.88em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:.15em}
+#dash .kv{display:grid;grid-template-columns:minmax(2.5em,max-content) minmax(3em,1fr) max-content;gap:.1em .5em;align-items:center}
+#dash .kv>span:nth-child(3n+1){color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:9em}
+#dash .mb{display:block;height:.55em;background:#22303e;border-radius:2px;overflow:hidden;min-width:2em} #dash .mb i{display:block;height:100%}
+#dash table.g{width:100%;border-collapse:collapse;margin-top:.2em} #dash table.g td,#dash table.g th{padding:.04em .35em .04em 0;white-space:nowrap} #dash table.g th{color:var(--dim);font-weight:400;text-align:left;font-size:.85em}
+#dash table.g td.nm{max-width:8em;overflow:hidden;text-overflow:ellipsis} #dash table.g td.bc{width:30%}
+#dash canvas{width:100%;height:2.4em;display:block;margin-top:.25em;border-radius:3px}
+#dash .dk{display:flex;flex-wrap:wrap;gap:.05em .7em;font-size:.86em;color:var(--dim);margin-top:.15em}
+#dash .job{font-size:.92em;padding:.1em 0;gap:.4em} #dash .job .bar{height:.3em} #dash .badge{font-size:.8em;padding:0 .5em}
+#dash .hold{color:#ffcc66;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #dash table.g td.nm{max-width:16em}
+#dash .tHot{color:#ff7766;font-weight:700} #dash .tWarm{color:#ffcc66}
+#dSide{display:flex;flex-direction:column;gap:.45em;min-height:0;overflow:hidden} #dSide .pc{flex:0 0 auto} #dSide .grow{flex:1 1 0;min-height:0}
+#dash .ln{display:flex;justify-content:space-between;gap:.5em;padding:.08em 0;border-top:1px solid #2a3a4c;white-space:nowrap} #dash .ln>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}
+#dash .sv{display:grid;grid-template-columns:1fr 1fr;gap:.05em .6em;font-size:.9em} #dash .sv span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .ast{display:flex;gap:.5em;align-items:center} #dash .ast img,#dash .ast .ph{width:5.5em;height:5.5em;flex:0 0 5.5em;border-radius:6px;background:#0f161e;object-fit:contain}
+#dash .ast .bar{height:.45em;background:#22303e;border-radius:2px;margin-top:.25em} #dash .ast .bar i{display:block;height:100%;background:#ffcc66;border-radius:2px}
+#dash .wxNow{display:flex;align-items:center;gap:.5em;margin-bottom:.2em} #dash .wxNow .ic{font-size:2.2em}
+#dash .wi{display:inline-flex;align-items:center;justify-content:center;width:1.7em;height:1.35em;border-radius:.7em .25em .25em .7em;background:var(--wc,#33465a);font-size:.95em;line-height:1}
+#dash .wxA{background:var(--ac);color:#10161d;font-weight:700;border-radius:.8em .3em .3em .8em;padding:.1em .6em;margin:.1em 0 .25em}
+#dash .wd{display:grid;grid-template-columns:2.6em 1.9em 1fr auto auto;gap:.1em .4em;align-items:center;padding:.06em 0;border-top:1px solid #2a3a4c;white-space:nowrap}
+#dash .wd .hi{color:#ffcc66;font-weight:700} #dash .wd .lo{color:#99ccff}
+#dShip .shipName{color:#ff9900;font-weight:700;letter-spacing:.15em;font-size:1.25em;white-space:nowrap;line-height:4em} #dShip{height:4em;margin:-.2em 0;flex:0 0 auto} #dShip svg,#dShip img{height:100%;display:block} #dShip img{max-width:30em;object-fit:contain}
+#dGpu{display:flex;gap:.45em;flex:0 0 auto;min-width:0}
+#dGpu .gu{flex:1 1 0;min-width:0;background:var(--panel);border:1px solid var(--uc,var(--line));border-left:.45em solid var(--uc,var(--line));border-radius:3px 8px 8px 3px;padding:.3em .6em .45em;display:grid;grid-template-columns:auto 1fr;column-gap:.5em;align-items:center}
+#dGpu .gu .nm{grid-column:1/3;color:var(--uc);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.05em;margin-bottom:.1em}
+#dGpu .gu .tp{font-size:3em;font-weight:700;line-height:.95;color:var(--uc);font-family:system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;letter-spacing:-.02em} #dGpu .gu .tp small{font-size:.32em;color:var(--dim);font-weight:600;letter-spacing:0;display:block;text-align:center}
+#dGpu .gu .sd{min-width:0;font-size:.95em;line-height:1.3;white-space:nowrap;overflow:hidden} #dGpu .gu .sd b{color:var(--text)}
+#dGpu .gu .tg{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:0 .4em;border-radius:.6em;background:var(--uc);color:#10161d;font-weight:700}
+#dGpu .gu.warm .tp{color:#ffcc66} #dGpu .gu.hot{border-color:#ff3344;box-shadow:0 0 0 1px #ff3344 inset} #dGpu .gu.hot .tp{color:#ff3344} #dGpu .gu.off{opacity:.4}
+/* 2.7.35 red alert: a critical warning (part at its critical temperature, or the hub lost) flashes the whole panel LCARS red */
+@keyframes redAlert{0%,100%{box-shadow:inset 0 0 0 .6em #ff2233,inset 0 0 6em #ff223388;background-color:#2a0508}50%{box-shadow:inset 0 0 0 .6em #550a10,inset 0 0 1em #ff223322;background-color:#10161d}}
+body.redalert{animation:redAlert 1s steps(2,jump-none) infinite}
+body.redalert #dTop{border-left-color:#ff2233} body.redalert #dTop .ttl{color:#ff2233}
+#dash .raBar{background:#ff2233;color:#fff;font-weight:800;letter-spacing:.12em;text-transform:uppercase;border-radius:.9em .3em .3em .9em;padding:.25em .8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:1.25em;animation:redAlert 1s steps(2,jump-none) infinite}
+#dash .pk{display:grid;grid-template-columns:1fr auto;column-gap:.5em} #dash .pk .it{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .pk .st{font-weight:700;white-space:nowrap} #dash .pk .st.ofd{color:#ff9900} #dash .pk .st.dlv{color:#33ff66} #dash .pk .nu{grid-column:1/3;font-size:.8em;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .warnBar{background:#ff7766;color:#10161d;font-weight:700;border-radius:.9em .3em .3em .9em;padding:.2em .8em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#dash .lg i{display:inline-block;width:1em;height:.25em;vertical-align:middle;margin:0 .25em 0 .6em}
+#dWeek{flex:0 0 auto;font-size:min(2.4vh,1.25vw);display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.45em}   /* 2.7.32: 7 square day boxes */
+#dWeek .wk{height:19vh;background:var(--panel);border:1px solid var(--line);border-top:.45em solid var(--lc,#66cccc);border-radius:8px 8px 3px 3px;padding:.3em .45em;overflow:hidden;display:flex;flex-direction:column;gap:.12em;min-width:0}
+#dWeek .wk.today{--lc:#ff9900;box-shadow:0 0 0 1px #ff9900 inset}
+#dWeek .wh{display:flex;justify-content:space-between;align-items:baseline;white-space:nowrap} #dWeek .wh b{color:var(--lc);text-transform:uppercase;letter-spacing:.5px}
+#dWeek .ww{display:flex;align-items:center;gap:.35em;white-space:nowrap} #dWeek .ww .hi{color:#ffcc66;font-weight:700} #dWeek .ww .lo{color:#99ccff}
+#dWeek .wj{border-radius:.7em .25em .25em .7em;padding:.05em .5em;font-weight:700;line-height:1.1}
+#dWeek .wj.on{background:#ff9900;color:#10161d} #dWeek .wj.off{background:#22303e;color:var(--dim)}
+#dWeek .we{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.92em} #dWeek .we i{display:inline-block;width:.5em;height:.5em;border-radius:50%;margin-right:.3em;vertical-align:middle}
+#dash{filter:brightness(1.25)}  /* 2.7.25 +10%, 2.7.27 +15% more: Owner wanted the board brighter */
+body.night #dash{filter:brightness(.5) sepia(.35) hue-rotate(-25deg) saturate(1.3)}
+</style>
+</head>
+<body>
+<header><b>Local-Brain</b><span class="st" id="hdr"><span class="dot"></span>not paired</span></header>
+<main id="main"></main>
+<nav id="nav" hidden>
+  <button data-t="chat">Chat</button><button data-t="room">Room</button><button data-t="shifts">Shifts</button><button data-t="status">Cluster</button><button data-t="queue">Queue</button><button data-t="assets">Assets</button><button data-t="settings">Settings</button>
+</nav>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const CB = {}; let seq = 0;
+window.lbReply = (id, r) => { const f = CB[id]; delete CB[id]; if (f) f(r); };
+const call = (fn, ...a) => new Promise(res => { const id = 'c' + (++seq); CB[id] = res; window.LB[fn](...a, id); });
+const req = (op, args, away) => call('request', op, JSON.stringify(args || {}), away ? '1' : '');
+let S = JSON.parse(LB.settings()), tab = 'chat', chat = [];
+try { chat = JSON.parse(localStorage.getItem('chat') || '[]'); } catch (e) { chat = []; }
+function hdr(ok, txt) { $('hdr').innerHTML = `<span class="dot ${ok === true ? 'ok' : ok === false ? 'bad' : ''}"></span>${esc(txt)}`; }
+window.goBack = () => { if ($('shade')) { $('shade').remove(); return true; } if (S.kiosk || S.view_only) return true; if (tab !== 'chat' && S.paired && !$('setupList')) { show('chat'); return true; } return false; };
+
+// ---------------------------------------------------------------- the "Your turn" window (same idea as on the hub)
+function popup(o) {
+  const sh = document.createElement('div'); sh.id = 'shade';
+  sh.innerHTML = `<div class="box"><h2>Your turn: ${esc(o.title)}</h2><ol>${o.steps.map(x => `<li>${x}</li>`).join('')}</ol><div>${o.extra || ''}</div>
+    ${o.note ? `<div class="small dim">${o.note}</div>` : ''}<div class="msg2"></div>
+    <div class="row" style="margin-top:10px"><button class="btn go" id="pRdy" style="flex:2;font-size:18px">${esc(o.readyText || 'Ready')}</button><button class="btn" id="pLater">${esc(o.laterText || 'Not now')}</button></div></div>`;
+  document.body.appendChild(sh);
+  const close = () => sh.remove();
+  sh.querySelector('#pLater').onclick = () => { close(); if (o.onLater) o.onLater(); };
+  if (o.wire) o.wire(sh);
+  sh.querySelector('#pRdy').onclick = async () => {
+    const b = sh.querySelector('#pRdy'), m = sh.querySelector('.msg2'); b.disabled = true; b.textContent = 'Checking...'; m.innerHTML = '';
+    let r; try { r = await o.check(); } catch (e) { r = {ok: false, why: e.message}; }
+    b.disabled = false; b.textContent = o.readyText || 'Ready';
+    if (r && r.ok) { m.innerHTML = '<div class="okmsg">Done.</div>'; setTimeout(() => { close(); if (o.onDone) o.onDone(); }, 500); }
+    else m.innerHTML = `<div class="why">${esc((r && r.why) || 'Not done yet.')}</div>`;
+  };
+  return sh;
+}
+
+// ---------------------------------------------------------------- first-run walk-through
+let SET = {};
+const saveSet = () => LB.setSetup(JSON.stringify(SET));
+function link() { const l = LB.takeLink(); if (!l) return null; try { const u = new URL(l.replace('localbrain://', 'https://x/')); return {c: u.searchParams.get('c') || '', h: (u.searchParams.get('h') || '').split(',').filter(Boolean), p: +u.searchParams.get('p') || 8193, n: u.searchParams.get('n') || '', k: u.searchParams.get('k') === '1'}; } catch (e) { return null; } }
+// Dec 6 (2.7.8): status panel (kiosk) - a wall screen that only shows status. No screen lock; the hub makes it view-only.
+const kioskWanted = () => !!(S.kiosk || (S.setup || {}).kiosk === 1 || SET.kiosk === 1 || (LINK && LINK.k));
+function setKiosk(on) { S = JSON.parse(LB.settings()); SET = S.setup || {}; if (on) { SET.kiosk = 1; SET.lock = 'done'; } else { delete SET.kiosk; delete SET.lock; } saveSet(); S = JSON.parse(LB.settings()); }
+let LINK = null;
+window.lbLink = () => { LINK = link(); if (!LINK) return;
+  S = JSON.parse(LB.settings());           // 2.7.9: a status-panel QR on a device paired as a phone: offer to start over as a panel
+  if (LINK.k && S.paired && !(S.kiosk || S.view_only)) { if (!confirm('This device is paired as a PHONE. Forget that pairing and pair it as a view-only STATUS PANEL (no PIN)?')) { LINK = null; return; } startOverPanel(false); }
+  setupScreen(); };
+function startOverPanel(draw) { LB.forget(); try { localStorage.removeItem('panelPage'); } catch (e) {} setKiosk(true); if (draw !== false) setupScreen(); }
+window.lbResume = () => { S = JSON.parse(LB.settings()); if ($('setupList')) drawSetup(); };
+function setupSteps() {
+  S = JSON.parse(LB.settings()); SET = S.setup || {};
+  const st = [
+    kioskWanted() && !S.paired ? {id: 'lock', title: 'Status panel: no screen lock', say: 'This device is set up as a view-only status panel. Pair it with a "status panel" code from the hub. A phone after all? Tap Start.', ok: SET.lock === 'done'}
+      : kioskWanted() ? {id: 'lock', title: 'Status panel: no screen lock', say: 'View-only status panel.', ok: true}
+      : {id: 'lock', title: 'Screen lock on this phone', say: 'The phone\'s key only works after your fingerprint or PIN, so the phone needs a screen lock. (A wall screen that only shows status? It can skip this: see inside.)', ok: S.secure},
+    {id: 'pair', title: 'Pair with your hub', say: 'On your home Wi-Fi. Use the QR code on the hub, or the code it shows.', ok: S.paired},
+    {id: 'compare', title: 'Check the hub\'s code', say: 'Proves you paired with YOUR hub.', ok: S.paired && SET.compare === 'done'},
+    kioskWanted() ? {id: 'unlock', title: 'Connect to the hub', say: 'The first real connection. No PIN or fingerprint: a status panel just connects.', ok: S.paired && SET.unlock === 'done'}
+      : {id: 'unlock', title: 'Unlock with your fingerprint or PIN', say: S.paired && !S.secure ? 'This device has no screen lock, so its phone key can not work. Open this step to start over as a status panel.' : 'The first real connection. Proves the lock works.', ok: S.paired && SET.unlock === 'done'},
+    {id: 'tailscale', title: 'Tailscale on this phone', say: 'Free. Lets the app reach your hub from anywhere.', optional: true, ok: S.tailscale && S.vpn},
+    {id: 'phoneai', title: 'Phone AI for no-signal places', say: 'A small model on this phone (1 to 3 GB download, best on Wi-Fi).', optional: true, ok: !!pmFile()},
+    {id: 'away', title: 'Test from outside', say: 'Wi-Fi off, mobile data on: the app should still reach the hub.', optional: true, ok: SET.away === 'done'},
+  ];
+  for (const x of st) x.state = x.ok ? 'done' : SET[x.id] === 'skipped' ? 'skipped' : 'todo';
+  if (kioskWanted()) return st.filter(x => x.id === 'pair').map(x => Object.assign(x, {say: 'On the hub: Neurons > Phone app > Set up phone access > Add a status panel (view only). Scan its QR code, or type its code here. No PIN or fingerprint.'}));
+  return st;
+}
+function modeScreen() {                    // 2.7.10: a fresh install asks this first, so a status panel never meets a PIN step
+  $('nav').hidden = true;
+  $('main').innerHTML = `<h2>Set up Local-Brain</h2><div class="card"><h3>What is this device?</h3>
+    <button class="btn go" id="mPanel" style="width:100%;font-size:18px;margin-top:8px">Status panel (wall screen, view only, no PIN)</button>
+    <button class="btn" id="mPhone" style="width:100%;font-size:18px;margin-top:10px">My phone (full app, fingerprint or PIN)</button></div>`;
+  $('mPanel').onclick = () => { setKiosk(true); setupScreen(); };
+  $('mPhone').onclick = () => { setKiosk(false); SET.mode = 'phone'; saveSet(); setupScreen(); };
+}
+function setupScreen() { S = JSON.parse(LB.settings()); SET = S.setup || {}; if (!S.paired && !kioskWanted() && SET.mode !== 'phone') return modeScreen(); $('nav').hidden = true; $('main').innerHTML = `<h2>Set up Local-Brain</h2><div class="card small">A few steps, once. Steps that are yours open a window that says what to do; press <b>Ready</b> when done.</div><div class="card" id="setupList"></div>`; drawSetup(); }
+function drawSetup() {
+  const st = setupSteps(), next = (st.find(x => x.state === 'todo') || {}).id;
+  const must = st.filter(x => !x.optional).every(x => x.state === 'done');
+  $('setupList').innerHTML = st.map((x, i) => `<div class="step ${x.state === 'done' ? 'done' : x.state === 'skipped' ? 'skipped' : x.id === next ? 'next' : ''}">
+    <div class="mark">${x.state === 'done' ? '&#10003;' : x.state === 'skipped' ? '&ndash;' : i + 1}</div><div style="flex:1"><div class="t">${esc(x.title)}${x.optional ? '<span class="tag">optional</span>' : ''}</div>
+    <div class="small dim">${esc(x.say)}</div>${x.state !== 'done' ? `<div class="row" style="margin-top:6px">${x.state === 'skipped' ? `<button class="btn" data-un="${x.id}">Do it after all</button>` : `<button class="btn ${x.id === next ? 'go' : ''}" data-go="${x.id}">${x.id === next ? 'Start' : 'Do this'}</button>${x.optional ? `<button class="btn" data-sk="${x.id}">Skip</button>` : ''}`}</div>` : ''}</div></div>`).join('')
+    + (must ? `<button class="btn go" id="toApp" style="width:100%;margin-top:12px">${st.every(x => x.state !== 'todo') ? 'All set: open Local-Brain' : 'Open Local-Brain (finish the rest later in Settings)'}</button>` : '');
+  $('setupList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => doStep(b.dataset.go));
+  $('setupList').querySelectorAll('[data-sk]').forEach(b => b.onclick = () => { SET[b.dataset.sk] = 'skipped'; saveSet(); drawSetup(); });
+  $('setupList').querySelectorAll('[data-un]').forEach(b => b.onclick = () => { delete SET[b.dataset.un]; saveSet(); drawSetup(); });
+  if ($('toApp')) $('toApp').onclick = () => start();
+  if (next === 'pair' && LINK) doStep('pair');
+}
+async function doStep(id) {
+  const again = () => drawSetup();
+  if (id === 'lock' && kioskWanted()) return popup({title: 'status panel or phone?', steps: ['<b>Status panel</b>: a wall screen that only shows status. No screen lock; it can not change anything.', '<b>Phone</b>: the full app, behind your fingerprint or PIN.'],
+    readyText: 'Status panel', laterText: 'It is a phone', check: async () => { setKiosk(true); return {ok: true}; }, onDone: again, onLater: () => { setKiosk(false); if (LINK) LINK.k = false; again(); }});
+  if (id === 'lock') popup({title: 'set a screen lock', steps: ['Press <b>Open settings</b> below.', 'Choose <b>Screen lock</b> and set a PIN, pattern or password. Add your fingerprint too if you like.', 'Come back to Local-Brain and press <b>Ready</b>.'],
+    extra: '<button class="btn" id="pOpen" style="width:100%">Open settings</button><button class="btn" id="pKiosk" style="width:100%;margin-top:8px">It is a status panel (no lock, view only)</button>',
+    wire: sh => { sh.querySelector('#pOpen').onclick = () => LB.openLockSettings(); sh.querySelector('#pKiosk').onclick = () => { setKiosk(true); sh.remove(); again(); }; },
+    check: async () => { S = JSON.parse(LB.settings()); return S.secure ? {ok: true} : {ok: false, why: 'No screen lock yet.'}; }, onDone: again});
+  if (id === 'pair') return pairStep();
+  if (id === 'compare') popup({title: 'check the hub\'s code', steps: [`This phone worked out the hub's code: <div class="code" style="margin:8px 0">${esc(S.hub_code)}</div>`,
+      'On the hub, the Set up phone access window shows a 6-digit code (also on the Neurons page).', 'If they are the same, press <b>They match</b>.'],
+    readyText: 'They match', laterText: 'They don\'t match', note: 'If they do not match, do not use this pairing: you may be on someone else\'s network.',
+    check: async () => { SET.compare = 'done'; saveSet(); return {ok: true}; }, onDone: again, onLater: () => { if (confirm('Forget this pairing?')) { LB.forget(); SET = {}; saveSet(); again(); } }});
+  if (id === 'unlock' && kioskWanted()) return popup({title: 'connect to the hub', steps: ['Press <b>Ready</b>. No PIN or fingerprint is needed on a status panel.', 'It connects to the hub and shows the result here.'],
+    extra: '<button class="btn" id="pRe" style="width:100%">Still stuck? Start over as a status panel</button>', wire: sh => sh.querySelector('#pRe').onclick = () => { if (confirm('Forget this pairing and pair again (on the hub: Add a status panel)?')) { sh.remove(); startOverPanel(); } },
+    check: async () => { const r = await req('hello'); if (r.error) return {ok: false, why: /locked/.test(r.error) ? 'This device still has a PHONE key (it wants a PIN). Press Start over as a status panel below.' : 'The hub said: ' + r.error};
+      SET.unlock = 'done'; saveSet(); hdr(true, r.hub); return {ok: true}; }, onDone: again});
+  if (id === 'unlock' && S.paired && !S.secure) return popup({title: 'this device has no screen lock', steps: ['It was paired as a <b>phone</b>, and a phone key only works after a PIN or fingerprint.', 'A wall screen that only shows status: press <b>Start over as a status panel</b>, then on the hub use <b>Add a status panel (view only)</b> and scan its QR code.', 'A real phone: set a screen lock in Settings instead.'],
+    readyText: 'Start over as a status panel', check: async () => { startOverPanel(false); return {ok: true}; }, onDone: () => setupScreen()});
+  if (id === 'unlock') popup({title: 'unlock with your fingerprint or PIN', steps: ['Press <b>Ready</b>.', 'The phone asks for your <b>fingerprint</b> (or PIN): give it.', 'Local-Brain then connects to the hub.'],
+    check: async () => { const r = await req('hello'); if (r.error) return {ok: false, why: r.error}; SET.unlock = 'done'; saveSet(); hdr(true, r.hub); return {ok: true}; }, onDone: again});
+  if (id === 'tailscale') popup({title: 'Tailscale on this phone', steps: ['Press <b>Get Tailscale</b> (opens the Play Store, or the app if you have it).', 'Install it and sign in with the <b>same account</b> you used on the hub.', 'Turn Tailscale <b>on</b> (it asks to add a VPN: allow it).', 'Come back here and press <b>Ready</b>.'],
+    extra: '<button class="btn" id="pTs" style="width:100%">Get Tailscale</button>', wire: sh => sh.querySelector('#pTs').onclick = () => LB.openTailscale(),
+    note: S.away ? 'The hub\'s Tailscale address is already known: ' + esc(S.away) : 'The hub has not set up Tailscale yet. On the hub: Neurons > Set up phone access.',
+    check: async () => { S = JSON.parse(LB.settings()); if (!S.tailscale) return {ok: false, why: 'Tailscale is not installed yet.'}; if (!S.vpn) return {ok: false, why: 'Tailscale is installed but not turned on.'};
+      if (!S.away) { const r = await req('hello'); S = JSON.parse(LB.settings()); if (!S.away) return {ok: false, why: 'Tailscale is on, but the hub has no Tailscale address yet. Finish Set up phone access on the hub first.'}; } return {ok: true}; }, onDone: again});
+  if (id === 'phoneai') popup({title: 'get the phone AI', steps: ['Stay on <b>Wi-Fi</b> (the file is 1 to 3 GB).', 'Press <b>Open Phone AI</b> and press <b>Download</b> on the suggested model.', 'It downloads in the background; you can keep using the app.', 'Press <b>Ready</b> when it says ready.'],
+    extra: '<button class="btn" id="pPm" style="width:100%">Open Phone AI</button>', wire: sh => sh.querySelector('#pPm').onclick = () => { sh.remove(); start(); show('settings'); setTimeout(() => $('pmCard') && $('pmCard').scrollIntoView(), 200); },
+    check: async () => pmFile() ? {ok: true} : {ok: false, why: PMDL ? 'Still downloading.' : 'No model on the phone yet.'}, onDone: again});
+  if (id === 'away') popup({title: 'test from outside', steps: ['Press <b>Wi-Fi settings</b> and turn <b>Wi-Fi off</b> (keep mobile data on and Tailscale on).', 'Come back here and press <b>Ready</b>.', 'Turn Wi-Fi back on afterwards.'],
+    extra: '<button class="btn" id="pWifi" style="width:100%">Wi-Fi settings</button>', wire: sh => sh.querySelector('#pWifi').onclick = () => LB.openWifiSettings(),
+    check: async () => { S = JSON.parse(LB.settings()); if (!S.away) return {ok: false, why: 'No away address yet: do the Tailscale step first.'};
+      const r = await req('hello', {}, true); if (r.error) return {ok: false, why: 'Could not reach the hub from outside: ' + r.error + (S.wifi ? ' (Wi-Fi still looks on.)' : '')}; SET.away = 'done'; saveSet(); return {ok: true}; }, onDone: again});
+}
+function pairStep() {
+  const L = LINK || {}; LINK = null; if (L.k && !kioskWanted()) { if (confirm('This QR code is for a view-only STATUS PANEL (no screen lock, can not change anything). Pair this device as a status panel?')) setKiosk(true); else return setupScreen(); } let port = L.p || S.port || 8193;
+  const hosts = L.h && L.h.length ? L.h : [];
+  const sh = popup({title: 'pair with your hub', steps: ['Phone on your <b>home Wi-Fi</b>.', 'On the hub: Neurons > <b>Set up phone access</b> > <b>Add a phone</b>. Scan its QR code with the camera, or type its code below.', 'Press <b>Ready</b>.'],
+    extra: `<div class="small dim" id="fs">${hosts.length ? 'Hub found from the QR code.' : 'Looking for the hub on this Wi-Fi...'}</div><input id="host" placeholder="hub address (found by itself)" value="${esc(hosts[0] || '')}">
+      <input id="code" class="code" maxlength="9" autocapitalize="characters" placeholder="XXXX-XXXX" value="${esc(L.c ? L.c.slice(0, 4) + '-' + L.c.slice(4) : '')}"><input id="pname" value="My phone" maxlength="40" placeholder="name for this phone">`,
+    readyText: 'Pair',
+    check: async () => { const h = $('host').value.trim(), c = $('code').value.trim();
+      if (!h) return {ok: false, why: 'No hub found yet. Is the phone on the home Wi-Fi? You can also type the hub\'s address.'};
+      if (c.replace(/[^a-z0-9]/gi, '').length < 8) return {ok: false, why: 'Type the 8-character code from the hub.'};
+      const r = await call(kioskWanted() ? 'pairPanel' : 'pair', h, port, c, $('pname').value.trim() || (kioskWanted() ? 'Status panel' : 'My phone')); if (r.error) return {ok: false, why: r.error};
+      S = JSON.parse(LB.settings()); return {ok: true}; },
+    onDone: () => { S = JSON.parse(LB.settings()); if (S.kiosk || S.view_only) { SET.compare = 'done'; SET.unlock = 'done'; saveSet(); return start(); } drawSetup(); doStep('compare'); }});
+  if (!hosts.length) call('discover').then(r => { if (!document.body.contains(sh)) return; if (r.error) { $('fs').textContent = r.error; return; }
+    $('host').value = r.ip; if (r.port) port = r.port; $('fs').textContent = r.phone_on ? `Found Local-Brain at ${r.ip}.` : `Found Local-Brain at ${r.ip}, but its phone door is off: on the hub, Neurons > Set up phone access.`; });
+}
+
+// ---------------------------------------------------------------- the app
+function show(t) {
+  tab = t; document.body.classList.toggle('dash', t === 'status' && dashWanted()); document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+  ({chat: drawChat, room: drawRoom, shifts: drawShifts, status: drawStatus, queue: drawQueue, assets: drawAssets, settings: drawSettings})[t]();
+}
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
+async function ping() { const r = await req('hello'); if (r.error) hdr(false, /locked/.test(r.error) ? 'locked: tap to unlock' : 'not reachable'); else hdr(true, `${r.hub}${r._via === 'away' ? ' (away)' : ''}`); return r; }
+$('hdr').onclick = () => { if (S.paired) ping(); };
+
+function drawChat() {
+  const msgs = chat.map(m => `<div class="msg ${m.role === 'user' ? 'u' : 'a'}">${m.role === 'assistant' ? fmt(m.content) : esc(m.content)}</div>`).join('');
+  $('main').innerHTML = `<div class="row" id="wsBar" style="gap:6px;margin-bottom:6px;align-items:center"><select id="wsUser" style="margin:0;padding:6px;flex:1" title="Workspace"><option>${esc(WSP.userName || 'My workspace')}</option></select><select id="wsProj" style="margin:0;padding:6px;flex:1" title="Project"><option value="">No project</option></select><button class="btn" id="wsChats" style="flex:0 0 auto;padding:6px 10px">Chats</button><button class="btn" id="wsNew" style="flex:0 0 auto;padding:6px 10px">New</button></div><div id="log">${msgs || '<div class="dim small">Ask your own AI anything. It answers on your PCs first; online services only if the hub allows them for the phone.</div>'}</div><div style="height:120px"></div>
+    <div id="chatBox"><div style="flex:1;display:flex;flex-direction:column;gap:6px">
+      <div class="row" style="gap:6px"><select id="cWhere" style="margin:0;padding:6px" title="Who answers"><option value="auto">Auto (local first)</option><option value="local">Local only</option><option value="free">Free online</option><option value="paid">Paid</option><option value="phone">This phone (no signal needed)</option><option value="phonefirst">Phone, then hub</option><option value="hubfirst">Hub, then phone</option></select>
+        <select id="cEff" style="margin:0;padding:6px" title="How hard: Auto, Low, Med or High"><option value="auto">Effort: auto</option><option value="light">Low</option><option value="medium">Med</option><option value="hard">High</option></select></div>
+      <div class="row" style="gap:8px"><textarea id="q" placeholder="Ask Local-Brain..."></textarea><button class="btn go" id="send" style="flex:0 0 auto">Send</button></div></div></div>
+`;
+  window.scrollTo(0, document.body.scrollHeight);
+  loadPics();
+  wsWire();
+  const pref = (k, d) => { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+  $('cWhere').value = pref('cWhere', 'auto'); $('cEff').value = pref('cEff', 'auto');
+  const effState = () => { $('cEff').disabled = ['local', 'phone', 'phonefirst'].includes($('cWhere').value); $('cEff').style.opacity = $('cEff').disabled ? .45 : 1; };
+  $('cWhere').onchange = () => { keep('cWhere', $('cWhere').value); effState(); }; $('cEff').onchange = () => keep('cEff', $('cEff').value); effState();
+  req('routes').then(r => { if (r.error || !$('cWhere')) return; const o = v => $('cWhere').querySelector(`option[value="${v}"]`);
+    if (!r.online) { o('free').disabled = o('paid').disabled = true; o('free').textContent = 'Free online (hub is offline)'; o('paid').textContent = 'Paid (hub is offline)'; }
+    else { if (!r.free_n) { o('free').disabled = true; o('free').textContent = 'Free online (no keys on the hub)'; } if (!r.paid_ok) { o('paid').disabled = true; o('paid').textContent = r.hybrid ? 'Paid (not allowed for phones)' : 'Paid (needs Hybrid mode)'; } }
+    if ($('cWhere').selectedOptions[0].disabled) { $('cWhere').value = 'auto'; effState(); } });
+  if (!pmFile()) ['phone', 'phonefirst', 'hubfirst'].forEach(v => { const o = $('cWhere').querySelector(`option[value="${v}"]`); o.textContent += ' - get a model in Settings'; });
+  $('send').onclick = async () => { const q = $('q').value.trim(); if (!q) return; chat.push({role: 'user', content: q}); save(); const W = $('cWhere').value, E = $('cEff').value; drawChat();
+    const wait = document.createElement('div'); wait.className = 'msg a dim'; wait.textContent = W === 'phone' || W === 'phonefirst' ? 'the phone is thinking...' : 'thinking...'; $('log').appendChild(wait); window.scrollTo(0, document.body.scrollHeight);
+    let text;
+    if (W === 'phone' || W === 'phonefirst') text = await phoneAnswer(chat.slice(-12), W === 'phonefirst', wait);
+    else { const r = await req('chat', Object.assign(wsArgs(), {messages: chat.slice(-20), where: W === 'hubfirst' ? 'auto' : W, effort: W === 'local' ? 'auto' : E}));
+      if (r.chat_id) { WSP.chatId = r.chat_id; wsKeep(); }
+      if (phoneTakesOver(W, r, !!pmFile())) { wait.textContent = 'the hub gave no answer: the phone is thinking...';
+        text = '[The hub gave no answer (' + (r.error || 'empty answer') + '), so the phone model answers.]\n' + await phoneAnswer(chat.slice(-12), false, wait); }
+      else text = r.error ? '[' + r.error + ']' : r.answer || ''; }
+    chat.push({role: 'assistant', content: text}); save(); if (tab === 'chat') drawChat();
+    if (W === 'phone' || W === 'phonefirst' || /^\[The hub gave no answer/.test(text)) req('chat_save', Object.assign(wsArgs(), {messages: chat.slice(-40)})).then(r => { if (r && r.chat_id) { WSP.chatId = r.chat_id; wsKeep(); } }); };
+}
+// 2.7.6: when does the phone's own model answer instead of the hub? "Auto" as before: only when the hub could not be reached.
+// "Hub, then phone": whenever the hub gives no answer at all (not reachable, locked out, its AI down, a limit, an empty answer).
+function phoneTakesOver(where, r, haveModel) {
+  if (!haveModel || !r) return false;
+  if (where === 'hubfirst') return !!r.error || !String(r.answer || '').trim();
+  return !!r.error && /did not answer|timed out|connect|resolve|unreachable|network/i.test(r.error);
+}
+
+// ---------------------------------------------------------------- workspaces, projects and saved chats (same list as the hub's)
+let WSP = {user: '', userName: '', project: '', projectName: '', chatId: ''}, WSPIN = '';      // a PIN is kept in memory only, never saved
+try { WSP = Object.assign(WSP, JSON.parse(localStorage.getItem('wsp') || '{}')); } catch (e) {}
+function wsKeep() { try { localStorage.setItem('wsp', JSON.stringify(WSP)); } catch (e) {} }
+function wsArgs() { return {user: WSP.user, pin: WSPIN, project: WSP.project, chat_id: WSP.chatId}; }
+function wsReset(clearChat) { WSP.chatId = ''; wsKeep(); if (clearChat) { chat = []; save(); } }
+async function wsWire() {
+  $('wsNew').onclick = () => { wsReset(true); drawChat(); };
+  $('wsChats').onclick = wsChatList;
+  const r = await req('workspaces', {user: WSP.user, pin: WSPIN});
+  if (r.error && !r.users) return;
+  if (!$('wsUser')) return;
+  if (r.error && /PIN/i.test(r.error) && WSP.user) { const p = prompt('PIN for ' + (WSP.userName || WSP.user)); if (p !== null) { WSPIN = p; return wsWire(); } WSP.user = ''; WSP.userName = ''; wsReset(true); return drawChat(); }
+  $('wsUser').innerHTML = (r.users || []).map(u => `<option value="${esc(u.owner ? '' : u.id)}">${esc(u.name)}${u.owner ? ' (you)' : u.pin ? ' \u{1F512}' : ''}</option>`).join('');
+  $('wsUser').value = WSP.user || '';
+  $('wsProj').innerHTML = '<option value="">No project</option>' + (r.projects || []).map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+  if (WSP.project && !(r.projects || []).some(p => p.id === WSP.project)) { WSP.project = ''; WSP.projectName = ''; wsKeep(); }
+  $('wsProj').value = WSP.project || '';
+  $('wsUser').onchange = () => { const o = $('wsUser').selectedOptions[0]; WSP.user = $('wsUser').value; WSP.userName = o ? o.textContent.replace(/ \(you\)| \u{1F512}/gu, '') : ''; WSPIN = '';
+    WSP.project = ''; WSP.projectName = ''; wsReset(true);
+    if (WSP.user && o && o.textContent.includes('\u{1F512}')) { const p = prompt('PIN for ' + WSP.userName); if (p === null) { WSP.user = ''; WSP.userName = ''; } else WSPIN = p; }
+    wsKeep(); drawChat(); };
+  $('wsProj').onchange = () => { WSP.project = $('wsProj').value; WSP.projectName = $('wsProj').selectedOptions[0] ? $('wsProj').selectedOptions[0].textContent : ''; wsReset(true); drawChat(); };
+}
+async function wsChatList() {
+  const r = await req('chats', wsArgs());
+  if (r.error) return alert(r.error);
+  const sh = document.createElement('div'); sh.id = 'shade';
+  sh.style.cssText = 'position:fixed;inset:0;background:#000a;z-index:50;display:flex;align-items:flex-end';
+  sh.innerHTML = `<div class="card" style="width:100%;max-height:75vh;overflow:auto;margin:0;border-radius:14px 14px 0 0"><h3>Saved chats${WSP.projectName ? ' · ' + esc(WSP.projectName) : ''}</h3>
+    ${(r.chats || []).map(c => `<div class="tile" data-cid="${esc(c.id)}"><span>${esc(c.title)}</span><span class="small dim">${esc(String(c.updated).slice(5, 16))}</span></div>`).join('') || '<div class="dim small">No saved chats here yet.</div>'}
+    <button class="btn" id="wsClose" style="width:100%;margin-top:8px">Close</button></div>`;
+  document.body.appendChild(sh);
+  sh.querySelector('#wsClose').onclick = () => sh.remove();
+  sh.onclick = e => { if (e.target === sh) sh.remove(); };
+  sh.querySelectorAll('[data-cid]').forEach(t => t.onclick = async () => { const g = await req('chat_get', Object.assign(wsArgs(), {id: t.dataset.cid}));
+    if (g.error) return alert(g.error); chat = g.messages || []; WSP.chatId = g.id; wsKeep(); save(); sh.remove(); drawChat(); });
+}
+function fmt(t) { return String(t || '').trim().split('\n').map(l => { const m = l.trim().match(/^\/api\/made\?f=(\S+)$/); if (m) return `<img class="mpic" data-f="${esc(m[1])}" alt="picture">`;
+  return /^\[.*\]$/.test(l.trim()) ? `<div class="meta">${esc(l)}</div>` : esc(l) + '\n'; }).join('').replace(/\n+$/, '').replace(/(<\/div>|>)\n+(<img)/g, '$1$2').replace(/(<\/div>)\n+/g, '$1'); }
+const PICS = {};                         // pictures already fetched this session (data URLs)
+function loadPics() { document.querySelectorAll('img.mpic[data-f]').forEach(im => { const f = im.dataset.f; im.removeAttribute('data-f');
+  if (PICS[f]) { im.src = PICS[f]; return; }
+  req('made_pic', {f: f, size: Math.round(Math.min(1400, (window.innerWidth || 400) * (window.devicePixelRatio || 1)))}).then(r => {
+    if (r.error || !r.data) { im.replaceWith(Object.assign(document.createElement('div'), {className: 'mpic err', textContent: '(picture: ' + (r.error || 'not found') + ')'})); return; }
+    PICS[f] = 'data:' + r.type + ';base64,' + r.data; im.src = PICS[f]; im.onclick = () => viewerPic(PICS[f]); }); }); }
+function viewerPic(src) { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;background:#000d;z-index:50;display:flex;align-items:center;justify-content:center';
+  d.innerHTML = `<img src="${src}" style="max-width:100%;max-height:100%">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
+// pictures from chat that finish later are posted in the chat they were asked in: show them here too
+let PQN = (() => { try { return +localStorage.getItem('pqn') || 0; } catch (e) { return 0; } })();
+async function picNotes() {
+  if (!S.paired || !WSP.chatId) return;
+  const r = await req('picreq_notes', Object.assign(wsArgs(), {since: PQN, chat: WSP.chatId}));
+  if (!r || r.error) return;
+  let added = 0;
+  (r.notes || []).forEach(x => { const id = (String(x.text).match(/\(picture request ([^)]+)\)/) || [])[1];
+    if (!id || !chat.some(m => String(m.content).includes('(picture request ' + id + ')'))) { chat.push({role: 'assistant', content: x.text}); added++; } });
+  if (r.n != null) { PQN = r.n; try { localStorage.setItem('pqn', String(PQN)); } catch (e) {} }
+  if (added) { save(); if (tab === 'chat' && !document.activeElement?.matches?.('#q')) drawChat(); }
+}
+setInterval(() => { if (!document.hidden) picNotes(); }, 20000);
+function save() { try { localStorage.setItem('chat', JSON.stringify(chat.slice(-60))); } catch (e) {} }
+
+// ---------------------------------------------------------------- 2.7.6: the AI Room (hub parts\90t_room_phone.py, on top of 90s_room.py)
+// The same room as TALK > AI Room on the hub: you and several AIs in one chat. Read with op "room", post with "room_do".
+let RM = {id: (() => { try { return localStorage.getItem('rmId') || 'main'; } catch (e) { return 'main'; } })(), last: 0, lines: [], v: null, busy: false, err: ''};
+function rmLine(x) {
+  if (x.from === 'room') return `<div class="rnote">${esc(x.text)}</div>`;
+  if (x.from === 'owner') return `<div class="msg u">${esc(x.text)}</div>`;
+  return `<div class="msg a"><span class="who">${esc(x.name || x.from)} <span class="dim" style="font-weight:400">${esc(String(x.ts || '').slice(11, 16))}</span></span>${esc(x.text)}</div>`;
+}
+function rmTake(r) {                       // a view from the hub: keep its new lines, redraw only the parts that changed
+  if (!r || r.error) { RM.err = (r && r.error) || 'no answer'; rmBar(); return false; }
+  RM.err = ''; RM.v = r;
+  if (r.room !== RM.id) { RM.id = r.room; RM.lines = []; RM.last = 0; }
+  const fresh = (r.lines || []).filter(x => x.id > RM.last);
+  if (fresh.length) { RM.lines = RM.lines.concat(fresh).slice(-200); RM.last = fresh[fresh.length - 1].id; }
+  if (r.last < RM.last) { RM.lines = r.lines || []; RM.last = r.last; }             // the room was replaced on the hub
+  const log = $('rmLog');
+  if (log && (fresh.length || !log.dataset.n || r.last < +log.dataset.n)) { log.dataset.n = RM.last;
+    log.innerHTML = RM.lines.map(rmLine).join('') || '<div class="dim small">Nothing said in this room yet. Write to the ticked seat, or name one: @minerva, @thoth, @all.</div>';
+    if (tab === 'room') window.scrollTo(0, document.body.scrollHeight); }
+  rmBar(); return true;
+}
+function rmBar() {
+  const v = RM.v, bar = $('rmBar'); if (!bar) return;
+  if (!v) { bar.innerHTML = `<div class="small ${RM.err ? 'err' : 'dim'}">${esc(RM.err || 'Asking the hub...')}</div>`; return; }
+  const st = v.busy ? `${esc(v.busy)} is answering${v.waiting > 1 ? ' (' + (v.waiting - 1) + ' more waiting)' : ''}...` : v.paused ? `Paused${v.held && v.held.length ? ': ' + esc(v.held.join(', ')) + ' waiting' : ''}` : (v.plain_to || []).length ? 'A plain message goes to ' + esc(v.plain_to.join(', ')) : 'Tick a seat or name one with @';
+  bar.innerHTML = `<div class="row" style="gap:6px;margin-bottom:6px"><select id="rmSel" style="margin:0;padding:6px;flex:1" title="Room">${(v.rooms || [v.room]).map(x => `<option ${x === v.room ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      ${v.paused ? '<button class="btn go" id="rmGo" style="flex:0 0 auto;padding:6px 10px">Continue</button>' : (v.busy || v.waiting) ? '<button class="btn" id="rmStop" style="flex:0 0 auto;padding:6px 10px">Pause</button>' : ''}</div>
+    <div>${(v.seats || []).map(s => `<span class="seat ${s.checked ? 'tick' : s.on ? 'on' : 'off'}" data-seat="${esc(s.id)}" title="${esc(s.why || '')}">${esc(s.name)}${s.paid ? ' $' : ''}${!s.on ? ' (off)' : ''}</span>`).join('')}</div>
+    <div class="small ${RM.err ? 'err' : 'dim'}">${esc(RM.err || st)}</div>`;
+  $('rmSel').onchange = () => { RM.id = $('rmSel').value; RM.lines = []; RM.last = 0; RM.v = null; try { localStorage.setItem('rmId', RM.id); } catch (e) {} if ($('rmLog')) { $('rmLog').dataset.n = ''; $('rmLog').innerHTML = ''; } rmBar(); rmPoll(); };
+  if ($('rmGo')) $('rmGo').onclick = () => rmDo({action: 'continue'});
+  if ($('rmStop')) $('rmStop').onclick = () => rmDo({action: 'pause'});
+  bar.querySelectorAll('[data-seat]').forEach(el => el.onclick = () => { const s = (v.seats || []).find(x => x.id === el.dataset.seat); if (!s) return;
+    if (s.paid && !s.checked && !v.paid_ok) { RM.err = s.name + ' is a paid seat: paid answers are off for phones on the hub.'; rmBar(); return; }
+    rmDo({action: 'seats', checked: (v.seats || []).filter(x => x.id === s.id ? !s.checked : x.checked).map(x => x.id)}); });
+}
+async function rmDo(a) { const r = await req('room_do', Object.assign({room: RM.id, after: RM.last}, a)); rmTake(r); return r; }
+async function rmPoll() {
+  if (RM.busy || tab !== 'room' || document.hidden || !S.paired) return;
+  RM.busy = true; try { rmTake(await req('room', {room: RM.id, after: RM.last})); } finally { RM.busy = false; }
+}
+function drawRoom() {
+  $('main').innerHTML = `<h2>AI Room</h2><div class="card" id="rmBar" style="padding:10px"></div><div id="rmLog"></div><div style="height:90px"></div>
+    <div id="chatBox"><div class="row" style="gap:8px;flex:1"><textarea id="rmQ" placeholder="Say something... @thoth @all"></textarea><button class="btn go" id="rmSend" style="flex:0 0 auto">Send</button></div></div>`;
+  $('rmLog').innerHTML = RM.lines.map(rmLine).join(''); $('rmLog').dataset.n = RM.lines.length ? RM.last : '';
+  rmBar(); window.scrollTo(0, document.body.scrollHeight);
+  $('rmSend').onclick = async () => { const t = $('rmQ').value.trim(); if (!t) return; $('rmSend').disabled = true;
+    const r = await rmDo({action: 'say', text: t}); if ($('rmSend')) $('rmSend').disabled = false; if (r && !r.error && $('rmQ')) $('rmQ').value = ''; };
+  rmPoll();
+}
+setInterval(rmPoll, 3000);
+
+async function drawStatus() {
+  if (dashWanted()) return drawDash();
+  if (!$('sensWrap')) $('main').innerHTML = '<div class="dim" id="sensWrap">Asking the hub...</div>';
+  const [r, st, gw] = await Promise.all([req('sensors', {points: 90}), req('status'), req('gwork')]);
+  const GW = gw && !gw.error ? gw : {pcs: {}, hub: {work: []}};
+  if (tab !== 'status') return;
+  if (r.error) { $('main').innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
+  const amps = w => w == null ? '' : ` · ${(w / 120).toFixed(2)} A`, n = (v, u) => v == null ? '--' : v + (u || '');
+  const open = (() => { try { return JSON.parse(localStorage.getItem('sensOpen') || '{}'); } catch (e) { return {}; } })();
+  $('main').innerHTML = `<div id="sensWrap"><h2>Cluster <span class="small dim">updates every 10 s</span></h2><div class="card" id="brCard"></div><div class="card" id="glCard"></div>` + r.pcs.map((pc, k) => { const w = pc.now, g = w.gpus || [];
+      const ct = w.cpu_temp != null ? w.cpu_temp : ((w.cpus || []).map(c => c.temp).filter(x => x != null).sort((a, b) => b - a)[0]);
+      const watts = g.reduce((a, x) => a + (x.watts || 0), 0) + (w.cpus || []).reduce((a, x) => a + (x.watts || 0), 0);
+      return `<div class="card" style="padding:10px"><div class="row" style="justify-content:space-between;align-items:center" data-pc="${esc(pc.id)}">
+        <b><span class="dot ${pc.online ? 'ok' : 'bad'}"></span>${esc(pc.name)}${w.phone ? ' <span class="small dim">phone</span>' : ''}</b>
+        <span class="small">${n(w.cpu, '%')} CPU · ${n(ct, '°C')}${watts ? ' · ' + Math.round(watts) + ' W' + amps(watts) : ''}</span></div>
+        ${pc.online ? gwRows(pc.id === 'hub' ? GW.hub : GW.pcs[pc.id]) : ''}
+        ${pc.online ? `<div class="small dim" style="margin:4px 0">RAM ${n(w.ram_used)} / ${n(w.ram_total)} GB${w.battery != null && w.battery >= 0 ? ' · battery ' + w.battery + '%' + (w.on_battery ? ' (unplugged)' : '') : ''}${w.uptime_h != null ? ' · up ' + Math.round(w.uptime_h) + ' h' : ''}</div>
+        ${(w.cpus || []).map(c => `<div class="tile"><span>${esc(c.name)}</span><span>${n(c.temp, '°C')} · ${n(c.load, '%')}${c.watts != null ? ' · ' + c.watts + ' W' + amps(c.watts) : ''}</span></div>`).join('')}
+        ${g.map(x => `<div class="tile"><span>${esc(String(x.name || 'GPU').replace(/^NVIDIA |^Tesla /, ''))}</span><span>${n(x.temp, '°C')} · ${n(x.util, '%')} · ${n(x.watts, ' W')}${amps(x.watts)}${x.mem_total ? ' · ' + (x.mem / 1024).toFixed(1) + '/' + Math.round(x.mem_total / 1024) + ' GB' : ''}${x.fan != null ? ' · fan ' + x.fan + '%' : ''}</span></div>`).join('')}
+        <div class="graphs" data-k="${k}" style="display:${open[pc.id] === false ? 'none' : 'grid'};grid-template-columns:1fr;gap:6px;margin-top:6px">
+          <canvas data-g="temp"></canvas><canvas data-g="load"></canvas>${g.length ? '<canvas data-g="power"></canvas>' : ''}</div>
+        ${(w.disks || []).length ? `<details><summary class="small dim">Disks</summary>${w.disks.map(d => `<div class="tile"><span>${esc(d.d)}</span><span>${n(d.free)} GB free of ${n(d.total)}</span></div>`).join('')}</details>` : ''}`
+        : '<div class="small dim">offline</div>'}</div>`; }).join('')
+    + (st && !st.error ? `<div class="card"><h3>Services on ${esc(st.hub)}</h3>${(st.services || []).map(s => `<div class="tile"><span>${esc(s.name)}</span><span class="${s.up ? '' : 'dim'}">${s.up ? 'on' : 'off'}</span></div>`).join('')}</div>` : '') + '</div>';
+  browserPoll(); gliaCard();
+  r.pcs.forEach((pc, k) => { const box = document.querySelector(`.graphs[data-k="${k}"]`); if (!box) return; const h = pc.hist;
+    const gp = h.g || [], cols = ['#ffcc66', '#99ccff', '#cc99cc', '#9c6', '#ff7766', '#66cccc'];
+    const lbl = gp.map((x, i) => String((pc.now.gpus[i] || {}).name || 'GPU ' + (i + 1)).replace(/NVIDIA |Tesla |GeForce | Laptop GPU| SUPER/g, ''));
+    box.querySelectorAll('canvas').forEach(cv => { const kind = cv.dataset.g; let series = [], title = '', unit = '';
+      if (kind === 'temp') { title = 'Temperature °C'; series = [{n: 'CPU', v: h.ct}].concat(gp.map((x, i) => ({n: lbl[i], v: x.temp}))); }
+      if (kind === 'load') { title = 'Load %'; series = [{n: 'CPU', v: h.cpu}, {n: 'RAM', v: h.ram}].concat(gp.map((x, i) => ({n: lbl[i], v: x.util}))); unit = '%'; }
+      if (kind === 'power') { title = 'Card power W (amps at 120 V)'; series = gp.map((x, i) => ({n: lbl[i], v: x.watts})); }
+      const ss = series.filter(s => (s.v || []).some(x => x != null));
+      let top = null; if (kind === 'load') { const mx = Math.max(0, ...ss.flatMap(s => s.v).filter(x => x != null)); top = [10, 25, 50, 100].find(t => mx * 1.1 <= t) || 100; if (top < 100) title += ` (top ${top}%)`; }
+      spark(cv, title, ss, cols, top, kind === 'power'); }); });
+  document.querySelectorAll('[data-pc]').forEach(el => el.onclick = () => { const k = [...document.querySelectorAll('[data-pc]')].indexOf(el), box = document.querySelector(`.graphs[data-k="${k}"]`);
+    if (!box) return; const on = box.style.display === 'none'; box.style.display = on ? 'grid' : 'none'; open[el.dataset.pc] = on; try { localStorage.setItem('sensOpen', JSON.stringify(open)); } catch (e) {} });
+}
+// what a PC is doing now (like the Cluster view on the hub): job, step and %, tag team, Blender builds
+const GW_NAME = {picture: 'Picture', shape: '3D shape', views: 'Views', build: 'Blender build', chat: 'Chat', queue: 'Queue', tagteam: 'Tag team', make: 'Studio'};
+function gwRows(e) { if (!e) return ''; let h = '';
+  const bl = e.blend, badges = [];
+  if (e.tagteam && e.tagteam !== 'normal') badges.push(`<span class="badge">tag team${e.tagteam === 'switching' ? ': switching' : ''}</span>`);
+  if (bl && bl.hot) badges.push(`<span class="badge hot">cooling: no builds until ${bl.resume} °C</span>`);
+  else if (bl && bl.resting_s) badges.push(`<span class="badge rest">resting ${bl.resting_s} s</span>`);
+  if (badges.length) h += `<div style="margin:4px 0">${badges.join('')}</div>`;
+  (e.work || []).forEach(w => { const pct = w.pct == null ? null : Math.max(0, Math.min(100, Math.round(w.pct)));
+    h += `<div class="job"><div style="flex:1;min-width:0"><b>${esc(GW_NAME[w.what] || w.what)}</b> ${esc(w.name || '')}<span class="dim"> ${esc(w.step && w.step !== GW_NAME[w.what] ? w.step : '')}${w.mins != null ? ' · ' + w.mins + ' min' : ''}</span>
+      ${pct != null ? `<div class="bar"><i style="width:${pct}%"></i></div>` : ''}</div><span>${pct != null ? (w.est ? '~' : '') + pct + '%' : ''}</span></div>`; });
+  return h; }
+function spark(cv, title, series, cols, fixedMax, withAmps) {
+  const W = cv.clientWidth || 340, dpr = window.devicePixelRatio || 1, c0 = cv.getContext('2d');
+  c0.font = '10px sans-serif';
+  // the legend wraps onto as many lines as it needs, under the title, so labels never overlap
+  const tags = series.map((s, i) => { const last = [...s.v].reverse().find(x => x != null);
+    return {t: `${s.n} ${last == null ? '--' : Math.round(last)}${withAmps && last != null ? ' (' + (last / 120).toFixed(1) + ' A)' : ''}`, col: cols[i % cols.length]}; });
+  const rows = [[]]; let x0 = 30;
+  tags.forEach(tg => { const w = c0.measureText(tg.t).width + 10; if (x0 + w > W - 4 && rows[rows.length - 1].length) { rows.push([]); x0 = 30; } rows[rows.length - 1].push(Object.assign(tg, {x: x0})); x0 += w; });
+  const T = 16 + rows.length * 13, PH = 64, B = 6, H = T + PH + B;
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = '100%'; cv.style.height = H + 'px';
+  const c = cv.getContext('2d'); c.scale(dpr, dpr); c.fillStyle = '#0f161e'; c.fillRect(0, 0, W, H); c.font = '10px sans-serif';
+  const all = series.flatMap(s => s.v).filter(x => x != null); const max = fixedMax || Math.max(10, Math.ceil(Math.max(...all, 0) * 1.15 / 10) * 10), L = 30;
+  c.fillStyle = '#9db0c2'; c.fillText(title, L, 11);
+  rows.forEach((r, ri) => r.forEach(tg => { c.fillStyle = tg.col; c.fillRect(tg.x, 15 + ri * 13 + 2, 6, 6); c.fillText(tg.t, tg.x + 9, 15 + ri * 13 + 9); }));
+  c.fillStyle = '#9db0c2'; c.fillText(String(max), 2, T + 8); c.fillText('0', 2, H - B);
+  c.strokeStyle = '#33465a'; c.lineWidth = 1; c.beginPath(); c.moveTo(L, T); c.lineTo(L, H - B); c.lineTo(W - 2, H - B); c.stroke();
+  series.forEach((s, i) => { const v = s.v, nn = v.length; c.strokeStyle = cols[i % cols.length]; c.lineWidth = 1.6; c.beginPath(); let started = false;
+    v.forEach((y, j) => { if (y == null) { started = false; return; } const x = L + (W - L - 4) * (nn < 2 ? 1 : j / (nn - 1)), yy = H - B - (H - T - B) * Math.min(1, y / max);
+      if (!started) { c.moveTo(x, yy); started = true; } else c.lineTo(x, yy); }); c.stroke(); });
+  if (!series.length) { c.fillStyle = '#9db0c2'; c.fillText('no readings yet', L + 6, T + PH / 2); }
+}
+setInterval(() => { if (tab === 'status' && !document.hidden) drawStatus(); }, 10000);
+// ---------------------------------------------------------------- 2.7.12: the kiosk dashboard (status page on a big landscape status panel)
+// Every Neuron gets its own tile with all its numbers; queue, Glia jobs and services on the right; clock and date top right.
+// No scrolling: dashFit() picks the column count and the biggest text size that still fits the screen.
+function dashWanted() { return !!(S.kiosk || S.view_only) && document.body.classList.contains('wide'); }
+let DASH = {key: '', cols: 1, f: 12, draws: 0}, PANEL_OK = null, DNAV = 0;
+const LCS = ['#ff9900', '#99ccff', '#cc99cc', '#ffcc66', '#99cc66', '#ff7766', '#66cccc', '#b79bf0'];
+// 2.7.13: the board's own time zone can be wrong (it showed an hour ahead). The clock follows the hub's wall clock instead:
+// the hub's sensors carry its local time (HH:MM:SS); the difference, rounded to 15 minutes, is kept and added to the board's time.
+let DCLK_OFF = (() => { try { return +localStorage.getItem('clkOff') || 0; } catch (e) { return 0; } })();
+function hubNow() { return new Date(Date.now() + DCLK_OFF); }
+function dClockSync(pcs) { const h = (pcs || []).find(p => p.id === 'hub'), t = h && h.now && h.now.time; const m = /^(\d\d):(\d\d):(\d\d)$/.exec(t || ''); if (!m) return;
+  // 2.7.30: work out the HUB's zone (hub time - UTC, -12..+14 h) and shift by the difference to the board's zone, so the date is right too
+  // (the board runs on UTC+8: matching only the time of day showed Monday on a Sunday evening)
+  const b = new Date(), hub = (+m[1] * 60 + +m[2]) * 60 + +m[3], utc = (b.getUTCHours() * 60 + b.getUTCMinutes()) * 60 + b.getUTCSeconds();
+  let d = hub - utc; if (d > 50400) d -= 86400; if (d <= -43200) d += 86400;
+  const off = (Math.round(d / 900) * 900 + b.getTimezoneOffset() * 60) * 1000; if (off !== DCLK_OFF) { DCLK_OFF = off; try { localStorage.setItem('clkOff', String(off)); } catch (e) {} } }
+function dClock() { const c = $('dClock'); if (!c) return; const d = hubNow();
+  c.innerHTML = `<div class="tm">${esc(d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit', second: '2-digit'}))}</div><div class="dt">${esc(d.toLocaleDateString([], {weekday: 'long', month: 'long', day: 'numeric', year: 'numeric'}))}</div>`; }
+setInterval(dClock, 1000);
+function dConn() { const c = $('dConn'); if (!c) return; const ok = PANEL_OK ? PANEL_OK[0] : null;
+  c.className = ok ? 'ok' : ok === false ? 'bad' : ''; c.textContent = ok ? '\u25CF ONLINE' : ok === false ? '\u25CF OFFLINE' : '\u25CF connecting'; c.title = PANEL_OK ? PANEL_OK[1] : ''; }
+function dNav() { document.body.classList.add('navon'); clearTimeout(DNAV); DNAV = setTimeout(() => document.body.classList.remove('navon'), 20000); }
+function dRate(b) { if (b == null) return '--'; const u = ['B/s', 'KB/s', 'MB/s', 'GB/s']; let i = 0; while (b >= 1024 && i < 3) { b /= 1024; i++; } return (b >= 100 || i === 0 ? Math.round(b) : b.toFixed(1)) + ' ' + u[i]; }
+function dT(v) { return v == null ? '<span class="dim">--</span>' : `<span class="${v >= 85 ? 'tHot' : v >= 70 ? 'tWarm' : ''}">${Math.round(v)}°C</span>`; }
+function dBar(p, col) { const v = p == null ? 0 : Math.max(0, Math.min(100, p)); return `<span class="mb"><i style="width:${v}%;background:${col && v < 90 ? col : v >= 90 ? '#ff7766' : v >= 70 ? '#ffcc66' : '#56c4c9'}"></i></span>`; }
+function dN(v, d) { return v == null || isNaN(v) ? '--' : (+v).toFixed(d || 0); }
+function dUp(h) { return h == null ? '' : h >= 48 ? Math.round(h / 24) + ' d' : Math.round(h) + ' h'; }
+const dDrop = pc => { const d = ((XTR.v || {}).drops || {})[pc.id]; return d && d.n24 ? ` · <span class="${d.n24 >= 3 ? 'tHot' : 'tWarm'}">dropped off ${d.n24}× today, last ${dAgo(d.t * 1000)}</span>` : ''; };
+const dGpu = x => String(x || 'GPU').replace(/NVIDIA |Tesla |GeForce | Laptop GPU/g, '');
+// 2.7.21: what each PC is doing, like the hub's Status page: every job (kind, name, %, step, model, time so far / left),
+// who holds it on the Callosum board (e.g. a Unity build), paused state, and what each card is used for. Merged into the PC's own tile.
+let XS = null;
+const dMins = m => m == null ? '' : m < 1 ? '<1 min' : m < 90 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h';
+function dJobs(x) {
+  let h = '';
+  if (x.paused) h += `<div class="tWarm" style="font-weight:700">${esc(x.paused)}</div>`;
+  (x.board || []).filter(b => !b.panel_job).forEach(b => { h += `<div class="hold">\u25B6 <b>${esc(b.chat)}</b> <span class="dim">(${esc((b.holds || []).join(', '))})</span>${b.doing ? ' ' + esc(b.doing) : ''}</div>`; });
+  // Dec 8 (hub 89zzzzzza_activity.py): the jobs now include everything that runs on the PC - a script a Claude chat started, a scheduled
+  // task, a registered job - each with who started it (its step) and how long it has run. At most DJ_MAX rows so the tile still fits;
+  // the rest is named on a "+N more" line. "also" = running but not work (wait loops, an open editor, things left running for days).
+  const J = x.jobs || [];
+  J.slice(0, DJ_MAX).forEach(j => { const p = j.pct == null ? null : Math.max(0, Math.min(100, Math.round(j.pct))),
+      sub = [j.step, j.model, j.card != null ? 'card ' + j.card : '', j.mins != null ? dMins(j.mins) + ' so far' : '', j.left_min != null ? '~' + dMins(j.left_min) + ' left' : ''].filter(Boolean).join(' · ');
+    h += `<div class="job"><div style="flex:1;min-width:0"><b>${esc(j.kind || '')}</b> ${esc(j.name || '')}${sub ? ` <span class="dim">${esc(sub)}</span>` : ''}
+      <div class="bar"><i style="width:${p == null ? 30 : p}%;${p == null ? 'opacity:.4' : j.est ? 'background:repeating-linear-gradient(45deg,#ffcc66 0 6px,#c90 6px 12px)' : ''}"></i></div></div><span>${p != null ? (j.est ? '~' : '') + p + '%' : ''}</span></div>`; });
+  if (J.length > DJ_MAX) h += `<div class="dk more" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">+${J.length - DJ_MAX} more: ${esc(J.slice(DJ_MAX).map(j => [j.kind, j.name].filter(Boolean).join(' ')).join(' · '))}</div>`;
+  const also = (x.also || []).length ? `<div class="dk also" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">also: ${esc(x.also.join(' · '))}</div>` : '';
+  return (h || '<div class="dk">idle</div>') + also;
+}
+const DJ_MAX = 6;
+function dPc(pc, k, GW) {
+  const w = pc.now || {}, g = w.gpus || [], cpus = w.cpus || [], lc = LCS[k % LCS.length];
+  if (!pc.online) return `<div class="pc off" style="--lc:${lc}"><div class="hd"><span class="dot bad"></span><b>${esc(pc.name)}</b><span class="r dim">offline</span></div></div>`;
+  const temps = cpus.map(c => c.temp).filter(x => x != null), ct = w.cpu_temp != null ? w.cpu_temp : temps.length ? Math.max(...temps) : null;
+  const cw = cpus.reduce((a, x) => a + (x.watts || 0), 0), gw = g.reduce((a, x) => a + (x.watts || 0), 0), tw = cw + gw;
+  const bat = w.battery != null && w.battery >= 0 ? ` · battery ${w.battery}%${w.on_battery ? ' unplugged' : ''}` : '';
+  let h = `<div class="hd"><span class="dot ok"></span><b>${esc(pc.name)}</b>${w.phone ? '<span class="dim">phone</span>' : ''}<span class="r">${tw ? `<b style="color:var(--text)">${Math.round(tw)} W</b> <span class="dim">${(tw / 120).toFixed(2)} A</span>` : ''}</span></div>
+    <div class="sub dim">${esc(w.cpu_name || (cpus.length === 1 ? cpus[0].name : cpus.length ? cpus.length + ' CPUs' : ''))}${(w.uptime_h ?? (pc.id === 'hub' ? (XTR.v || {}).hub_up_h : null)) != null ? ' · up ' + dUp(w.uptime_h ?? XTR.v.hub_up_h) : ''}${bat}${dDrop(pc)}${w.net_down != null ? ' · \u2193 ' + dRate(w.net_down) + ' \u2191 ' + dRate(w.net_up) : ''}</div><div class="kv">`;
+  h += `<span>CPU</span>${dBar(w.cpu)}<span>${dN(w.cpu)}% · ${dT(ct)}${cw ? ' · ' + Math.round(cw) + ' W' : ''}</span>`;
+  if (cpus.length > 1) cpus.forEach((c, i) => h += `<span>${esc(c.name || 'CPU ' + (i + 1))}</span>${dBar(c.load)}<span>${dN(c.load)}% · ${dT(c.temp)}${c.watts != null ? ' · ' + Math.round(c.watts) + ' W' : ''}</span>`);
+  const ramP = w.ram_total ? w.ram_used / w.ram_total * 100 : null;
+  h += `<span>RAM</span>${dBar(ramP, '#b79bf0')}<span>${dN(w.ram_used, 1)} / ${dN(w.ram_total)} GB · ${dN(ramP)}%</span></div>`;
+  if (g.length) h += `<table class="g"><tr><th>card</th><th>temp</th><th colspan="2">use</th><th>power</th><th colspan="2">VRAM GB</th><th>fan</th></tr>${g.map(x => {
+    const mp = x.mem_total ? x.mem / x.mem_total * 100 : null;
+    const use = ((XS && XS[pc.id] && XS[pc.id].cards) || []).find(c => dGpu(c.name) === dGpu(x.name));
+    return `<tr><td class="nm">${esc(dGpu(x.name))}${use && use.use ? `<span class="dim"> · ${esc(use.use)}</span>` : ''}</td><td>${dT(x.temp)}</td><td>${dN(x.util)}%</td><td class="bc">${dBar(x.util, '#cc99cc')}</td>
+      <td>${dN(x.watts)}${x.limit ? '<span class="dim">/' + Math.round(x.limit) + '</span>' : ''} W</td><td>${x.mem_total ? (x.mem / 1024).toFixed(1) + '/' + Math.round(x.mem_total / 1024) : '--'}</td><td class="bc">${dBar(mp, '#ffcc66')}</td><td>${x.fan != null ? x.fan + '%' : '--'}</td></tr>`; }).join('')}</table>`;
+  if ((w.disks || []).length) h += `<div class="dk">${w.disks.map(d => { const low = d.total && d.free / d.total < 0.1;
+    return `<span class="${low ? 'tHot' : ''}">${esc(d.d)} ${dN(d.free)}/${dN(d.total)} GB free</span>`; }).join('')}</div>`;
+  const e = pc.id === 'hub' ? GW.hub : (GW.pcs || {})[pc.id];
+  const xp = XS && XS[pc.id];
+  h += (xp ? dJobs(xp) + (e && (e.tagteam && e.tagteam !== 'normal' || e.blend) ? gwRows({tagteam: e.tagteam, blend: e.blend}) : '') : e && ((e.work || []).length || e.tagteam || e.blend) ? gwRows(e) : '<div class="dk">idle</div>') + `<canvas data-sp="${k}"></canvas>`;
+  return `<div class="pc" style="--lc:${lc}">${h}</div>`;
+}
+function dSide(st, gl, q) {
+  let h = dSleep() + dAsset(q) + dRunner() + dGemBox() + dWx() + dMail() + dPkgs() + dBackup();   // 2.7.32: the calendar + daily weather moved to the 7-day strip (dWeek)
+  if (q && !q.error) { const J = q.jobs || [], live = J.filter(j => j.stage !== 'done'), rev = J.filter(j => j.stage === 'done' && !j.approved);
+    const run = live.filter(j => !j.failed && j.stage !== 'waiting'), wait = live.filter(j => !j.failed && j.stage === 'waiting'), bad = live.filter(j => j.failed);
+    h += `<div class="pc grow" style="--lc:#ffcc66"><h4>Asset queue${q.paused ? ' <span class="tWarm">paused</span>' : ''}</h4>
+      <div class="dk" style="margin:0 0 .2em"><span><b style="color:var(--text)">${run.length}</b> running</span><span><b style="color:var(--text)">${wait.length}</b> waiting</span><span><b style="color:var(--text)">${rev.length}</b> to review</span><span class="${bad.length ? 'tHot' : ''}">${bad.length} failed</span><span>${J.length - live.length} done</span></div>
+      ${live.slice().sort((a, b) => (a.failed - b.failed) || ((a.stage === 'waiting') - (b.stage === 'waiting')) || dPct(b) - dPct(a)).map(j => `<div class="ln"><span>${esc(j.name)} <span class="dim">${esc(j.set || '')}</span></span><span class="${j.failed ? 'tHot' : 'dim'}">${j.failed ? 'failed' : esc(j.where || j.stage || '')}${j.pct != null ? ' ' + j.pct + '%' : ''}</span></div>`).join('')}
+      ${rev.slice(0, 40).map(j => `<div class="ln"><span>${esc(j.name)}</span><span class="${j.needs_review ? 'tHot' : 'dim'}">${j.needs_review ? 'needs review' : 'finished'}${j.score != null ? ' ' + j.score + '/10' : ''}</span></div>`).join('')}
+      ${J.length ? '' : '<div class="dk">empty</div>'}</div>`; }
+  if (gl && !gl.error) { const t = gl.today || {}, live = (gl.jobs || []).filter(j => j.status === 'running' || j.status === 'queued');
+    h += `<div class="pc" style="--lc:#cc99cc"><h4>Glia jobs${gl.on ? '' : ' <span class="tWarm">handing out off</span>'}</h4>
+      <div class="dk" style="margin:0 0 .2em"><span>today ${t.parts || 0} parts</span><span>${((t.wh || 0) / 1000).toFixed(2)} kWh</span><span>$${(t.usd || 0).toFixed(2)}</span></div>
+      ${live.slice(0, 6).map(j => { const c = j.counts || {}; return `<div class="ln"><span>${esc(j.title)}</span><span class="dim">${esc(j.status)} ${c.done || 0}/${j.n}${c.failed ? ' <span class="tHot">' + c.failed + ' failed</span>' : ''}${j.pct != null ? ' ' + j.pct + '%' : ''}</span></div>`; }).join('') || '<div class="dk">nothing running</div>'}
+      <div class="sv" style="margin-top:.2em">${(gl.pcs || []).map(p => `<span class="${p.online ? '' : 'dim'}">${esc(p.name)}: ${p.running && p.running.length ? 'running ' + p.running.length : esc(p.why || 'free')}</span>`).join('')}</div></div>`; }
+  if (st && !st.error) h += `<div class="pc" style="--lc:#99ccff"><h4>Services on ${esc(st.hub || 'hub')}</h4><div class="sv">${(st.services || []).map(s => `<span><span class="dot ${s.up ? 'ok' : 'bad'}"></span>${esc(s.name)}</span>`).join('')}</div></div>`;
+  h += `<div class="dk lg">graphs, last 5 min:<i style="background:#56c4c9"></i>CPU %<i style="background:#f2b441"></i>CPU °C<i style="background:#cc99cc"></i>GPU %<i style="background:#b79bf0"></i>RAM %</div>`;
+  return h;
+}
+// the asset closest to finished, with its newest picture (pictures come over the panel's own session and are kept, not fetched every 10 s)
+const DPIC = {};
+function dPct(j) { return j.pct != null ? j.pct : ({waiting: 0, shape: 33, build: 67}[j.stage] || 0); }
+function dAsset(q) {
+  if (!q || q.error) return '';
+  const live = (q.jobs || []).filter(j => j.stage !== 'done' && !j.failed).sort((a, b) => dPct(b) - dPct(a) || (b.seq || 0) - (a.seq || 0));
+  const j = live[0];
+  if (!j) { const last = (q.jobs || []).filter(x => x.stage === 'done').sort((a, b) => (b.done_at || 0) - (a.done_at || 0))[0];
+    return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="dk">nothing in progress${last ? ' · last done: ' + esc(last.name) : ''}</div></div>`; }
+  const pic = (j.pics || []).slice(-1)[0], key = j.name + '|' + (pic || ''), p = Math.max(0, Math.min(100, Math.round(dPct(j))));
+  if (pic && !DPIC[key]) { DPIC[key] = 'wait'; req('qpic', {name: j.name, pic, size: 240}).then(t => { DPIC[key] = t && t.data ? `data:${t.type};base64,${t.data}` : 'none'; const im = $('dAstImg'); if (im && im.dataset.k === key && DPIC[key] !== 'none') im.src = DPIC[key]; }); }
+  const src = DPIC[key] && DPIC[key] !== 'wait' && DPIC[key] !== 'none' ? DPIC[key] : '';
+  return `<div class="pc" style="--lc:#ff9900"><h4>Closest to finished</h4><div class="ast">${pic ? `<img id="dAstImg" data-k="${esc(key)}" alt="" ${src ? `src="${src}"` : ''}>` : '<div class="ph"></div>'}
+    <div style="flex:1;min-width:0"><b style="font-size:1.1em">${esc(j.name)}</b><div class="dim">${esc(j.set || '')} · ${esc(j.where || j.stage || '')}</div>
+    <div class="bar"><i style="width:${p}%"></i></div><div><b>${p}%</b>${j.pct == null ? ' <span class="dim">(by stage)</span>' : ''}${live.length > 1 ? ` <span class="dim">· next: ${esc(live[1].name)} ${Math.round(dPct(live[1]))}%</span>` : ''}</div></div></div></div>`;
+}
+// short heads-up lines from the next 3 hours (15-minute steps) and the next 18 hours: rain starting soon, stopping, storms, freezing, wind
+function wxAlerts(d) {
+  const c = d.current || {}, now = c.time ? new Date(c.time) : null, out = []; if (!now) return out;
+  const mins = t => Math.round((new Date(t) - now) / 60000), at = t => new Date(t).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+  const kind = (code, temp) => [71, 73, 75, 77, 85, 86].includes(+code) || (temp != null && temp <= 32) ? 'Snow' : [95, 96, 99].includes(+code) ? 'Storms' : 'Rain';
+  const m = d.minutely_15 || {}, mt = (m.time || []).map((t, i) => ({t, p: (m.precipitation || [])[i] || 0, w: (m.weather_code || [])[i]})).filter(x => mins(x.t) >= -14);
+  const wetNow = (c.precipitation || 0) > 0 || (c.weather_code >= 51 && c.weather_code < 100 && ![45, 48].includes(+c.weather_code));
+  if (wetNow) { const stop = mt.find(x => mins(x.t) > 0 && x.p === 0); out.push([kind(c.weather_code, c.temperature_2m) + (stop ? ' now, easing off around ' + at(stop.t) : ' now, keeps going for a while'), '#99ccff']); }
+  else { const st = mt.find(x => mins(x.t) > 0 && x.p >= 0.1); if (st) { const n = mins(st.t); out.push([kind(st.w, c.temperature_2m) + (n <= 20 ? ' starting soon' : ' starting in about ' + (n >= 60 ? Math.round(n / 30) / 2 + ' h' : n + ' min')) + ' (' + at(st.t) + ')', '#ffcc66']); } }
+  const h = d.hourly || {}, ht = (h.time || []).map((t, i) => ({t, pr: (h.precipitation_probability || [])[i], w: (h.weather_code || [])[i], tp: (h.temperature_2m || [])[i], g: (h.wind_gusts_10m || [])[i]})).filter(x => mins(x.t) > 0);
+  if (!out.length) { const r = ht.find(x => mins(x.t) > 180 && (x.pr || 0) >= 50); if (r) out.push([kind(r.w, r.tp) + ' likely around ' + at(r.t) + ' (' + r.pr + '%)', '#99ccff']); }
+  const stm = ht.find(x => [95, 96, 99].includes(+x.w)); if (stm && !/^Storms/.test((out[0] || [''])[0])) out.push(['Thunderstorms possible around ' + at(stm.t), '#ff7766']);
+  const lo = ht.reduce((a, x) => x.tp != null && (a == null || x.tp < a.tp) ? x : a, null); if (lo && c.temperature_2m > 32 && lo.tp <= 32) out.push(['Freezing by ' + at(lo.t) + ', down to ' + Math.round(lo.tp) + '°', '#e8eef4']);
+  const gu = ht.reduce((a, x) => x.g != null && (a == null || x.g > a.g) ? x : a, null); if (gu && gu.g >= 30) out.push(['Windy: gusts to ' + Math.round(gu.g) + ' mph around ' + at(gu.t), '#cc99cc']);
+  return out;
+}
+// 7-day weather from Open-Meteo (free, no key), through the app's fixed weather bridge. Emoji on LCARS-coloured chips for now.
+const WX_CODES = [[[0], '\u2600\uFE0F', 'Clear', '#ffcc66'], [[1], '\uD83C\uDF24\uFE0F', 'Mostly clear', '#ffcc66'], [[2], '\u26C5', 'Partly cloudy', '#99ccff'],
+  [[3], '\u2601\uFE0F', 'Cloudy', '#9db0c2'], [[45, 48], '\uD83C\uDF2B\uFE0F', 'Fog', '#9db0c2'], [[51, 53, 55, 56, 57], '\uD83C\uDF26\uFE0F', 'Drizzle', '#66cccc'],
+  [[61, 63, 65, 66, 67], '\uD83C\uDF27\uFE0F', 'Rain', '#99ccff'], [[71, 73, 75, 77], '\u2744\uFE0F', 'Snow', '#e8eef4'], [[80, 81, 82], '\uD83C\uDF27\uFE0F', 'Showers', '#66cccc'],
+  [[85, 86], '\uD83C\uDF28\uFE0F', 'Snow showers', '#e8eef4'], [[95, 96, 99], '\u26C8\uFE0F', 'Storms', '#cc99cc']];
+function wxCode(c, night) { const x = WX_CODES.find(w => w[0].includes(+c)) || [[], '\u2753', 'Unknown', '#33465a'];
+  return night && +c <= 1 ? ['', '\uD83C\uDF19', x[2], '#b79bf0'] : x; }
+function wxPlace() { try { const l = JSON.parse(localStorage.getItem('wxPlace') || 'null'); if (l && l.lat != null) return l; } catch (e) {}
+  return KC && KC.wx && KC.wx.lat != null ? KC.wx : null; }
+let WX = (() => { try { return JSON.parse(localStorage.getItem('wxData') || 'null'); } catch (e) { return null; } })(), WXBUSY = false;
+async function wxFetch(force) {
+  const pl = wxPlace(); if (!pl || WXBUSY || !LB.weather) return;
+  if (!force && WX && WX.at && Date.now() - WX.at < 15 * 60000 && WX.lat === pl.lat && WX.lon === pl.lon) return;
+  WXBUSY = true; const r = await call('weather', +pl.lat, +pl.lon); WXBUSY = false;
+  if (r && !r.error && r.daily) { WX = {at: Date.now(), lat: pl.lat, lon: pl.lon, d: r}; try { localStorage.setItem('wxData', JSON.stringify(WX)); } catch (e) {} if ($('dash')) drawDash(); }
+  else if (WX) WX.err = (r && r.error) || 'no weather'; else WX = {err: (r && r.error) || 'no weather', at: 0};
+}
+setInterval(() => { if ($('dash')) wxFetch(); }, 5 * 60000);
+function dWx() {
+  const pl = wxPlace();
+  if (!pl) return `<div class="pc" style="--lc:#99ccff"><h4>Weather</h4><div class="dk">No place set yet: Settings > Status panel > Weather place.</div></div>`;
+  wxFetch();
+  if (!WX || !WX.d) return `<div class="pc" style="--lc:#99ccff"><h4>Weather · ${esc(pl.name || '')}</h4><div class="dk">${esc((WX && WX.err) || 'Asking the weather service...')}</div></div>`;
+  const d = WX.d, c = d.current || {}, dl = d.daily || {}, nw = wxCode(c.weather_code, c.is_day === 0), u = (d.daily_units || {}).temperature_2m_max || '°F';
+  const days = (dl.time || []).map((t, i) => { const w = wxCode(dl.weather_code[i]), dt = new Date(t + 'T12:00:00');
+    return `<div class="wd"><span>${i === 0 ? 'Today' : esc(dt.toLocaleDateString([], {weekday: 'short'}))}</span><span class="wi" style="--wc:${w[3]}" title="${esc(w[2])}">${w[1]}</span>
+      <span class="dim" style="overflow:hidden;text-overflow:ellipsis">${esc(w[2])}${dl.precipitation_probability_max && dl.precipitation_probability_max[i] ? ' · ' + dl.precipitation_probability_max[i] + '%' : ''}</span>
+      <span class="hi">${dN(dl.temperature_2m_max[i])}°</span><span class="lo">${dN(dl.temperature_2m_min[i])}°</span></div>`; }).join('');
+  const sr = (dl.sunrise || [])[0], ss = (dl.sunset || [])[0], tm = x => x ? new Date(x).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}) : '--';
+  return `<div class="pc" style="--lc:#99ccff"><h4>Weather · ${esc(pl.name || '')}</h4>
+    ${wxAlerts(d).map(a => `<div class="wxA" style="--ac:${a[1]}">${esc(a[0])}</div>`).join('')}
+    <div class="wxNow"><span class="wi ic" style="--wc:${nw[3]}">${nw[1]}</span><div><b style="font-size:1.5em">${dN(c.temperature_2m)}${esc(u)}</b> <span class="dim">${esc(nw[2])}</span>
+      <div class="dim">feels ${dN(c.apparent_temperature)}° · ${dN(c.relative_humidity_2m)}% humid · wind ${dN(c.wind_speed_10m)} mph · sun ${tm(sr)} to ${tm(ss)}</div></div></div>
+    ${WX.err ? `<div class="dk tWarm">${esc(WX.err)} (showing ${new Date(WX.at).toLocaleTimeString()})</div>` : ''}</div>`;
+}
+// the ship: an original LCARS-style side profile. Each Neuron is one lit section (green fine, amber hot or busy, red offline);
+// the engines glow with the cluster's power and the deflector lights when jobs run. A ship.png in the app's assets replaces it.
+let SHIPIMG = null; (() => { const im = new Image(); im.onload = () => { SHIPIMG = true; }; im.onerror = () => { SHIPIMG = false; }; im.src = 'ship.png'; })();
+function dState(p) { if (!p.online) return '#ff7766'; const w = p.now || {}, g = w.gpus || [], t = [w.cpu_temp, ...(w.cpus || []).map(c => c.temp), ...g.map(x => x.temp)].filter(x => x != null);
+  return (t.length && Math.max(...t) >= 80) || g.some(x => (x.util || 0) >= 50) || (w.cpu || 0) >= 70 ? '#ffcc66' : '#5fcf8c'; }
+function shipName() { try { const v = localStorage.getItem('shipName'); if (v) return v; } catch (e) {} return (KC && KC.ship_name) || 'U.S.S. Redoubt · NCC-0729-A'; }
+function dShip(pcs, watts, jobs) {
+  if (SHIPIMG) return '<img src="ship.png" alt="">';
+  if (true) return `<div class="shipName">${esc(shipName().toUpperCase())}</div>`;   // Dec 6: Owner kept the name, not the drawing
+  const n = pcs.length, a = Math.ceil(n / 2), seg = (x0, x1, y, list) => { const w = (x1 - x0) / Math.max(1, list.length);
+    return list.map((p, i) => `<rect x="${(x0 + i * w + 1.5).toFixed(1)}" y="${y}" width="${(w - 3).toFixed(1)}" height="3.2" rx="1.6" fill="${dState(p)}"><title>${esc(p.name)}</title></rect>`).join(''); };
+  const glow = Math.min(1, 0.25 + watts / 1500), eng = `rgba(120,190,255,${glow.toFixed(2)})`, defl = jobs ? '#99ccff' : '#33465a';
+  return `<svg viewBox="0 0 400 64" xmlns="http://www.w3.org/2000/svg" aria-label="cluster ship">
+    <g fill="#1c2733" stroke="#99ccff" stroke-width="1.2">
+      <path d="M232 10 h128 q16 0 16 5 q0 5 -16 5 h-128 z"/><path d="M262 20 l-18 20 M300 20 l-10 20" fill="none" stroke="#cc99cc" stroke-width="3"/>
+      <path d="M150 34 l28 0 l26 8 l-22 3 z" stroke="#cc99cc"/>
+      <path d="M186 40 h120 q36 0 44 6 q-8 6 -44 8 h-108 q-14 0 -18 -7 q2 -6 6 -7 z"/>
+      <ellipse cx="96" cy="31" rx="90" ry="9.5"/><ellipse cx="96" cy="21" rx="17" ry="4.5" stroke="#ff9900"/>
+    </g>
+    <rect x="234" y="13" width="140" height="3" rx="1.5" fill="${eng}"/><circle cx="234" cy="15" r="4" fill="${jobs ? '#ff7766' : '#5a2a2a'}"/>
+    <circle cx="191" cy="47" r="4.2" fill="${defl}"/>
+    ${seg(14, 178, 29.5, pcs.slice(0, a))}${seg(204, 336, 45.5, pcs.slice(a))}
+    <text x="96" y="62" text-anchor="middle" fill="#ff9900" font-size="8.5" font-weight="700" letter-spacing="1.5" font-family="system-ui,sans-serif">${esc(shipName().toUpperCase())}</text></svg>`;
+}
+// 2.7.17: Google calendar and Gmail tiles. The board reads its own synced calendar and Gmail's notifications (nothing goes to the hub).
+let DCAL = {at: 0, v: null};
+function dCal() {
+  // 2.7.20: the hub's own calendar (work shifts + own events) always; the board's Google calendar merged in when it has one (a plug-in)
+  if (LB.calendar && (!DCAL.v || Date.now() - DCAL.at > 60000)) { try { DCAL = {at: Date.now(), v: JSON.parse(LB.calendar() || '{}')}; } catch (e) { DCAL = {at: Date.now(), v: {}}; } }
+  const c = DCAL.v || {}, today = new Date(hubNow()); today.setHours(0, 0, 0, 0);
+  const hub = ((SCHED || {}).shifts || []).map(x => ({title: x.kind === 'work' ? (x.title || 'Work') + ' ' + x.start + (x.end ? '–' + x.end : '') : x.title, begin: x.all_day ? Date.UTC(+x.date.slice(0, 4), +x.date.slice(5, 7) - 1, +x.date.slice(8, 10)) : x.begin_ms,
+    all_day: x.all_day, color: x.kind === 'work' ? '#ff9900' : '#66cccc', work: x.kind === 'work'}));
+  gfGet(); const gcal = ((GF.v || {}).cal || []).map(e => Object.assign({}, e));
+  const ev = hub.concat(c.access ? (c.events || []) : [], c.access ? [] : gcal).map(e => Object.assign(e, {_d: e.all_day ? (() => { const u = new Date(e.begin); return new Date(u.getUTCFullYear(), u.getUTCMonth(), u.getUTCDate()); })() : new Date(e.begin + DCLK_OFF)})).sort((x, y) => x._d - y._d);
+  const day = d => { const k = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - today) / 86400000); return k === 0 ? 'Today' : k === 1 ? 'Tomorrow' : d.toLocaleDateString([], {weekday: 'short', month: 'numeric', day: 'numeric'}); };
+  const rows = ev.slice(0, 10).map(e => `<div class="ln"><span><i style="display:inline-block;width:.55em;height:.55em;border-radius:50%;background:${esc(e.color || '#66cccc')};margin-right:.4em"></i>${e.work ? '<b style="color:#ff9900">' + esc(e.title) + '</b>' : esc(e.title)}${e.where ? ' <span class="dim">· ' + esc(e.where) + '</span>' : ''}</span>
+      <span class="dim">${day(e._d)}${e.work ? '' : ' ' + (e.all_day ? 'all day' : esc(e._d.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})))}</span></div>`).join('');
+  const g = !LB.calendar || c.access || (GF.v || {}).on ? ((GF.v || {}).cal_err ? `<div class="dk tWarm">${esc(GF.v.cal_err)}</div>` : '') : `<div class="dk">Google calendar (optional): sign in on the board, then <a href="#" data-act="cal" style="color:#66cccc">tap here and Allow</a>.</div>`;
+  return `<div class="pc" style="--lc:#66cccc"><h4>Calendar · next 7 days</h4>${rows || '<div class="dk">Nothing on the calendar.</div>'}${g}</div>`;
+}
+// 2.7.31: Gmail + Google Calendar read on the HUB (Tools\Google-Feed-Setup.bat), so the board needs no Google account
+let GF = {at: 0, v: null};
+function gfGet() { if (Date.now() - GF.at < 60000) return; GF.at = Date.now();
+  req('gfeed', {}).then(r => { if (r && !r.error) { const was = JSON.stringify(GF.v); GF.v = r; if (JSON.stringify(r) !== was && typeof drawDash === 'function' && dashWanted()) drawDash(); } }).catch(() => {}); }
+function dMail() {
+  gfGet(); const g = GF.v || {};
+  if (g.on && (g.mail || g.mail_err)) { const ago = t => { const n = Math.max(0, Math.round((Date.now() - t) / 60000)); return n < 1 ? 'now' : n < 60 ? n + ' min' : n < 1440 ? Math.round(n / 60) + ' h' : Math.round(n / 1440) + ' d'; };
+    return `<div class="pc" style="--lc:#ff7766"><h4>Gmail · last 3</h4>${(g.mail || []).slice(0, 3).map(x => `<div class="ln"><span><b>${esc(x.from)}</b> <span class="dim">${esc(x.subject)}</span></span><span class="dim">${x.t ? ago(x.t) : ''}</span></div>`).join('') || (g.mail_err ? '' : '<div class="dk">Inbox is empty.</div>')}${g.mail_err ? `<div class="dk tWarm">${esc(g.mail_err)}</div>` : ''}</div>`; }
+  if (!LB.mail) return '';
+  let m = {}; try { m = JSON.parse(LB.mail() || '{}'); } catch (e) {}
+  if (!m.access) return `<div class="pc" style="--lc:#ff7766"><h4>Gmail</h4><div class="dk">${m.gmail === false ? 'Install Gmail on the board and sign in, then ' : 'Sign in to Gmail on the board, then '}<a href="#" data-act="mail" style="color:#ff7766">tap here</a> and turn on Local-Brain under Notification access. Or, easier: run Tools\Google-Feed-Setup.bat on the hub.</div></div>`;
+  const ago = t => { const n = Math.max(0, Math.round((Date.now() - t) / 60000)); return n < 1 ? 'now' : n < 60 ? n + ' min' : n < 1440 ? Math.round(n / 60) + ' h' : Math.round(n / 1440) + ' d'; };
+  const l = (m.list || []).slice(0, 3);
+  return `<div class="pc" style="--lc:#ff7766"><h4>Gmail · last 3</h4>${l.map(x => `<div class="ln"><span><b>${esc(x.from)}</b> <span class="dim">${esc(x.subject)}</span></span><span class="dim">${ago(x.t)}</span></div>`).join('') || '<div class="dk">No new mail since the tile was turned on (it reads Gmail\'s notifications, so keep them on).</div>'}</div>`;
+}
+// ---------------------------------------------------------------- 2.7.20: the hub's own calendar: work shifts (from a photo or typed in) + own events
+// The hub keeps the calendar (Panel\schedule, not in git) and works out the sleep plan from the work shifts. Google stays a plug-in:
+// the status panel merges in the board's synced Google calendar when it has one, and works the same without it.
+let SH = {cfg: {}, shifts: [], sleep: null, review: null, busy: ''};
+const shDay = iso => { const d = new Date(iso + 'T12:00:00'); return d.toLocaleDateString([], {weekday: 'short', month: 'numeric', day: 'numeric'}); };
+const shHm = ms => new Date(ms + DCLK_OFF).toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'});
+async function drawShifts() {
+  $('main').innerHTML = '<div class="dim">Asking the hub...</div>';
+  const r = await req('sched_list'); if (tab !== 'shifts') return;
+  if (r.error) { $('main').innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
+  Object.assign(SH, {cfg: r.cfg || {}, shifts: r.shifts || [], sleep: r.sleep, vision: r.vision}); shRender();
+}
+function shRender() {
+  const c = SH.cfg, sl = SH.sleep, rv = SH.review;
+  const row = (s, i) => `<div class="row" style="gap:4px" data-rv="${i}"><input type="date" value="${esc(s.date)}" style="flex:1.3;min-width:0;padding:8px 4px"><input type="time" value="${esc(s.start)}" style="min-width:0;padding:8px 4px"><input type="time" value="${esc(s.end || '')}" style="min-width:0;padding:8px 4px"><button class="btn" data-rvdel="${i}" style="flex:0 0 auto;padding:8px 10px">✕</button></div>`;
+  $('main').innerHTML = `<h2>Shifts & calendar</h2>
+    ${c.name ? '' : '<div class="card err">First set the name to look for on your schedule (below, under Settings).</div>'}
+    <div class="card"><h3>Work schedule from a photo</h3><div class="small dim">The hub reads it with its own AI (nothing leaves the house) and keeps only ${esc(c.name || 'your')} rows. You check the shifts before they are saved.</div>
+      <div class="row" style="margin-top:8px"><button class="btn go" id="shCam">📷 Take photo</button><button class="btn" id="shPick">🖼 Pick photo</button></div><div class="small" id="shSt">${esc(SH.busy)}</div></div>
+    ${rv ? `<div class="card" style="--lc:#ff9900"><h3>Check these shifts</h3><div class="small dim">${rv.found_name === false ? '<span class="err">The name was not found on the photo: check every row.</span> ' : ''}${rv.week ? 'Schedule: ' + esc(rv.week) + '. ' : ''}${rv.off && rv.off.length ? 'Days off: ' + rv.off.map(shDay).map(esc).join(', ') + '.' : ''}</div>
+      <div class="row small dim" style="gap:4px;margin-top:6px"><span style="flex:1.3">Date</span><span>Start</span><span>End</span><span style="flex:0 0 38px"></span></div>
+      ${rv.shifts.map(row).join('')}<div class="row"><button class="btn" id="rvAdd">+ Add a shift</button><button class="btn" id="rvNo">Discard</button><button class="btn go" id="rvOk">Save</button></div></div>` : ''}
+    <div class="card"><h3>Next sleep</h3>${sl ? `<div>Bed <b>${shHm(sl.bed_ms)}</b> · wake <b>${shHm(sl.wake_ms)}</b> <span class="dim small">(work ${esc(shDay(sl.shift.slice(0, 10)))} ${esc(sl.shift.slice(11))})</span></div>
+      <button class="btn" id="shAlarm" style="margin-top:8px">⏰ Set this alarm on the phone too</button>` : '<div class="dim small">No work shift in the next 3 days.</div>'}</div>
+    <div class="card"><h3>Coming up</h3>${SH.shifts.map(s => `<div class="tile"><span><b style="color:${s.kind === 'work' ? '#ff9900' : '#66cccc'}">${esc(s.title)}</b> <span class="dim small">${esc(shDay(s.date))}${s.all_day ? ' · all day' : ' · ' + esc(s.start) + (s.end ? '–' + esc(s.end) : '')}</span></span><button class="btn" data-shdel="${esc(s.id)}" style="padding:4px 10px">✕</button></div>`).join('') || '<div class="dim small">Nothing yet.</div>'}</div>
+    <div class="card"><h3>Add by hand</h3><div class="row"><select id="adKind"><option value="event">Event</option><option value="work">Work shift</option></select><input id="adDate" type="date"></div>
+      <input id="adTitle" placeholder="What (for an event)"><div class="row"><input id="adStart" type="time" title="start (empty = all day)"><input id="adEnd" type="time" title="end"></div>
+      <button class="btn go" id="adGo" style="width:100%">Add</button><div class="small" id="adSt"></div></div>
+    <details class="card"><summary><b>Settings</b></summary>
+      <div class="small dim" style="margin-top:8px">Name on the schedule</div><input id="cfName" value="${esc(c.name || '')}" placeholder="Last name as printed">
+      <div class="row"><div><div class="small dim">Sleep (hours)</div><input id="cfSleep" type="number" step="0.5" min="4" max="12" value="${esc(c.sleep_h)}"></div><div><div class="small dim">Wake before shift (min)</div><input id="cfWake" type="number" min="0" max="240" value="${esc(c.wake_before_min)}"></div></div>
+      <div class="row"><div><div class="small dim">Bedtime warning (min before)</div><input id="cfWarn" type="number" min="0" max="120" value="${esc(c.warn_min)}"></div><label class="small" style="display:flex;gap:6px;align-items:center"><input id="cfAlarm" type="checkbox" style="width:auto" ${c.alarm ? 'checked' : ''}> Wake alarm on the status panel</label></div>
+      <button class="btn go" id="cfGo" style="width:100%">Save settings</button><div class="small" id="cfSt"></div></details>`;
+  $('shCam').onclick = () => shScan('camera'); $('shPick').onclick = () => shScan('pick');
+  if ($('shAlarm')) $('shAlarm').onclick = () => { const w = new Date(sl.wake_ms + DCLK_OFF); const e = LB.phoneAlarm ? LB.phoneAlarm(w.getHours(), w.getMinutes(), 'Work ' + sl.shift.slice(11)) : 'update the app'; if (e) alert(e); };
+  document.querySelectorAll('[data-shdel]').forEach(b => b.onclick = async () => { const r = await req('sched_del', {id: b.dataset.shdel}); if (!r.error) { SH.shifts = r.shifts; SH.sleep = r.sleep; shRender(); } });
+  if (rv) {
+    const grab = () => { rv.shifts = [...document.querySelectorAll('[data-rv]')].map(d => { const i = d.querySelectorAll('input'); return {date: i[0].value, start: i[1].value, end: i[2].value}; }); };
+    document.querySelectorAll('[data-rvdel]').forEach(b => b.onclick = () => { grab(); rv.shifts.splice(+b.dataset.rvdel, 1); shRender(); });
+    $('rvAdd').onclick = () => { grab(); const l = rv.shifts[rv.shifts.length - 1]; rv.shifts.push({date: l ? l.date : '', start: l ? l.start : '', end: l ? l.end : ''}); shRender(); };
+    $('rvNo').onclick = () => { SH.review = null; shRender(); };
+    $('rvOk').onclick = async () => { grab(); const bad = rv.shifts.find(s => !s.date || !s.start); if (bad) { alert('Every shift needs a date and a start time.'); return; }
+      const cover = [...new Set([...rv.shifts.map(s => s.date), ...(rv.off || [])])];
+      const r = await req('sched_save', {shifts: rv.shifts, cover}); if (r.error) { alert(r.error); return; }
+      SH.review = null; SH.busy = r.message; SH.shifts = r.shifts; SH.sleep = r.sleep; shRender(); };
+  }
+  $('adGo').onclick = async () => { const r = await req('sched_add', {kind: $('adKind').value, date: $('adDate').value, title: $('adTitle').value, start: $('adStart').value, end: $('adEnd').value});
+    if (r.error) { $('adSt').innerHTML = `<span class="err">${esc(r.error)}</span>`; return; } SH.shifts = r.shifts; SH.sleep = r.sleep; shRender(); $('adSt').textContent = 'Added.'; };
+  $('cfGo').onclick = async () => { const r = await req('sched_cfg', {name: $('cfName').value, sleep_h: $('cfSleep').value, wake_before_min: $('cfWake').value, warn_min: $('cfWarn').value, alarm: $('cfAlarm').checked});
+    if (r.error) { $('cfSt').innerHTML = `<span class="err">${esc(r.error)}</span>`; return; } SH.cfg = r.cfg; SH.sleep = r.sleep; shRender(); };
+}
+async function shScan(src) {
+  if (!LB.photo) { alert('Update the Local-Brain app first (2.7.20 or newer).'); return; }
+  if (!SH.cfg.name) { alert('Set the name to look for first (Settings, below).'); return; }
+  const st = t => { SH.busy = t; const e = $('shSt'); if (e) e.textContent = t; };
+  const p = await call('photo', src); if (p.cancel) return; if (p.error) { st(p.error); return; }
+  st('Sending the photo to the hub...');
+  const r = await req('sched_scan', {img: p.data}); if (r.error) { st(r.error); return; }
+  const t0 = Date.now();
+  while (Date.now() - t0 < 6 * 60000) {
+    st('The hub is reading the schedule... ' + Math.round((Date.now() - t0) / 1000) + ' s');
+    await new Promise(ok => setTimeout(ok, 3000));
+    const j = await req('sched_job', {job: r.job}); if (j.error) { st(j.error); return; }
+    if (j.state === 'failed') { st('Could not read it: ' + (j.error || '') + ' Try a straighter, closer photo, or add the shifts by hand.'); return; }
+    if (j.state === 'done') { SH.review = {shifts: j.shifts || [], off: j.off || [], found_name: j.found_name, week: j.week};
+      SH.busy = (j.shifts || []).length ? `Found ${j.shifts.length} shift${j.shifts.length === 1 ? '' : 's'}. Check them below, then Save.` : 'No shifts found. Add them by hand below, or try another photo.';
+      if (!SH.review.shifts.length) SH.review.shifts.push({date: '', start: '', end: ''});
+      if (tab === 'shifts') shRender(); return; }
+  }
+  st('The hub took too long. Try again in a minute.');
+}
+
+// ---------------------------------------------------------------- 2.7.20: status panel: hub calendar, sleep plan, night mode, bedtime voice, wake alarm
+// The hub sends {label, shifts, sleep, windows, asleep} in every panel_poll. Bedtime warning = voiceSay (2.7.19 voice, tone + speech,
+// forced past quiet hours); wake alarm = the board's alarm sound (LB.alarm) until "I'm up". A sleep window also counts as quiet hours
+// (quietNow), so cluster warnings stay silent while he sleeps. Marks are kept so a reload never repeats one.
+var SCHED = null;
+const SDONE = {};             // in memory too, in case the board's storage is unavailable
+const sMark = k => { if (SDONE[k]) return true; try { const m = JSON.parse(localStorage.getItem('sleepDone') || '{}'); return !!m[k]; } catch (e) { return false; } };
+const sSet = k => { SDONE[k] = Date.now(); try { const m = JSON.parse(localStorage.getItem('sleepDone') || '{}'); m[k] = Date.now(); Object.keys(m).forEach(x => { if (m[x] < Date.now() - 3 * 86400000) delete m[x]; }); localStorage.setItem('sleepDone', JSON.stringify(m)); } catch (e) {} };
+const cd = ms => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600000), m = Math.floor(ms % 3600000 / 60000), s = Math.floor(ms % 60000 / 1000); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); };
+var NIGHT = null;
+function sleepTick() {
+  if (!SCHED || !(S.kiosk || S.view_only)) return;
+  const now = Date.now(), sl = SCHED.sleep;   // 2.7.30: real time vs the hub's real times (hubNow() is a display clock)
+  const asleep = !!SCHED.asleep;   // 2.7.29: the hub decides (the board's own clock can be hours off; hubNow() is only for the display)
+  if (asleep !== NIGHT) { NIGHT = asleep; document.body.classList.toggle('night', asleep); if (LB.brightness && PANEL_SCREEN === 'on') LB.brightness(asleep ? 0.06 : 1); }
+  let pop = $('sleepPop');
+  if (sl) {
+    const warn = sl.bed_ms - (sl.warn_min || 30) * 60000;
+    if (now >= warn && now < sl.bed_ms && !sMark('warn' + sl.id)) { sSet('warn' + sl.id);
+      voiceSay(`Bedtime in ${Math.round((sl.bed_ms - now) / 60000)} minutes. Your alarm is set for ${shHm(sl.wake_ms)}.`, true); }
+    if (now >= sl.bed_ms && now < sl.bed_ms + 30 * 60000 && !sMark('bed' + sl.id)) { sSet('bed' + sl.id); voiceSay(`It's bedtime. Alarm at ${shHm(sl.wake_ms)}. Good night.`, true); }
+    if (sl.alarm && now >= sl.wake_ms && now < sl.wake_ms + 15 * 60000 && !sMark('wake' + sl.id) && !$('wakeUp')) wakeAlarm(sl);
+    if (now >= warn && now < sl.bed_ms) {
+      if (!pop) { pop = document.createElement('div'); pop.id = 'sleepPop'; pop.style.cssText = 'position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:9000;background:#10161d;border:3px solid #cc99cc;border-left:18px solid #cc99cc;border-radius:8px 24px 24px 8px;padding:10px 26px;text-align:center;font-family:system-ui,sans-serif;box-shadow:0 0 30px #000'; document.body.appendChild(pop); }
+      pop.innerHTML = `<div style="color:#cc99cc;font-weight:700;letter-spacing:2px;font-size:20px">BEDTIME IN</div><div style="color:#fff;font-size:64px;font-weight:700;line-height:1.05">${cd(sl.bed_ms - now)}</div><div style="color:#99ccff;font-size:18px">wake ${shHm(sl.wake_ms)} · ${esc(SCHED.label || 'work')} ${esc(sl.shift.slice(11))}</div>`;
+      return;
+    }
+  }
+  if (pop) pop.remove();
+}
+// 2.7.41 (Owner): no alarm beeping. A light trill (made here as a small WAV), then Local-Brain's voice says "The time is 7:30 AM";
+// again every minute until I'm up / Snooze, 10 minutes at most.
+let TRILL = '';
+function trillWav() { if (TRILL) return TRILL;
+  const sr = 22050, notes = [1568, 1976, 2349, 1976, 2349, 2637], nl = 0.11, n = Math.round(sr * (notes.length * nl + 0.35)), d = new DataView(new ArrayBuffer(44 + n * 2));
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) d.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); d.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); d.setUint32(16, 16, true); d.setUint16(20, 1, true); d.setUint16(22, 1, true);
+  d.setUint32(24, sr, true); d.setUint32(28, sr * 2, true); d.setUint16(32, 2, true); d.setUint16(34, 16, true); w(36, 'data'); d.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) { const t = i / sr; let v = 0;
+    notes.forEach((f, k) => { const a = t - k * nl; if (a >= 0) v += Math.sin(2 * Math.PI * f * a) * Math.exp(-a * 9) * Math.min(1, a * 400); });
+    d.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v * 0.22)) * 32767, true); }
+  const b = new Uint8Array(d.buffer); let bin = ''; for (let i = 0; i < b.length; i += 8192) bin += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+  return (TRILL = btoa(bin)); }
+function wakeSay() { const t = hubNow().toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+  if (LB.playClip) { try { LB.playClip(trillWav(), false); } catch (e) {} }
+  lbSpeak('The time is ' + t + '.', true); return t; }
+function wakeAlarm(sl) {
+  if (typeof panelScreen === 'function') panelScreen(true); if (LB.brightness) LB.brightness(1);
+  wakeSay(); const say = setInterval(wakeSay, 60000);
+  const o = document.createElement('div'); o.id = 'wakeUp';
+  o.style.cssText = 'position:fixed;inset:0;z-index:10000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font-family:system-ui,sans-serif';
+  o.innerHTML = `<div style="color:#ff9900;font-size:42px;font-weight:700;letter-spacing:3px">GOOD MORNING</div><div id="wkClock" style="color:#fff;font-size:120px;font-weight:700"></div>
+    <div style="color:#99ccff;font-size:26px">${esc(SCHED.label || 'Work')} at ${esc(sl.shift.slice(11))}</div>
+    <div style="display:flex;gap:24px"><button id="wkSnooze" style="font-size:28px;padding:18px 40px;border-radius:30px;border:0;background:#33465a;color:#fff">Snooze 5 min</button><button id="wkUp" style="font-size:28px;padding:18px 60px;border-radius:30px;border:0;background:#ff9900;color:#000;font-weight:700">I'm up</button></div>`;
+  document.body.appendChild(o);
+  const tick = setInterval(() => { const e = $('wkClock'); if (e) e.textContent = hubNow().toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'}); }, 1000);
+  const auto = setTimeout(() => clearInterval(say), 10 * 60000);                                   // speaks 10 minutes at most
+  const end = () => { clearInterval(tick); clearInterval(say); clearTimeout(auto); if (LB.alarm) LB.alarm(false); o.remove(); };
+  $('wkUp').onclick = () => { sSet('wake' + sl.id); end(); };
+  $('wkSnooze').onclick = () => { end(); setTimeout(() => { if (!sMark('wake' + sl.id) && !$('wakeUp')) wakeAlarm(sl); }, 5 * 60000); };
+}
+setInterval(sleepTick, 1000);
+function dSleep() {
+  const sl = SCHED && SCHED.sleep; if (!sl) return '';
+  const now = Date.now();
+  return `<div class="pc" style="--lc:#cc99cc"><h4>Sleep${NIGHT ? ' · night mode' : ''}</h4><div class="dk"><span>bed <b style="color:var(--text)">${shHm(sl.bed_ms)}</b>${now < sl.bed_ms ? ' (in ' + cd(sl.bed_ms - now).replace(/:\d\d$/, '') + ')' : ''}</span><span>wake <b style="color:var(--text)">${shHm(sl.wake_ms)}</b>${sl.alarm ? ' ⏰' : ''}</span><span>${esc(SCHED.label || 'work')} ${esc(sl.shift.slice(11))}</span></div></div>`;
+}
+document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('[data-act]'); if (!a || !$('dash')) return; e.preventDefault();
+  if (a.dataset.act === 'cal' && LB.askCalendar) { LB.askCalendar(); setTimeout(() => { DCAL.at = 0; drawDash(); }, 4000); }
+  if (a.dataset.act === 'mail' && LB.openMailAccess) LB.openMailAccess(); });
+// 2.7.19: spoken cluster warnings on the status panel. Each warning speaks once when it starts (a hot part has to cool 5 degrees
+// before it can warn again), shows as a red bar on the dashboard, and stays silent in quiet hours (board Settings; default 10 PM to 7 AM).
+// Other parts (e.g. alarms) can use the same: voiceSay(text), which follows the same on/off switch and quiet hours.
+const VCFG = () => { try { return Object.assign({on: true, from: '22:00', to: '07:00', cpu: 90, gpu: 87, cpuCrit: 97, gpuCrit: 93}, JSON.parse(localStorage.getItem('voice') || '{}')); } catch (e) { return {on: true, from: '22:00', to: '07:00', cpu: 90, gpu: 87, cpuCrit: 97, gpuCrit: 93}; } };
+function quietNow(c) { if (typeof NIGHT !== 'undefined' && NIGHT) return true;      // 2.7.20: a sleep window from the work schedule is quiet too
+  c = c || VCFG(); const d = hubNow(), m = d.getHours() * 60 + d.getMinutes(), hm = x => { const p = String(x || '0:0').split(':'); return +p[0] * 60 + (+p[1] || 0); };
+  const a = hm(c.from), b = hm(c.to); return a === b ? false : a < b ? m >= a && m < b : m >= a || m < b; }
+// 2.7.26: Local-Brain's own voice (made on the hub, Tools\lb_voice.py); the board's Android voice when the hub has none or does not answer
+async function lbSpeak(text, noTone) { text = String(text);
+  if (LB.playClip && PANEL_OK && PANEL_OK[0]) { try { const r = await req('voice', {text}); if (r && r.data && LB.playClip(r.data, !noTone)) return; } catch (e) {} }
+  if (LB.say) LB.say(text, true); }
+function voiceSay(text, force) { const c = VCFG(); if (!force && (!c.on || quietNow(c))) return false; lbSpeak(text); return true; }
+const ALR = {seen: null, hot: {}, crit: {}, failed: null, gfail: null, live: [], lost: 0};
+// critical warnings (a part at its critical temperature, or the board losing the hub for a minute) ignore quiet hours and the on/off switch and wake a dark screen
+function voiceCritical(text) { if (typeof PANEL_SCREEN !== 'undefined' && PANEL_SCREEN === 'off') panelScreen(true); lbSpeak('Critical. ' + String(text)); }
+function dAlerts(pcs, q, gl) {
+  const c = VCFG(), now = [], speak = [], critical = [];
+  const first = ALR.seen === null, was = ALR.seen || {};
+  pcs.forEach(p => { const w = p.now || {};
+    if (!p.online) { now.push(p.name + ' is offline'); if (!first && was[p.id]) speak.push('Warning: ' + p.name + ' has gone offline.'); return; }
+    const parts = [['cpu', 'CPU', w.cpu_temp != null ? w.cpu_temp : Math.max(-1, ...(w.cpus || []).map(x => x.temp).filter(x => x != null)), c.cpu, c.cpuCrit]]
+      .concat((w.gpus || []).map((g, i) => ['gpu' + i, dGpu(g.name), g.temp, c.gpu, c.gpuCrit]));
+    parts.forEach(([k, nm, t, lim, crit]) => { const key = p.id + ':' + k; if (t == null || t < 0) return;
+      if (t >= crit) { if (!ALR.crit[key]) critical.push(`${p.name}, ${nm} at ${Math.round(t)} degrees. Check it now.`); ALR.crit[key] = `${p.name} ${nm} ${Math.round(t)}°C`; } else if (t < crit - 5) delete ALR.crit[key];
+      if (t >= lim) { now.push(`${p.name} ${nm} ${Math.round(t)}°C`); if (!ALR.hot[key]) { ALR.hot[key] = 1; speak.push(`Warning: over-temperature detected on the ${p.name}. ${nm} at ${Math.round(t)} degrees.`); } }
+      else if (t < lim - 5) delete ALR.hot[key]; }); });
+  ALR.seen = Object.fromEntries(pcs.map(p => [p.id, !!p.online]));
+  if (q && !q.error) { const f = (q.jobs || []).filter(j => j.failed && j.stage !== 'done').map(j => j.name);
+    if (ALR.failed) f.filter(n => !ALR.failed.includes(n)).forEach(n => speak.push(`Asset job ${n.replace(/_/g, ' ')} has failed.`)); ALR.failed = f;
+    if (f.length) now.push(f.length + ' asset job' + (f.length > 1 ? 's' : '') + ' failed'); }
+  if (gl && !gl.error) { const g = {}; (gl.jobs || []).forEach(j => { g[j.id] = (j.counts || {}).failed || 0; });
+    if (ALR.gfail) (gl.jobs || []).forEach(j => { if (g[j.id] > (ALR.gfail[j.id] || 0)) speak.push(`Glia job ${j.title} has a failed part.`); }); ALR.gfail = g; }
+  ALR.live = now;
+  if (critical.length) voiceCritical(critical.join(' '));
+  else if (speak.length) voiceSay(speak.slice(0, 3).join(' ') + (speak.length > 3 ? ` And ${speak.length - 3} more warnings.` : ''));
+  return now;
+}
+function dSpark(cv, h) { const W = cv.clientWidth, H = cv.clientHeight; if (!W || !H || !h) return; const dpr = window.devicePixelRatio || 1;
+  cv.width = W * dpr; cv.height = H * dpr; const c = cv.getContext('2d'); c.scale(dpr, dpr); c.fillStyle = '#0f161e'; c.fillRect(0, 0, W, H);
+  c.strokeStyle = '#22303e'; c.lineWidth = 1; [25, 50, 75].forEach(p => { const y = Math.round(H - H * p / 100) + .5; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); });
+  const cpu = h.cpu || [], gp = h.g || [], gu = gp.length ? cpu.map((_, j) => { const v = gp.map(x => (x.util || [])[j]).filter(v => v != null); return v.length ? Math.max(...v) : null; }) : [];
+  [[h.ram, '#b79bf0'], [gu, '#cc99cc'], [h.ct, '#f2b441'], [cpu, '#56c4c9']].forEach(([v, col]) => { if (!v || !v.some(x => x != null)) return; const nn = v.length;
+    c.strokeStyle = col; c.lineWidth = 1.4; c.beginPath(); let s = false;
+    v.forEach((y, j) => { if (y == null) { s = false; return; } const x = W * (nn < 2 ? 1 : j / (nn - 1)), yy = H - 1 - (H - 2) * Math.min(1, Math.max(0, y) / 100);
+      if (!s) { c.moveTo(x, yy); s = true; } else c.lineTo(x, yy); }); c.stroke(); }); }
+// 2.7.38: each PC tile spans as many 2 px rows as it is tall, so tiles stack under each other with no dead space
+function dPack(P) {
+  const kids = [...P.children]; kids.forEach(c => { c.style.gridRowEnd = 'auto'; });
+  kids.forEach(c => { const mb = parseFloat(getComputedStyle(c).marginBottom) || 0; c.style.gridRowEnd = 'span ' + Math.max(1, Math.ceil((c.getBoundingClientRect().height + mb) / 2)); });
+}
+function dashFit(force) {
+  const d = $('dash'), P = $('dPcs'), sd = $('dSide'); if (!d || !P) return;
+  const n = Math.max(1, P.children.length), key = n + '|' + innerWidth + 'x' + innerHeight;
+  const fits = () => d.scrollHeight <= d.clientHeight + 1 && P.scrollHeight <= P.clientHeight + 1 && sd.scrollHeight <= sd.clientHeight + 1 && [...P.children, ...P.querySelectorAll('.pc2 > .pc'), ...sd.children].every(c => c.scrollWidth <= c.clientWidth + 1 && (c.classList.contains('grow') ? c.clientHeight >= c.firstElementChild.offsetHeight * 4 : c.scrollHeight <= c.clientHeight + 1));
+  const set = (c, f) => { P.style.gridTemplateColumns = `repeat(${c},minmax(0,1fr))`; d.style.setProperty('--f', f + 'px'); dPack(P); };
+  if (!force && DASH.key === key) { set(DASH.cols, DASH.f); if (fits()) return; }
+  let best = null;
+  for (let c = 1; c <= Math.min(n, 6); c++) { let lo = 7, hi = 24; set(c, lo); if (!fits()) continue;
+    while (hi - lo > 0.4) { const m = (lo + hi) / 2; set(c, m); if (fits()) lo = m; else hi = m; }
+    if (!best || lo > best.f + 0.2) best = {cols: c, f: lo}; }
+  if (!best) best = {cols: Math.min(n, 4), f: 7};
+  DASH.key = key; DASH.cols = best.cols; DASH.f = Math.floor(best.f * 4) / 4; set(DASH.cols, DASH.f);
+}
+// 2.7.34: Drives tile (every drive on every PC, tagged with the PC; Cluster + Asset drive first) and Task runner tile
+let DRV = {at: 0, v: null}, RUN = {at: 0, v: null};
+function dPre(c, op, ms) { if (Date.now() - c.at <= ms) return Promise.resolve(); c.at = Date.now(); return req(op, {}).then(r => { if (r && !r.error) c.v = r; }).catch(() => {}); }
+const dGet = c => c.v;
+const DICO = {
+  disk: '<svg viewBox="0 0 30 20"><rect x="1" y="5" width="28" height="12" rx="2" fill="#8d979f"/><rect x="1" y="5" width="28" height="5" rx="2" fill="#d3dade"/><rect x="4" y="13" width="14" height="1.6" fill="#5d666d"/><circle cx="24.5" cy="13.6" r="1.4" fill="#3ddc63"/></svg>',
+  sys: '<svg viewBox="0 0 30 20"><rect x="1" y="5" width="28" height="12" rx="2" fill="#8d979f"/><rect x="1" y="5" width="28" height="5" rx="2" fill="#d3dade"/><g fill="#1e90ff"><rect x="3" y="1" width="4" height="4"/><rect x="7.6" y="1" width="4" height="4"/><rect x="3" y="5.6" width="4" height="4"/><rect x="7.6" y="5.6" width="4" height="4"/></g><circle cx="24.5" cy="13.6" r="1.4" fill="#3ddc63"/></svg>',
+  net: '<svg viewBox="0 0 30 20"><rect x="1" y="1" width="28" height="11" rx="2" fill="#8d979f"/><rect x="1" y="1" width="28" height="4.5" rx="2" fill="#d3dade"/><circle cx="24.5" cy="9" r="1.4" fill="#3ddc63"/><rect x="14" y="12" width="2" height="4" fill="#3ddc63"/><rect x="5" y="16" width="20" height="2" fill="#3ddc63"/></svg>',
+  pic: '<svg viewBox="0 0 30 20"><rect x="1" y="5" width="28" height="12" rx="2" fill="#8d979f"/><rect x="1" y="5" width="28" height="5" rx="2" fill="#d3dade"/><rect x="3" y="0.5" width="10" height="8" fill="#fff" stroke="#5d666d" stroke-width=".8"/><path d="M4 7.5l3-3.5 2 2 1.5-1.5 2 3z" fill="#3ddc63"/><circle cx="10.5" cy="2.8" r="1" fill="#ffcc33"/><circle cx="24.5" cy="13.6" r="1.4" fill="#3ddc63"/></svg>'};
+const dGB = g => g == null ? '?' : g >= 1000 ? (g / 1024).toFixed(g >= 10240 ? 0 : 1) + ' TB' : Math.round(g) + ' GB';
+function dDrives(pcs) {
+  const dv = dGet(DRV) || {}, lab = Object.fromEntries((dv.drives || []).map(x => [x.letter, x.label])), rows = [];
+  pcs.forEach((p, k) => { if (!p.online) return; const w = p.now || {}, disks = (p.id === 'hub' && !(w.disks || []).length) ? (dv.hub_disks || []) : (w.disks || []);
+    disks.forEach(d => { const L = String(d.d || '').charAt(0).toUpperCase(), z = dv.node && p.id === dv.node, label = z ? (lab[L] || '') : '';
+      const r = {pc: p.name, lc: LCS[k % LCS.length], L, label, free: d.free, total: d.total, ico: L === 'C' ? 'sys' : 'disk', pin: 0};
+      if (z && L === dv.cluster) Object.assign(r, {pin: 2, name: 'Cluster drive', ico: 'net'});
+      else if (z && /asset/i.test(label)) Object.assign(r, {pin: 1, name: 'Asset drive', ico: 'pic'});
+      rows.push(r); }); });
+  if (!rows.length) return '';
+  rows.sort((a, b) => (b.pin - a.pin) || 0);
+  const row = r => { const used = r.total ? Math.max(0, Math.min(100, 100 - r.free / r.total * 100)) : 0, low = r.total && r.free / r.total < 0.1;
+    return `<div class="dr${r.pin ? ' pin' : ''}${low ? ' low' : ''}" style="--lc:${r.lc}">${DICO[r.ico]}<span class="nm">${r.pin ? '<b>' + esc(r.name) + '</b> ' : ''}${esc(r.label || (r.pin ? '' : 'Local Disk'))} (${esc(r.L)}:)</span><span class="tg">${esc(r.pc)}</span>
+      <div class="bar"><i><b style="width:${used.toFixed(0)}%"></b></i><span>${dGB(r.free)} free of ${dGB(r.total)}</span></div></div>`; };
+  return `<div class="pc drv" style="--lc:#26a0da"><h4>Drives <span class="dim" style="text-transform:none;letter-spacing:0">${rows.length} across the cluster</span></h4><div class="drl">${rows.map(row).join('')}</div></div>`;
+}
+function dRunner() {
+  const r = dGet(RUN); if (!r) return '';
+  const fm = s => s >= 3600 ? Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min' : s >= 60 ? Math.floor(s / 60) + ' min' : s + ' s';
+  const busy = (r.lanes || []).filter(l => l.busy);
+  return `<div class="pc" style="--lc:#99cc66"><h4>Task runner${r.waiting ? ' <span class="tWarm">' + r.waiting + ' waiting</span>' : ''}</h4>
+    ${busy.length ? busy.map(l => `<div class="ln"><span><b style="color:var(--text)">${esc(l.busy)}</b></span><span class="dim">${esc(l.lane)} · ${fm(l.secs || 0)}</span></div>`).join('') : '<div class="dk">idle</div>'}
+    ${r.last ? `<div class="dk" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">last: ${esc(r.last)}</div>` : ''}</div>`;
+}
+// 2.7.35: GPU strip across the top (one tile per card in the cluster: temperature big, the PC it is in, load, watts),
+// backups tile, packages tile (from the hub's Google feed), hub uptime + PCs that keep dropping off, red alert
+let XTR = {at: 0, v: null};
+function dGpuStrip(pcs) {
+  const c = VCFG(), t = [];
+  pcs.forEach((p, k) => { if (!p.online) return; ((p.now || {}).gpus || []).forEach(g => t.push({g, p, lc: LCS[k % LCS.length]})); });
+  if (!t.length) return '';
+  // 2.7.37: twice as tall; the degree sign at full size (the small "°C" read like a 6); cards Windows only gives counters for
+  // (Intel / Radeon / Snapdragon: load + memory like Task Manager, no temperature) show the chip's die temperature (the CPU's,
+  // same chip) marked "die", or their load big when there is no temperature at all; only the numbers a card reports are shown
+  return t.map(({g, p, lc}) => { const w = p.now || {}, die = g.temp == null && g.src === 'counters' && w.cpu_temp != null && w.temp_src !== 'approx';
+    const tp = g.temp != null ? g.temp : die ? w.cpu_temp : null, cls = tp == null ? '' : tp >= c.gpu ? 'hot' : tp >= c.gpu - 9 ? 'warm' : '';
+    const big = tp != null ? `${Math.round(tp)}°<small>${die ? 'die' : 'temp'}</small>` : g.util != null ? `${Math.round(g.util)}%<small>load</small>` : `--<small>no data</small>`;
+    const ln2 = [tp != null && g.util != null ? `<b>${Math.round(g.util)}%</b> load` : '', g.watts != null ? `<b>${Math.round(g.watts)}</b> W` : ''].filter(Boolean).join(' · ');
+    const ln3 = g.mem != null && g.mem > 0 ? `<b>${(g.mem / 1024).toFixed(1)}</b>${g.mem_total ? ' / ' + Math.round(g.mem_total / 1024) : ''} GB${g.fan != null ? ' · fan ' + g.fan + '%' : ''}` : g.fan != null ? 'fan ' + g.fan + '%' : '';
+    return `<div class="gu ${cls}" style="--uc:${lc}"><span class="nm">${esc(dGpu(g.name))}</span><span class="tp">${big}</span>
+      <span class="sd"><span class="tg">${esc(p.name)}</span>${ln2 ? '<br>' + ln2 : ''}${ln3 ? '<br>' + ln3 : ''}</span></div>`; }).join('');
+}
+const dAgo = ms => { const s = Math.max(0, (Date.now() - ms) / 1000); return s < 90 ? 'just now' : s < 5400 ? Math.round(s / 60) + ' min ago' : s < 129600 ? Math.round(s / 3600) + ' h ago' : Math.round(s / 86400) + ' d ago'; };
+// 2.7.41 (Owner): Local-Brain's Gemini mailbox (Claude asks Gemini on the Dell: Ask-Gemini\in -> out) in the side column:
+// running or stopped, questions waiting, the last question, and a red LIMIT line with the reset time when Gemini's quota is used up
+// (from the mailbox's last answer, or Antigravity's Gemini 5-hour reading at 0% left)
+function dGemBox() {
+  const m = (XTR.v || {}).mailbox; if (!m) return '';
+  const ag = (USE.v || {}).agy, tm = ms => new Date(ms + DCLK_OFF).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+  let lim = '';
+  if (m.limit) lim = 'Limit reached' + (m.reset_at ? ': back at ' + tm(m.reset_at * 1000) : '');
+  else if (ag && ag.gemini_5h === 0) lim = '5-hour limit reached' + (ag.gemini_5h_reset ? ': back ' + dHubT(ag.gemini_5h_reset) : '');
+  const last = m.last ? `<div class="ln"><span class="dim" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.last.replace(/\.txt$/i, ''))}</span><span class="dim">${m.last_at ? dAgo(m.last_at * 1000) : ''}${m.secs != null ? ' · ' + m.secs + ' s' : ''}${m.code ? ' · <span class="tHot">error ' + m.code + '</span>' : ''}</span></div>` : '';
+  return `<div class="pc" style="--lc:#4f8ff7"><h4>Gemini mailbox</h4>${lim ? `<div class="raBar" style="font-size:1em;animation:none;background:#ff3344">${esc(lim)}</div>` : ''}
+    <div class="ln"><span><b style="color:${m.up ? '#33ff66' : '#ff3344'}">${m.up ? 'RUNNING' : 'STOPPED'}</b></span><span>${m.waiting ? '<b class="tWarm">' + m.waiting + ' waiting</b>' : '<span class="dim">nothing waiting</span>'}</span></div>${last}</div>`;
+}
+function dBackup() {
+  const x = (XTR.v || {}), b = x.backup, sy = x.sync; if (!b && !sy) return '';
+  let h = '';
+  if (b) { const t = b.last ? Date.parse(b.last.replace(' ', 'T')) : 0, stale = !t || Date.now() - t > 36 * 3600000, bad = b.ok === false || stale;
+    h += `<div class="ln"><span>Nightly backup${b.running ? ' <span class="tWarm">running ' + esc(b.step || '') + '</span>' : ''}</span><span class="${bad ? 'tHot' : ''}" style="${bad ? '' : 'color:#33ff66'}"><b>${b.ok === false ? 'FAILED' : stale ? 'STALE' : 'OK'}</b> · ${t ? dAgo(t) : 'never'}</span></div>`;
+    if (b.ok === false && b.error) h += `<div class="dk tHot" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(b.error)}</div>`;
+    else if (b.zip_mb) h += `<div class="dk">${(b.zip_mb / 1024).toFixed(1)} GB zip · ${b.mirrored || 0} assets mirrored${b.free_gb != null ? ' · ' + dGB(b.free_gb) + ' free there' : ''}</div>`; }
+  if (sy && sy.at) { const m = /^\S+\s+\S+\s+(.*)$/.exec(sy.line || ''), stale = Date.now() - sy.at * 1000 > 3 * 86400000;
+    h += `<div class="ln"><span>Asset sync to storage</span><span class="${stale ? 'tHot' : 'dim'}">last copy ${dAgo(sy.at * 1000)}</span></div>${m ? `<div class="dk" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m[1])}</div>` : ''}`; }
+  return `<div class="pc" style="--lc:#66cccc"><h4>Backups</h4>${h}</div>`;
+}
+function dPkgs() {
+  const g = GF.v || {}, l = g.pkgs; if (!l || !l.length) return '';
+  const st = s => s === 'out for delivery' ? ['ofd', 'Out for delivery'] : s === 'delivered' ? ['dlv', 'Delivered'] : s === 'shipped' ? ['', 'Shipped'] : ['dim', s ? s.charAt(0).toUpperCase() + s.slice(1) : ''];
+  return `<div class="pc" style="--lc:#ffcc66"><h4>Packages</h4>${l.slice(0, 5).map(x => { const [c, w] = st(x.status);
+    return `<div class="pk"><span class="it"><b style="color:var(--text)">${esc(x.item || x.from || x.carrier)}</b></span><span class="st ${c}">${x.status === 'delivered' ? w : esc(x.arriving ? 'Arriving ' + x.arriving.replace(/^(arriving\s*)/i, '') : w)}</span>
+      <span class="nu">${esc([x.carrier, x.num, x.status !== 'delivered' && x.arriving ? w : ''].filter(Boolean).join(' · ') || x.subject)}</span></div>`; }).join('')}</div>`;
+}
+function dRedAlert(lost) {
+  const crit = Object.values(ALR.crit || {}).filter(v => typeof v === 'string');
+  if (lost) crit.push('Lost contact with the hub');
+  document.body.classList.toggle('redalert', crit.length > 0);
+  return crit.length ? `<div class="raBar">\u26A0 Red alert \u00B7 ${crit.map(esc).join(' \u00B7 ')}</div>` : '';
+}
+const dHalf = h => h ? `<div class="pc2">${h}</div>` : '';      // Dec 8: one row, two half tiles (or one full when only one has data)
+// 2.7.39: the Token Log page's "saved by doing it at home", cut down for the board
+function dSaved() {
+  const u = USE.v, s = u && u.savings; if (!s || !s.all) return '';
+  const $f = v => '$' + (+v || 0).toFixed(2), a = s.all, t = s.today || {}, w = s.week || {};
+  const k = n => n >= 1e6 ? (n / 1e6).toFixed(2) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(n || 0);
+  const row = (lbl, what, usd, neg) => `<span>${lbl}</span><b>${what}</b><span class="m${neg ? ' neg' : ''}">${neg ? '-' : ''}${$f(usd)}</span>`;
+  const tps = x => x && x.tps ? `<b>${x.tps}</b> tok/s` : '<b>--</b>';
+  return `<div class="pc sav"><h4>Saved by doing it at home <span class="dim" style="text-transform:none;letter-spacing:0">since ${esc(s.since || '')} (estimate)</span></h4><div class="sw">
+    <div><div class="big">${$f(a.net)}</div><div class="cap">up to ${$f(a.net_premium)} at premium rates</div></div>
+    <div><div class="cap">Today</div><div class="mid">${$f(t.net)}</div><div class="cap">Last 7 days</div><div class="mid">${$f(w.net)}</div></div>
+    <div class="br">${row('Tokens', k(a.tokens_out) + ' out · ' + k(a.tokens_in) + ' in', a.tokens_usd)}${row('P40 steps', k(a.steps) + ' in ' + (a.jobs || 0) + ' jobs', a.pictures_usd)}
+      ${row('Neuron pictures', (a.node_pics || 0) + ' pictures', a.node_pics_usd)}${row('3D models', String(a.meshes || 0), a.meshes_usd)}${row('Electricity', '', a.power_usd, true)}</div>
+    <div class="gap"></div>
+    <div class="sp"><span class="cap">today</span>${tps(u.today)}<span class="cap">7 days</span>${tps(u.week)}<span class="cap">all</span>${tps(u.all)}</div></div></div>`;
+}
+// 2.7.39: AI usage, its own tile: a coloured ring per plan limit (% LEFT: green 50%+, amber 15-49%, red under 15%) with when it resets.
+// Claude + Gemini from their usage pages (hub: Tools\plan_usage.py, hidden Edge window), Antigravity from `agy usage --json`.
+const dHubT = iso => { const t = Date.parse(iso || ''); if (!t) return ''; const d = new Date(t + DCLK_OFF); return d.toLocaleDateString('en-US', {weekday: 'short'}) + ' ' + d.toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'}); };
+function dUsage() {
+  const u = USE.v; if (!u) return '';
+  const pl = u.plans || {}, ag = u.agy, col = v => v == null ? '#6e7a86' : v >= 50 ? '#33dd66' : v >= 15 ? '#ffbb33' : '#ff3344';
+  const ring = (label, left, reset, off) => `<div class="dn${off ? ' off' : ''}" style="--pc:${col(off ? null : left)};--p:${off || left == null ? 0 : left}"><div class="pie"><b>${off ? 'off' : left == null ? '--' : left + '%'}<small>${off ? '' : 'left'}</small></b></div><div class="dl">${esc(label)}</div><div class="dr2">${reset ? 'resets ' + esc(reset) : '&nbsp;'}</div></div>`;
+  const grp = (name, c, body) => body ? `<div class="grp" style="--gc:${c}"><span class="gt">${name}</span>${body}</div>` : '';
+  const page = (k, name, c) => { const v = pl[k]; if (!v) return '';
+    if (!v.ok) return grp(name, c, `<span class="msg">${esc(v.error || 'no reading')}${/sign/i.test(v.error || '') ? ' (on the Dell)' : ''}</span>`);
+    const hit = (v.items || []).filter(x => x.used >= 100).map(x => `<span class="msg" style="color:#ff3344;font-weight:bold">${/week/i.test(x.label) ? 'Weekly' : '5-hour'} limit reached: back ${esc((x.resets || '?').replace(/^at /i, 'at '))}</span>`).join('');
+    return grp(name, c, hit + (v.items || []).slice(0, 4).map(x => ring(x.label.replace(/^current (usage|session)$/i, '5-hour session').replace(/^weekly limit$/i, 'This week'), x.used == null ? null : Math.max(0, 100 - x.used), (x.resets || '').replace(/^at /i, ''))).join('')); };
+  // 2.7.40: Claude's 5-hour session first; when the page lists no session yet (nothing used in this window) the ring says so
+  const cl = pl.claude;
+  if (cl && cl.ok && !(cl.items || []).some(x => /session|5.?h|hour/i.test(x.label))) cl.items = [{label: '5-hour session', used: null, resets: 'when you next use it'}].concat(cl.items || []);
+  if (cl && cl.ok) cl.items.sort((a, b) => (/session|5.?h|hour/i.test(b.label) ? 1 : 0) - (/session|5.?h|hour/i.test(a.label) ? 1 : 0));
+  let h = page('claude', 'Claude', '#d97757') + page('gemini', 'Gemini', '#4f8ff7');   // 2.7.41: Gemini in the tile (Owner), not the side column
+  if (ag) h += grp('Antigravity', '#99cc66', ring('Gemini 5-hour', ag.gemini_5h, dHubT(ag.gemini_5h_reset)) + ring('Gemini week', ag.gemini_wk, dHubT(ag.gemini_wk_reset))
+    + ring('Claude/GPT 5-hour', ag.tp_5h, dHubT(ag.tp_5h_reset), ag.tp_5h_disabled) + ring('Claude/GPT week', ag.tp_wk, dHubT(ag.tp_wk_reset), ag.tp_wk_disabled));
+  if (!h) return '';
+  const at = pl.at ? ' · pages read ' + dAgo(pl.at * 1000) : '';
+  return `<div class="pc use" style="--lc:#cc99cc"><h4>AI usage <span class="dim" style="text-transform:none;letter-spacing:0">plan left${esc(at)}</span></h4><div class="ul">${h}</div></div>`;
+}
+// 2.7.40: Gemini's own strip in the side column: % left now (5-hour) and this week, a LIMIT REACHED line with its reset time
+function dGemini() {
+  const u = USE.v, v = u && u.plans && u.plans.gemini; if (!v) return '';
+  if (!v.ok) return `<div class="pc" style="--lc:#4f8ff7"><h4>Gemini</h4><div class="dk">${esc(v.error || 'no reading')}</div></div>`;
+  const it = v.items || [], now = it.find(x => /current|session|5.?h/i.test(x.label)), wk = it.find(x => /week/i.test(x.label));
+  const col = l => l >= 50 ? '#33dd66' : l >= 15 ? '#ffbb33' : '#ff3344';
+  const bar = (lbl, x) => { if (!x) return ''; const l = Math.max(0, 100 - x.used);
+    return `<div class="ln"><span>${lbl}</span><span><b style="color:${col(l)}">${l}% left</b> <span class="dim">resets ${esc((x.resets || '?').replace(/^at /i, ''))}</span></span></div>
+      <div style="height:.45em;background:#26313d;border-radius:.3em;margin:.1em 0 .25em"><div style="height:100%;width:${l}%;background:${col(l)};border-radius:.3em"></div></div>`; };
+  const hit = [now, wk].filter(x => x && x.used >= 100).map(x => (/week/i.test(x.label) ? 'Weekly' : '5-hour') + ' limit reached: back ' + (x.resets || '?').replace(/^at /i, 'at '));
+  return `<div class="pc" style="--lc:#4f8ff7"><h4>Gemini</h4>${hit.map(t => `<div class="raBar" style="font-size:1em;animation:none;background:#ff3344">${esc(t)}</div>`).join('')}${bar('5-hour', now)}${bar('This week', wk)}</div>`;
+}
+// 2.7.32: the week along the bottom: one box per day (2.7.33: text 2x, boxes 18vh, 2 events) (hub's days): weather, the work shift or "Off work", events, 12-hour times
+const h12 = s => { const m = /^(\d{1,2}):(\d\d)/.exec(s || ''); if (!m) return s || ''; const H = +m[1]; return (H % 12 || 12) + ':' + m[2] + (H < 12 ? ' AM' : ' PM'); };
+function dWeek() {
+  if (LB.calendar && (!DCAL.v || Date.now() - DCAL.at > 60000)) { try { DCAL = {at: Date.now(), v: JSON.parse(LB.calendar() || '{}')}; } catch (e) { DCAL = {at: Date.now(), v: {}}; } }
+  gfGet();
+  const pad = x => String(x).padStart(2, '0'), key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const t0 = hubNow(); t0.setHours(12, 0, 0, 0);
+  const days = Array.from({length: 7}, (_, i) => { const d = new Date(+t0 + i * 86400000); return {d, k: key(d), work: [], ev: []}; }), byK = Object.fromEntries(days.map(x => [x.k, x]));
+  ((SCHED || {}).shifts || []).forEach(x => { const day = byK[x.date]; if (!day) return;
+    if (x.kind === 'work') day.work.push(x); else day.ev.push({title: x.title, all_day: x.all_day, t: x.start || '', color: '#66cccc', s: x.begin_ms}); });
+  const c = DCAL.v || {}, ext = (c.access ? (c.events || []) : []).concat(c.access ? [] : (((GF.v || {}).cal) || []));
+  ext.forEach(e => { if (e.all_day) { for (let b = +e.begin; b < (+e.end || +e.begin + 1); b += 86400000) { const u = new Date(b), day = byK[u.getUTCFullYear() + '-' + pad(u.getUTCMonth() + 1) + '-' + pad(u.getUTCDate())];
+        if (day) day.ev.push({title: e.title, all_day: true, t: '', color: e.color, s: b}); } return; }
+    const w = new Date(+e.begin + DCLK_OFF), day = byK[key(w)]; if (day) day.ev.push({title: e.title, all_day: false, t: pad(w.getHours()) + ':' + pad(w.getMinutes()), color: e.color, s: +e.begin}); });
+  const dl = (WX && WX.d && WX.d.daily) || {}, wi = Object.fromEntries((dl.time || []).map((k, i) => [k, i]));
+  return days.map((x, n) => { const i = wi[x.k], w = i != null ? wxCode(dl.weather_code[i]) : null, pp = i != null && dl.precipitation_probability_max ? dl.precipitation_probability_max[i] : 0;
+    const ev = x.ev.sort((a, b) => (b.all_day - a.all_day) || a.s - b.s), more = ev.length > 2 ? ev.length - 2 : 0;
+    return `<div class="wk${n === 0 ? ' today' : ''}"><div class="wh"><b>${n === 0 ? 'Today' : esc(x.d.toLocaleDateString([], {weekday: 'short'}))}</b><span class="dim">${x.d.getMonth() + 1}/${x.d.getDate()}</span></div>
+      ${w ? `<div class="ww"><span class="wi" style="--wc:${w[3]}" title="${esc(w[2])}">${w[1]}</span><span class="hi">${dN(dl.temperature_2m_max[i])}°</span><span class="lo">${dN(dl.temperature_2m_min[i])}°</span>${pp ? '<b style="color:#99ccff">' + pp + '%</b>' : ''}<span class="dim" style="overflow:hidden;text-overflow:ellipsis">${esc(w[2])}</span></div>` : ''}
+      ${x.work.length ? x.work.map(s => `<div class="wj on">Work ${esc(h12(s.start))}${s.end ? '–' + esc(h12(s.end)) : ''}</div>`).join('') : '<div class="wj off">Off work</div>'}
+      ${ev.slice(0, 2).map(e => `<div class="we"><i style="background:${esc(e.color || '#66cccc')}"></i>${e.all_day ? '' : '<b>' + esc(h12(e.t)) + '</b> '}${esc(e.title)}</div>`).join('')}${more ? `<div class="we dim">+${more} more</div>` : ''}</div>`; }).join('');
+}
+// 2.7.32: one estimated power number for the whole cluster: measured card + CPU watts where a PC reports them, CPU load x a typical
+// package power where it does not, plus a base for the rest of each machine (board, disks, fans, screen). Offline PCs count 0.
+function dPowerEst(p) {
+  if (!p.online) return 0; const w = p.now || {}, lap = w.battery != null && w.battery >= 0, phone = !!w.phone;
+  if (phone) return 3;
+  const g = (w.gpus || []).reduce((a, x) => a + (x.watts || 0), 0), cw = (w.cpus || []).reduce((a, x) => a + (x.watts || 0), 0);
+  const cpu = cw > 0 ? cw : (w.cpu || 0) / 100 * (lap ? 40 : 90) + (lap ? 6 : 15);
+  return g + cpu + (p.id === 'hub' ? 90 : lap ? 12 : 45);
+}
+const dKw = w => w >= 1000 ? (w / 1000).toFixed(2) + ' kW' : Math.round(w) + ' W';
+// 2.7.32: the token log in one line (the hub's Tokens page, cut down): today written / read, speed, this week, hosted AI used today
+let USE = {at: 0, v: null};
+function dTok() {
+  if (Date.now() - USE.at > 60000) { USE.at = Date.now(); req('usage', {}).then(r => { if (r && !r.error) USE.v = r; }).catch(() => {}); }
+  const u = USE.v; if (!u) return '';
+  const k = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n || 0), t = u.today || {}, w = u.week || {};
+  const ho = Object.entries(u.hosted_today || {}).map(([n, v]) => n + ' ' + k((v.out || 0) + (v.in || 0))).join(', ');
+  const sa = (u.savings || {}).all;
+  return `<span class="tok">tokens today <b>${k(t.out)}</b> out${sa && sa.net != null ? ' · <span class="sav">saved $' + (+sa.net).toFixed(2) + '</span>' : u.saved_today ? ' · <span class="sav">saved $' + (+u.saved_today).toFixed(2) + '</span>' : ''}${ho ? ' · hosted ' + esc(ho) : ''}</span>`;
+}
+async function drawDash() {
+  document.body.classList.add('dash');
+  if (!$('dash')) { $('main').innerHTML = `<div id="dash"><div id="dTop"><span class="ttl" id="dTtl">Local-Brain</span><span id="dConn"></span><span id="dSum" class="dim">Asking the hub...</span><div id="dShip"></div><div id="dClock"></div></div><div id="dGpu"></div><div id="dWarn"></div><div id="dBody"><div id="dPcs"></div><div id="dSide"></div></div><div id="dWeek"></div></div>`;
+    dClock(); dConn(); $('dTtl').onclick = dNav; $('dClock').onclick = dNav; $('dSum').onclick = dNav; }
+  const [r, st, gw, gl, q, xs] = await Promise.all([req('sensors', {points: 30}), req('status'), req('gwork'), req('glia'), req('queue'), req('xstatus'), dPre(DRV, 'drives', 120000), dPre(RUN, 'runner', 10000), dPre(XTR, 'extras', 60000)]);
+  XS = xs && !xs.error && xs.pcs ? Object.fromEntries(xs.pcs.map(p => [p.id, p])) : null;
+  if (tab !== 'status' || !$('dash')) return;
+  if (!r || r.error) { $('dSum').innerHTML = `<span class="err">${esc((r && r.error) || 'no answer from the hub')}</span>`; return; }
+  const GW = gw && !gw.error ? gw : {pcs: {}, hub: {work: []}}, pcs = r.pcs || [], on = pcs.filter(p => p.online); dClockSync(pcs); dClock();
+  let W = 0, ng = 0, busy = 0, hot = null;
+  on.forEach(p => { const w = p.now || {}; (w.gpus || []).forEach(x => { W += x.watts || 0; ng++; if ((x.util || 0) >= 20) busy++; if (x.temp != null && (hot == null || x.temp > hot)) hot = x.temp; });
+    (w.cpus || []).forEach(x => W += x.watts || 0); });
+  const PW = pcs.reduce((a, p) => a + dPowerEst(p), 0);   // 2.7.32: one estimated total for the whole cluster
+  const jobs = on.reduce((a, p) => a + (((p.id === 'hub' ? GW.hub : (GW.pcs || {})[p.id]) || {}).work || []).length, 0);
+  $('dSum').innerHTML = `<span><b>${on.length}</b>/${pcs.length} PCs online</span><span class="pwr" title="measured cards + CPUs ${Math.round(W)} W, the rest estimated">⚡ <b>≈ ${dKw(PW)}</b> cluster · ${(PW / 120).toFixed(1)} A</span>${dTok()}<span><b>${busy}</b>/${ng} cards busy</span>${hot != null ? `<span>hottest card ${dT(hot)}</span>` : ''}<span><b>${jobs}</b> jobs on PCs</span>${q && !q.error ? `<span>queue <b>${(q.jobs || []).filter(j => j.stage !== 'done').length}</b>${q.paused ? ' paused' : ''}</span>` : ''}`;
+  $('dShip').innerHTML = dShip(pcs, W, jobs);
+  const al = dAlerts(pcs, q, gl), vc = VCFG();
+  $('dGpu').innerHTML = dGpuStrip(pcs);
+  $('dWarn').innerHTML = dRedAlert(false) + (al.length ? `<div class="warnBar">\u26A0 ${al.map(esc).join(' \u00B7 ')}${vc.on ? (quietNow(vc) ? ' <span style="opacity:.7">(quiet hours)</span>' : '') : ' <span style="opacity:.7">(voice off)</span>'}</div>` : '');
+  $('dPcs').innerHTML = pcs.map((p, k) => dPc(p, k, GW)).join('') + dHalf(dSaved() + dUsage()) + dDrives(pcs);
+  $('dSide').innerHTML = dSide(st, gl, q);
+  $('dWeek').innerHTML = dWeek();
+  DASH.draws++; dashFit(DASH.draws % 6 === 1);
+  pcs.forEach((p, k) => { const cv = document.querySelector(`canvas[data-sp="${k}"]`); if (cv) dSpark(cv, p.hist); });
+}
+addEventListener('resize', () => { if ($('dash')) { dashFit(true); } });
+// ---------------------------------------------------------------- the asset queue: sort, approve or redo, look at the pictures
+let QSORT = (() => { try { return localStorage.getItem('qSort') || 'progress'; } catch (e) { return 'progress'; } })(), QSHOW = 30;
+function qSorted(jobs) {
+  const pct = j => j.stage === 'done' ? 100 : (j.pct != null ? j.pct : ({waiting: 0, shape: 33, build: 67}[j.stage] || 0));
+  const seq = j => j.seq ?? 0, group = j => j.stage === 'done' ? 2 : j.failed ? 1 : 0, l = jobs.slice();
+  if (QSORT === 'newest') return l.sort((a, b) => seq(b) - seq(a));
+  if (QSORT === 'oldest') return l.sort((a, b) => seq(a) - seq(b));
+  if (QSORT === 'review') return l.filter(j => j.stage === 'done' && !j.approved).sort((a, b) => (!!b.needs_review) - (!!a.needs_review) || (b.done_at || 0) - (a.done_at || 0));
+  if (QSORT === 'complete') return l.sort((a, b) => (b.stage === 'done') - (a.stage === 'done') || (b.done_at || 0) - (a.done_at || 0) || pct(b) - pct(a) || seq(b) - seq(a));
+  return l.sort((a, b) => group(a) - group(b) || (group(a) === 2 ? (b.done_at || 0) - (a.done_at || 0) || seq(b) - seq(a) : pct(a) - pct(b) || seq(a) - seq(b)));
+}
+let QJ = [];
+async function drawQueue() {
+  $('main').innerHTML = '<div class="dim">Asking the hub...</div>'; const r = await req('queue');
+  if (r.error) { $('main').innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
+  QJ = r.jobs || []; const waiting = QJ.filter(j => j.stage === 'done' && !j.approved).length;
+  const list = qSorted(QJ).slice(0, QSHOW);
+  const stat = j => j.stage === 'done' ? (j.approved ? '<span style="color:var(--ok)">approved</span>' : j.needs_review ? '<span class="err">needs review</span>' : 'finished')
+    : j.failed ? '<span class="err">failed twice</span>' : `${esc(j.where || j.stage)}${j.pct != null ? ' · ' + j.pct + '%' : ''}`;
+  $('main').innerHTML = `<h2>Asset queue ${r.paused ? '<span class="dim">(paused)</span>' : ''}</h2>
+    <div class="row" style="margin-bottom:10px"><select id="qs" style="margin:0"><option value="progress">In progress first</option><option value="review">To review (${waiting})</option>
+      <option value="newest">Newest</option><option value="oldest">Oldest</option><option value="complete">Complete</option></select><button class="btn" id="qp" style="flex:0 0 auto">${r.paused ? 'Resume' : 'Pause'}</button></div>
+    <div class="card">${list.map((j, i) => `<div class="tile" style="display:block">
+      <div style="display:flex;gap:10px;align-items:center">${j.pics && j.pics.length ? `<img id="qt${i}" data-name="${esc(j.name)}" alt="" style="width:64px;height:64px;border-radius:8px;background:#0f161e;object-fit:contain;flex:0 0 64px">` : '<div style="width:64px;flex:0 0 64px"></div>'}
+        <div style="flex:1;min-width:0"><b>${esc(j.name)}</b><div class="small dim">${esc(j.set)} · ${stat(j)}${j.score != null ? ` · Claude ${j.score}/10` : ''}</div>
+        ${j.needs_review && !j.approved ? `<div class="small err">${esc(j.needs_review.replace(/^Needs review [0-9: -]+: /, ''))}</div>` : ''}${j.note ? `<div class="small dim">Note: ${esc(j.note)}</div>` : ''}</div></div>
+      ${j.stage === 'done' && !j.approved ? `<div class="row" style="margin-top:8px"><button class="btn go" data-ok="${esc(j.name)}">Approve</button><button class="btn" data-redo="${esc(j.name)}">Redo...</button></div>` : ''}</div>`).join('') || '<div class="dim">Nothing here.</div>'}
+      ${qSorted(QJ).length > QSHOW ? '<button class="btn" id="qmore" style="width:100%;margin-top:8px">Show more</button>' : ''}</div>
+    <div class="card"><h3>Add an asset</h3><input id="an" placeholder="short_name"><textarea id="ad" rows="3" placeholder="what it is"></textarea><button class="btn go" id="aa" style="width:100%">Add to the queue</button><div class="small" id="as"></div></div>`;
+  $('qs').value = QSORT; $('qs').onchange = () => { QSORT = $('qs').value; QSHOW = 30; try { localStorage.setItem('qSort', QSORT); } catch (e) {} drawQueue(); };
+  if ($('qmore')) $('qmore').onclick = () => { QSHOW += 30; drawQueue(); };
+  $('qp').onclick = async () => { await req(r.paused ? 'queue_resume' : 'queue_pause'); drawQueue(); };
+  $('aa').onclick = async () => { const x = await req('queue_add', {name: $('an').value.trim(), desc: $('ad').value.trim()}); $('as').textContent = x.error || x.message || ''; };
+  document.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { b.disabled = true; b.textContent = 'Approving...'; const x = await req('review', {name: b.dataset.ok, action: 'approve'}); if (x.error) { b.disabled = false; b.textContent = 'Approve'; alert(x.error); } else drawQueue(); });
+  document.querySelectorAll('[data-redo]').forEach(b => b.onclick = () => redoPopup(b.dataset.redo));
+  // thumbnails one after another (not all at once), each opens the picture viewer
+  for (let i = 0; i < list.length; i++) { const j = list[i], im = $('qt' + i); if (!im) continue; im.onclick = () => viewer(j);
+    if (tab !== 'queue' || !document.body.contains(im)) break; const t = await req('qpic', {name: j.name, pic: j.pics[0], size: 160}); if (t.data && document.body.contains(im)) im.src = `data:${t.type};base64,${t.data}`; }
+}
+function redoPopup(name) {
+  popup({title: 'redo ' + name, steps: ['Pick where to start again.', 'Say what is wrong (it goes into the new picture\'s prompt).', 'Press <b>Redo it</b>.'],
+    extra: `<select id="rw"><option value="picture">A new picture (everything after it is rebuilt)</option><option value="views">New back and side views (texture only)</option>
+      <option value="shape">A new 3D shape from the same picture</option><option value="build">The build only (cleanup, meshes, texture, rig)</option></select>
+      <textarea id="rn" rows="3" placeholder="tail too short, colours too dark..."></textarea>`, readyText: 'Redo it', laterText: 'Cancel',
+    check: async () => { const x = await req('review', {name, action: 'redo', what: $('rw').value, note: $('rn').value.trim()}); return x.error ? {ok: false, why: x.error} : {ok: true}; },
+    onDone: () => drawQueue()});
+}
+function viewer(j) {
+  let k = 0; const sh = document.createElement('div'); sh.id = 'shade';
+  sh.innerHTML = `<div class="box"><h2 style="margin-bottom:2px">${esc(j.name)}</h2><div class="small dim" id="vn"></div>
+    <img id="vi" alt="" style="width:100%;min-height:200px;border-radius:8px;background:#fff;margin:8px 0;object-fit:contain">
+    <div class="row"><button class="btn" id="vp">Back</button><button class="btn" id="vx">Close</button><button class="btn" id="vf">Next</button></div>
+    ${j.stage === 'done' && !j.approved ? `<div class="row" style="margin-top:8px"><button class="btn go" id="vok">Approve</button><button class="btn" id="vre">Redo...</button></div>` : ''}</div>`;
+  document.body.appendChild(sh);
+  const show = async () => { $('vn').textContent = `${k + 1} of ${j.pics.length}: ${j.pics[k]}`; $('vi').src = ''; const t = await req('qpic', {name: j.name, pic: j.pics[k], size: 900}); if (t.data && $('vi')) $('vi').src = `data:${t.type};base64,${t.data}`; };
+  $('vp').onclick = () => { k = (k + j.pics.length - 1) % j.pics.length; show(); }; $('vf').onclick = () => { k = (k + 1) % j.pics.length; show(); }; $('vx').onclick = () => sh.remove();
+  if ($('vok')) $('vok').onclick = async () => { const x = await req('review', {name: j.name, action: 'approve'}); if (x.error) alert(x.error); else { sh.remove(); drawQueue(); } };
+  if ($('vre')) $('vre').onclick = () => { sh.remove(); redoPopup(j.name); };
+  show();
+}
+async function drawAssets() {
+  $('main').innerHTML = '<div class="dim">Asking the hub...</div>'; const r = await req('assets');
+  if (r.error) { $('main').innerHTML = `<div class="card err">${esc(r.error)}</div>`; return; }
+  $('main').innerHTML = `<h2>Recent assets</h2><div class="grid">${(r.assets || []).map((a, i) => `<div><img id="im${i}" alt=""><div class="small">${esc(a.name)}</div><div class="small dim">${esc(a.time)}</div></div>`).join('')}</div>`;
+  for (const [i, a] of (r.assets || []).slice(0, 12).entries()) { if (tab !== 'assets') break; const t = await req('thumb', {set: a.set, name: a.name}); if (t.data && $('im' + i)) $('im' + i).src = `data:${t.type};base64,${t.data}`; }
+}
+function drawSettings() {
+  S = JSON.parse(LB.settings());
+  if (S.kiosk || S.view_only) {               // Fable Dec 6 #4: anyone at the wall can reach this tab
+    $('main').innerHTML = `<h2>Status panel</h2><div class="card"><h3>Paired with ${esc(S.hub)}</h3><div class="small dim">Hub code ${esc(S.hub_code)} · app ${esc(S.version)}<br>View only. The hub controls this panel (Neurons > Phone app).<br>${esc(panelSpecs())}</div>
+      <button class="btn" id="fgP" style="margin-top:10px">Forget this hub</button></div>
+      <div class="card"><h3>Weather place</h3><div class="small dim">Now: ${esc((wxPlace() || {}).name || 'not set')}. Type a city or ZIP.</div><input id="wxIn" placeholder="City or ZIP"><button class="btn go" id="wxGo">Set</button><div class="small" id="wxSt"></div></div>
+      <div class="card"><h3>Silent updates</h3><div class="small dim" id="ownSt"></div><button class="btn" id="ownOff" hidden>Turn off silent updates</button></div>
+      <div class="card"><h3>Spoken warnings</h3><div class="small dim">Over-temperature, a Neuron going offline, failed asset or Glia jobs. Uses the alarm volume. Silent in quiet hours.</div>
+        <label class="row" style="margin:8px 0"><input type="checkbox" id="vOn" style="width:auto;flex:0 0 auto;margin:0"> <span>Speak warnings</span></label>
+        <div class="row"><span class="small">Quiet from</span><input id="vFrom" type="time"><span class="small">to</span><input id="vTo" type="time"></div>
+        <div class="row"><span class="small">CPU warn at °C</span><input id="vCpu" type="number" min="60" max="110"><span class="small">card at °C</span><input id="vGpu" type="number" min="60" max="110"></div>
+        <div class="row"><span class="small">Critical (speaks even in quiet hours, wakes the screen): CPU °C</span><input id="vCpuC" type="number" min="60" max="120"><span class="small">card °C</span><input id="vGpuC" type="number" min="60" max="120"></div>
+        <div class="row"><button class="btn go" id="vSave">Save</button><button class="btn" id="vTest">Test voice</button></div><div class="small" id="vSt"></div></div>
+      <div class="card"><h3>Ship name</h3><input id="shIn" maxlength="32" value="${esc(shipName())}"><button class="btn go" id="shGo">Set</button></div>`;
+    { const c = VCFG(); $('vOn').checked = c.on; $('vFrom').value = c.from; $('vTo').value = c.to; $('vCpu').value = c.cpu; $('vGpu').value = c.gpu; $('vCpuC').value = c.cpuCrit; $('vGpuC').value = c.gpuCrit; }
+    $('vSave').onclick = () => { const c = {on: $('vOn').checked, from: $('vFrom').value || '22:00', to: $('vTo').value || '07:00', cpu: +$('vCpu').value || 90, gpu: +$('vGpu').value || 87, cpuCrit: +$('vCpuC').value || 97, gpuCrit: +$('vGpuC').value || 93};
+      try { localStorage.setItem('voice', JSON.stringify(c)); } catch (e) {} $('vSt').textContent = 'Saved.' + (quietNow(c) ? ' Quiet hours now.' : ''); };
+    $('vTest').onclick = () => { voiceSay('Warning: this is a test of the Local-Brain status panel.', true); $('vSt').textContent = LB.say ? 'Speaking (alarm volume). No voice on the board? You hear only the tone: install Speech Services by Google.' : 'This app has no voice.'; };
+    $('shGo').onclick = () => { const v = $('shIn').value.trim().slice(0, 32); try { if (v) localStorage.setItem('shipName', v); else localStorage.removeItem('shipName'); } catch (e) {} $('shIn').value = shipName(); };
+    { let o = {}; try { o = JSON.parse((LB.ownerState && LB.ownerState()) || '{}'); } catch (x) {}      // 2.7.25
+      $('ownSt').textContent = o.owner ? 'On: hub updates install by themselves (this app is device owner of this board).' : 'Off: each update asks you to press Install. Kiosk-Silent-Updates.bat on the Dell turns it on (needs USB debugging on the board).';
+      $('ownOff').hidden = !o.owner; $('ownOff').onclick = () => { if (confirm('Turn off silent updates? Updates will ask for Install again.')) { LB.leaveOwner(); show('settings'); } }; }
+    $('wxGo').onclick = async () => { const q = $('wxIn').value.trim(); if (!q) return; $('wxSt').textContent = 'Looking it up...';
+      const r = await call('geocode', q), g = r && !r.error && (r.results || [])[0];
+      if (!g) { $('wxSt').textContent = (r && r.error) || 'Not found. Try "City, State" or just the city.'; return; }
+      const pl = {name: g.name + (g.admin1 ? ', ' + g.admin1 : ''), lat: g.latitude, lon: g.longitude}; try { localStorage.setItem('wxPlace', JSON.stringify(pl)); } catch (e) {}
+      $('wxSt').textContent = 'Set to ' + pl.name + '.'; WX = null; wxFetch(true); };
+    $('fgP').onclick = () => { if (confirm('Unpair this status panel? It stops showing anything until it is paired again from the hub.') && confirm('Sure?')) { LB.forget(); location.reload(); } };
+    return;
+  }
+  $('main').innerHTML = `<h2>Settings</h2>
+    <div class="card"><h3>Paired with ${esc(S.hub)}</h3><div class="small dim">Hub code ${esc(S.hub_code)} · app ${esc(S.version)}<br>This phone's key is in its ${S.strongbox ? 'security chip (StrongBox)' : 'secure hardware'} and only works after your fingerprint or PIN.</div></div>
+    <div class="card"><h3>Away from home</h3><div class="tile"><span>Tailscale on this phone</span><span>${S.tailscale ? (S.vpn ? 'on' : 'installed, off') : 'not installed'}</span></div>
+      <div class="tile"><span>Hub's away address</span><span>${esc(S.away || 'not set up yet')}</span></div><div class="tile"><span>Right now</span><span>${S.wifi ? 'on Wi-Fi' : 'mobile data'}</span></div>
+      <div class="row" style="margin-top:8px"><button class="btn" id="ts">${S.tailscale ? 'Open Tailscale' : 'Get Tailscale'}</button><button class="btn" id="test">Test</button></div><div class="small" id="ss" style="margin-top:8px"></div></div>
+    <div class="card" id="pmCard"></div>
+    <div class="card" id="lendCard"></div>
+    <div class="card" id="watchCard"></div>
+    <div class="card" id="limCard"></div>
+    <div class="card"><h3>App updates</h3><div class="small dim">This phone: ${esc(S.version)}. New versions come from your hub over the encrypted link; you tap Install.</div><button class="btn" id="upd" style="width:100%;margin-top:8px">Check for an update</button></div>
+    <div class="card"><button class="btn go" id="rerun" style="width:100%">Run setup again</button></div>
+    <div class="card"><button class="btn" id="fg" style="width:100%">Forget this hub</button><div class="small dim">Deletes this phone's key. Also press Revoke for it on the hub's Neurons page.</div></div>`;
+  $('ts').onclick = () => LB.openTailscale();
+  $('rerun').onclick = () => setupScreen();
+  $('upd').onclick = () => checkUpdate(false);
+  drawPm(); drawLend(); drawLimits(); drawWatch();
+  $('test').onclick = async () => { $('ss').textContent = 'Testing...'; const r = await ping(); $('ss').textContent = r.error ? 'Not reachable: ' + r.error : 'Reached ' + r.hub + ' via ' + (r._via === 'away' ? 'the away address (Tailscale)' : 'the home Wi-Fi') + '.'; };
+  $('fg').onclick = () => { if (confirm('Forget this hub? You will have to pair again.')) { LB.forget(); S = JSON.parse(LB.settings()); chat = []; save(); setupScreen(); } };
+}
+
+// ---------------------------------------------------------------- the phone's own model (works with no signal)
+const pmFile = () => { let f = ''; try { f = localStorage.getItem('pmFile') || ''; } catch (e) {} const st = JSON.parse(LB.pmState() || '{}'); const have = (st.have || []).map(x => x.file);
+  return have.includes(f) ? f : (have[0] || ''); };
+const pmCall = (msgs, max) => call('pmChat', pmFile(), JSON.stringify(msgs), max || 900);
+async function phoneAnswer(convo, handOff, wait) {
+  const f = pmFile(); if (!f) return '[No model on this phone yet: Settings > Phone AI > Download.]';
+  const say = t => { if (wait) wait.textContent = t; };
+  const sys = {role: 'system', content: `You are Local-Brain's small assistant, running on the owner's phone. Today is ${new Date().toDateString()}. Answer briefly and plainly.
+If the question needs current or outside information (news, prices, weather, opening times, facts you are unsure of), reply with ONLY one line: SEARCH: <a few search words>.` +
+    (handOff ? `\nIf the question is too hard for you, needs long code or careful reasoning, or is about the owner's home computers, files, game assets or the cluster, reply with ONLY the word NEED_HOME.` : '')};
+  let msgs = [sys, ...convo], text = '', tps = 0, searched = [];
+  say('Starting the phone model (first time takes a few seconds)...');
+  for (let round = 0; round < 3; round++) {
+    const r = await pmCall(msgs); if (r.error) return '[Phone model: ' + r.error + ']';
+    text = (r.text || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/<\/?think>/g, '').trim(); tps = r.tps || tps;     // thinking models: keep only the answer
+    if (handOff && (/^\s*NEED_HOME\b/.test(text) || (searched.length && /\bNEED_HOME\b/.test(text)))) {
+      say('Passing this to your hub...'); const h = await req('chat', {messages: convo, where: 'auto', effort: 'auto'});
+      return '[The phone model passed this to your hub.]\n' + (h.error ? '[Hub: ' + h.error + ']' : h.answer || '');
+    }
+    const m = text.match(/^\s*SEARCH:\s*(.+)$/im);
+    if (!m || round === 2) break;
+    const q = m[1].trim().slice(0, 120); say('Searching the web: ' + q); searched.push(q);
+    let sr = await req('search', {q}), page = sr.page || '', via = 'your hub';          // the hub's search first (steadier), the phone's own if the hub is out of reach
+    if (sr.error || !(sr.results || []).length) { sr = await call('webSearch', q); via = 'the phone'; page = '';
+      for (const x of (sr.results || []).slice(0, 3)) { say('Reading ' + x.url); const pg = await call('readPage', x.url); if (!pg.error && pg.text.length > 200) { page = pg.text.slice(0, 3500); break; } } }
+    if (sr.error || !(sr.results || []).length) { msgs.push({role: 'assistant', content: text}, {role: 'user', content: 'The search found nothing (' + (sr.error || 'no results') + '). Answer as well as you can and say you could not check.'}); continue; }
+    searched[searched.length - 1] += ' (via ' + via + ')';
+    msgs.push({role: 'assistant', content: text}, {role: 'user', content: 'Search results for "' + q + '":\n' + sr.results.map((x, i) => `${i + 1}. ${x.title} - ${x.snippet} (${x.url})`).join('\n') +
+      (page ? '\n\nText of the top page:\n' + page : '') + '\n\nNow answer the question using ONLY facts written in these results. Do not guess numbers, versions, dates or prices: ' +
+      'if the results do not say it, write "The search did not show this." ' + (handOff ? 'and then on its own line NEED_HOME. ' : '') + 'Do not write SEARCH again. End with the links you used.'});
+    say('Writing the answer...');
+  }
+  if (/^\s*SEARCH:/im.test(text)) text = text.replace(/^\s*SEARCH:.*$/gim, '').trim() || 'I could not find an answer.';
+  text = text.replace(/\bNEED_HOME\b/g, '').trim();
+  return text + `\n[Answered on this phone by ${f.replace(/\.gguf$/, '')}${searched.length ? ' (small model: check facts that matter)' : ''}${tps ? ', ' + tps + ' tokens/s' : ''}${searched.length ? ', searched: ' + searched.join('; ') : ''}]`;
+}
+let PMDL = null;
+window.lbModel = (state, info) => {
+  if (state === 'download') PMDL = info; else PMDL = null;
+  const el = $('pmProg');
+  if (el && state === 'download') el.innerHTML = `Downloading ${esc(info.file)}: ${(info.done / 1e9).toFixed(2)} of ${(info.total / 1e9).toFixed(2)} GB <div style="height:8px;background:#0f161e;border-radius:4px;margin-top:4px"><div style="height:8px;border-radius:4px;background:#ffcc66;width:${Math.round(info.done * 100 / Math.max(1, info.total))}%"></div></div><button class="btn" id="pmStop" style="margin-top:6px">Stop</button>`;
+  if (el && state === 'download' && $('pmStop')) $('pmStop').onclick = () => LB.pmStopDownload();
+  if (state === 'downloaded') { try { localStorage.setItem('pmFile', info.file); } catch (e) {} if ($('pmCard')) drawPm(); else lbUpdate('done', 'Phone AI ready: ' + info.file); }
+  if (state === 'download_error') { if (el) el.innerHTML = `<div class="why">${esc(info.error)}</div>`; else lbUpdate('error', 'Phone AI download: ' + info.error); }
+};
+function drawPm() {
+  const c = $('pmCard'); if (!c) return; const st = JSON.parse(LB.pmState() || '{}'), cur = pmFile();
+  c.innerHTML = `<h3>Phone AI (works with no signal)</h3><div class="small dim">A small model that runs on this phone: ${st.ram_gb} GB memory, ${st.free_gb} GB free space. It can search the web by itself and pass hard questions to your hub (chat menu: "Phone, then hub"), or stand in when the hub gives no answer ("Hub, then phone").</div>
+    ${(st.have || []).map(x => `<div class="tile"><span>${x.file === cur ? '&#9679; ' : ''}${esc(x.file.replace(/\.gguf$/, ''))} <span class="dim small">${x.gb} GB</span></span><span>${x.file === cur ? '<span class="small" style="color:var(--ok)">in use</span>' : `<button class="btn" data-use="${esc(x.file)}">Use</button>`} <button class="btn" data-del="${esc(x.file)}">Delete</button></span></div>`).join('')}
+    <div style="margin-top:8px">${(st.picks || []).map(p => `<div class="tile" style="display:block"><b>${esc(p.name)}</b> <span class="dim small">${p.gb} GB${p.id === st.suggest ? ' · suggested for this phone' : ''}${p.fits ? '' : ' · too big for this phone'}</span>
+      ${(st.have || []).some(h => p.url.endsWith(h.file)) ? '' : `<div><button class="btn ${p.id === st.suggest ? 'go' : ''}" data-dl="${esc(p.url)}" style="margin-top:6px" ${p.fits ? '' : 'disabled'}>Download</button></div>`}</div>`).join('')}</div>
+    <details style="margin-top:8px"><summary class="small dim">Another model from Hugging Face</summary><input id="pmUrl" placeholder="https://huggingface.co/.../resolve/main/model-Q4_K_M.gguf"><button class="btn" id="pmUrlGo">Download this</button>
+      <div class="small dim">Pick a Q4_K_M file no bigger than about 40% of the phone's memory.</div></details>
+    <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="pmMobile" style="width:auto"> Download over mobile data too (files are 1 to 3 GB)</label><div id="pmProg" class="small" style="margin-top:6px"></div>`;
+  c.querySelectorAll('[data-dl]').forEach(b => b.onclick = () => { $('pmProg').textContent = 'Starting the download...'; LB.pmDownload(b.dataset.dl, $('pmMobile').checked); });
+  c.querySelectorAll('[data-use]').forEach(b => b.onclick = () => { try { localStorage.setItem('pmFile', b.dataset.use); } catch (e) {} LB.pmStop(); drawPm(); });
+  c.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { if (confirm('Delete ' + b.dataset.del + ' from this phone?')) { LB.pmDelete(b.dataset.del); drawPm(); } });
+  $('pmUrlGo').onclick = () => { $('pmProg').textContent = 'Starting the download...'; LB.pmDownload($('pmUrl').value.trim(), $('pmMobile').checked); };
+  if (PMDL) lbModel('download', PMDL);
+}
+
+// ---------------------------------------------------------------- F11d: lend this phone to the cluster
+function drawLend() {
+  const c = $('lendCard'); if (!c || !LB.lendState) return; const L = JSON.parse(LB.lendState() || '{}'), f = pmFile();
+  c.innerHTML = `<h3>Lend this phone to the cluster</h3><div class="small dim">While this phone is <b>charging</b>, on your <b>home Wi-Fi</b> and the battery is under 42 °C, its Phone AI model answers small jobs for your hub, like a Neuron PC. Never the main chat. It pauses by itself the moment any of those stops being true. A notification shows while it is on.</div>
+    <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="lendOn" style="width:auto" ${L.on ? 'checked' : ''} ${f ? '' : 'disabled'}> Lend it${f ? ' (model: ' + esc(f.replace(/\.gguf$/, '')) + ')' : ' (download a Phone AI model first)'}</label>
+    <div class="tile"><span>Now</span><span id="lendSt" class="small">${esc(L.on ? L.status : 'off')}</span></div>
+    <div class="small dim">The first time, press <b>Accept</b> for it on the hub's Neurons page.</div>`;
+  $('lendOn').onchange = () => { LB.setLend($('lendOn').checked, f); setTimeout(drawLend, 800); };
+}
+setInterval(() => { const e = $('lendSt'); if (e && LB.lendState) { const L = JSON.parse(LB.lendState() || '{}'); e.textContent = L.on ? L.status : 'off'; } }, 3000);
+
+// ---------------------------------------------------------------- 2.7.5: Watch the hub (house runner; hub parts\89zzzzzzz_house.py)
+// While charging, Android checks every 15 min whether the hub answers (WatchJob). The outages it saw go to the hub here, over
+// the normal encrypted link, when the app is open; the hub's ack drops them.
+function watchSt() { try { return JSON.parse((LB.watchState && LB.watchState()) || '{}'); } catch (e) { return {}; } }
+function drawWatch() {
+  const c = $('watchCard'); if (!c || !LB.watchState) return; const w = watchSt();
+  c.innerHTML = `<h3>Watch the hub</h3><div class="small dim">While this phone is <b>charging</b>, it checks every 15 minutes whether your hub answers (at home or over Tailscale) and gives you a notice when it does not, and one when it is back. ${esc(w.quiet || '23:00-07:00')}: the notice waits until morning. Nothing else runs on the phone for it.</div>
+    <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="watchOn" style="width:auto" ${w.on ? 'checked' : ''}> Watch the hub</label>
+    ${w.on ? `<div class="small" style="margin-top:6px">${w.down_since ? '<b style="color:var(--bad,#d78)">Hub down since ' + esc(w.down_since) + '</b><br>' : ''}Last check: ${esc(w.last_check || 'not yet (needs the charger)')}${w.last_ok ? ', last answer ' + esc(w.last_ok) : ''}${w.note ? '<br><span class="dim">' + esc(w.note) + '</span>' : ''}${(w.outages || []).length ? '<br>Outages waiting to go to the hub: ' + w.outages.map(o => esc(o.from.slice(5)) + ' to ' + esc(String(o.to || '').slice(11))).join(', ') : ''}${w.alarm ? '<br><span class="dim">Last notice ' + esc(w.alarm_at) + ': ' + esc(w.alarm) + '</span>' : ''}</div>` : ''}`;
+  $('watchOn').onchange = () => { LB.watchSet($('watchOn').checked); watchSync(true); setTimeout(drawWatch, 600); };
+}
+let WATCH_SENT = 0;
+async function watchSync(force) {
+  if (!LB.watchState || !S.paired) return; const w = watchSt();
+  if (!force && (!w.on || Date.now() - WATCH_SENT < 60000)) return;
+  if (!force && !(w.outages || []).length && Date.now() - WATCH_SENT < 900000) return;
+  WATCH_SENT = Date.now();
+  const r = await req('house', {watch: {on: !!w.on, charging: !!w.charging, away: !!w.away, every_s: 900, outages: w.outages || []}});
+  if (r && !r.error) { LB.watchAck(JSON.stringify(r)); if ($('watchCard')) drawWatch(); }
+}
+setInterval(() => watchSync(false), 30000); setTimeout(() => watchSync(false), 4000);
+
+// ---------------------------------------------------------------- account limits (the hub is the master; this asks it to change them)
+async function drawLimits(sel) {
+  const c = $('limCard'); if (!c) return; const r = await req('limits');
+  if (r.error || !$('limCard')) { if ($('limCard')) c.innerHTML = '<h3>Account limits</h3><div class="small dim">' + esc(r.error || '') + '</div>'; return; }
+  const us = r.users || []; if (!us.length) { c.innerHTML = '<h3>Account limits</h3><div class="small dim">No other accounts on the hub yet (hub: Users page).</div>'; return; }
+  const u = us.find(x => x.id === sel) || us[0], L = u.limits, ck = (k, t) => `<label class="small" style="display:block;margin-top:6px"><input type="checkbox" data-f="${k}" style="width:auto" ${L[k] ? 'checked' : ''}> ${t}</label>`;
+  c.innerHTML = `<h3>Account limits</h3><div class="small dim">Set on your hub (it is the master). Your own workspace is never limited.</div>
+    <select id="limWho">${us.map(x => `<option value="${esc(x.id)}" ${x.id === u.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+    <div class="small dim">${u.used} message${u.used === 1 ? '' : 's'} today${L.daily ? ' of ' + L.daily : ''}</div>
+    <div class="row" style="gap:6px"><input id="limDaily" inputmode="numeric" value="${L.daily || 0}" placeholder="per day" style="flex:1"><input id="limFrom" value="${esc((L.hours || {}).from || '')}" placeholder="from 07:00" style="flex:1"><input id="limTo" value="${esc((L.hours || {}).to || '')}" placeholder="to 22:00" style="flex:1"></div>
+    <div class="small dim">messages per day (0 = no limit) · chat hours (empty = any time)</div>
+    <label class="small" style="display:block;margin-top:6px"><input type="checkbox" id="limLocal" style="width:auto" ${L.sources === 'local' ? 'checked' : ''}> Local only (never leaves the house)</label>
+    ${ck('web', 'Web search')}${ck('artifacts', 'Artifacts')}${ck('projects', 'Projects')}${ck('check', 'Check answers')}
+    ${(L.choices || []).length ? `<div class="small dim" style="margin-top:6px">Allowed chat choices: ${esc(L.choices.join(', '))} (change them on the hub)</div>` : ''}
+    <button class="btn go" id="limSave" style="width:100%;margin-top:8px">Save limits</button><div class="small" id="limMsg"></div>`;
+  $('limWho').onchange = () => drawLimits($('limWho').value);
+  $('limSave').onclick = async () => { const lim = {daily: $('limDaily').value.trim() || 0, sources: $('limLocal').checked ? 'local' : 'any', hours: {from: $('limFrom').value.trim(), to: $('limTo').value.trim()}, choices: L.choices || []};
+    c.querySelectorAll('[data-f]').forEach(x => lim[x.dataset.f] = x.checked);
+    const res = await req('limits_set', {id: u.id, limits: lim}); $('limMsg').textContent = res.error || res.message || 'Saved.'; if (!res.error) setTimeout(() => drawLimits(u.id), 900); };
+}
+
+// ---------------------------------------------------------------- the hub's browser: its questions pop up here too, and a live view on Cluster
+let BRSHOWN = new Set(), BRSEQ = 0;
+// Glia jobs (hub 89zzzzz_glia.py): non-AI work on the cluster PCs, with cancel / retry (not on a look-only phone away from home)
+async function gliaCard() {
+  const box = $('glCard'); if (!box) return;
+  const g = await req('glia'); if (!$('glCard')) return;
+  if (!g || g.error) { box.style.display = 'none'; return; }
+  const live = (g.jobs || []).filter(j => j.status === 'running' || j.status === 'queued'), done = (g.jobs || []).filter(j => !live.includes(j)).slice(0, 4);
+  const t = g.today || {}, row = j => { const c = j.counts || {};
+    return `<div class="tile" style="align-items:center"><span><b>${esc(j.title)}</b><br><span class="small dim">${esc(j.status)} · ${c.done || 0}/${j.n} parts${c.failed ? ' · ' + c.failed + ' failed' : ''}${j.pct != null ? ' · ' + j.pct + '%' : ''} · ${(j.wh / 1000).toFixed(3)} kWh</span></span>
+      <span>${j.status === 'running' || j.status === 'queued' ? `<button class="btn" data-gc="cancel" data-j="${esc(j.id)}" style="padding:4px 8px">Cancel</button>` : c.failed || c.cancelled ? `<button class="btn" data-gc="retry" data-j="${esc(j.id)}" style="padding:4px 8px">Retry</button>` : ''}</span></div>`; };
+  box.style.display = '';
+  box.innerHTML = `<h3>Jobs <span class="small dim">(Glia${g.on ? '' : ', handing out is OFF'})</span></h3>
+    <div class="small dim" style="margin-bottom:4px">Today ${t.parts || 0} parts · ${((t.wh || 0) / 1000).toFixed(3)} kWh · $${(t.usd || 0).toFixed(3)} at ${Math.round((g.kwh || 0.14) * 100)}c</div>
+    ${live.map(row).join('') || '<div class="small dim">Nothing running or waiting.</div>'}
+    ${done.length ? '<details><summary class="small dim">Recent</summary>' + done.map(row).join('') + '</details>' : ''}
+    ${(g.pcs || []).map(p => `<div class="tile"><span>${esc(p.name)}</span><span class="small ${p.online ? '' : 'dim'}">${p.running && p.running.length ? 'running ' + p.running.length : esc(p.why || 'free')}${p.w != null ? ' · ' + Math.round(p.w) + ' W · ' + (p.a || p.w / 120).toFixed(2) + ' A' : ''}</span></div>`).join('')}`;
+  box.querySelectorAll('[data-gc]').forEach(b => b.onclick = async () => { b.disabled = true; const r = await req('glia_do', {action: b.dataset.gc, job: b.dataset.j});
+    if (r && r.error) alert(r.error); gliaCard(); });
+}
+async function browserPoll() {
+  if (!S.paired || document.hidden || S.kiosk || S.view_only) return;
+  const r = await req('browser'); if (!r || r.error) return;
+  (r.asks || []).forEach(a => { if (BRSHOWN.has(a.id)) return; BRSHOWN.add(a.id);
+    popup({title: 'answer the browser question', steps: [esc(a.text), 'Asked by the ' + esc(a.who) + '. No answer in ' + a.secs_left + ' s counts as ' + (a.kind === 'start' ? 'Not now.' : 'Deny.')],
+      extra: a.kind === 'start' ? '<div class="row" style="gap:6px"><button class="btn go" data-b="visible" style="flex:1">Visible</button><button class="btn go" data-b="hidden" style="flex:1">Hidden</button><button class="btn" data-b="" style="flex:1">Not now</button></div>'
+        : '<div class="row" style="gap:6px"><button class="btn go" data-b="allow" style="flex:1">Allow</button><button class="btn" data-b="deny" style="flex:1">Deny</button></div>',
+      wire: sh => sh.querySelectorAll('[data-b]').forEach(b => b.onclick = async () => { await req('browser_do', {action: 'answer', id: a.id, answer: b.dataset.b}); sh.remove(); }),
+      readyText: 'Close', laterText: 'Hide', check: async () => ({ok: true})}); });
+  const box = $('brCard'); if (!box) return;
+  box.innerHTML = `<h3>Browser on ${esc(S.hub)}</h3>${r.running ? `<div class="small dim">${esc(r.mode)} · ${esc(r.title || '')}<br>${esc(r.url || '')}</div><img id="brImg" style="width:100%;border-radius:8px;margin-top:6px;background:#0f161e">
+    <div class="row" style="gap:6px;margin-top:6px"><button class="btn" id="brTake" style="flex:1">${r.owner_has ? 'Hand back' : 'Take over'}</button><button class="btn" id="brStop" style="flex:1">Close it</button></div>`
+    : '<div class="small dim">Closed. The AI asks before it opens it.</div>'}`;
+  if (!r.running) return;
+  $('brTake').onclick = async () => { await req('browser_do', {action: 'take', on: !r.owner_has}); browserPoll(); };
+  $('brStop').onclick = async () => { await req('browser_do', {action: 'stop'}); browserPoll(); };
+  const f = await req('browser_frame', {since: 0}); if (f && f.jpg && $('brImg')) $('brImg').src = 'data:image/jpeg;base64,' + f.jpg;
+  $('brImg').onclick = e => { if (!r.owner_has) return; const rc = $('brImg').getBoundingClientRect();
+    req('browser_do', {action: 'input', type: 'click', fx: (e.clientX - rc.left) / rc.width, fy: (e.clientY - rc.top) / rc.height}).then(() => setTimeout(browserPoll, 900)); };
+}
+setInterval(browserPoll, 4000);
+
+// ---------------------------------------------------------------- app updates from the hub
+window.lbUpdate = (state, msg) => {
+  let b = $('updBar'); if (!b) { b = document.createElement('div'); b.id = 'updBar'; b.className = 'card'; b.style.cssText = 'position:fixed;left:10px;right:10px;top:64px;z-index:40;box-shadow:0 6px 20px #000a;border-left-color:#ffcc66'; document.body.appendChild(b); }
+  if (state === 'allow') { b.remove(); allowInstalls(); return; }
+  b.innerHTML = `<div class="small">${esc(msg)}</div>${state === 'error' || state === 'none' || state === 'done' ? '<button class="btn" style="margin-top:6px" onclick="this.parentNode.remove()">OK</button>' : ''}`;
+};
+function allowInstalls() {
+  popup({title: 'allow app updates', steps: ['Press <b>Open settings</b>.', 'Turn on <b>Allow from this source</b> for Local-Brain.', 'Come back and press <b>Ready</b>; the update then starts.'],
+    note: 'Android still asks you to tap Install for every update, and only takes an app signed with the same key as this one.',
+    extra: '<button class="btn" id="pIns" style="width:100%">Open settings</button>', wire: sh => sh.querySelector('#pIns').onclick = () => LB.openInstallSettings(),
+    check: async () => LB.canInstall() ? {ok: true} : {ok: false, why: 'Not allowed yet.'}, onDone: () => LB.update()});
+}
+async function checkUpdate(quiet) {
+  const r = await call('checkUpdate'); if (r.error) { if (!quiet) lbUpdate('error', r.error); return r; }
+  if (r.newer) { let b = $('updBar'); if (!b) { lbUpdate('ask', ''); b = $('updBar'); }
+    b.innerHTML = `<b>Update ${esc(r.hub)} is ready on the hub</b> <span class="small dim">(you have ${esc(r.mine)})</span>${r.notes ? `<div class="small dim">${esc(r.notes)}</div>` : ''}
+      <div class="row" style="margin-top:6px"><button class="btn go" id="updGo">Install</button><button class="btn" id="updLater">Later</button></div>`;
+    $('updGo').onclick = () => { lbUpdate('download', 'Starting...'); LB.update(); }; $('updLater').onclick = () => b.remove(); }
+  else if (!quiet) lbUpdate('none', `This phone has the newest app (${r.mine}).`);
+  return r;
+}
+function start() { if (S.kiosk || S.view_only) return panelStart(); $('nav').hidden = false; show('chat'); ping().then(r => { if (!r.error) checkUpdate(true); }); }
+// ---------------------------------------------------------------- status panel (kiosk): view only, the hub drives it
+// The panel asks the hub every 15 s inside its own encrypted session (panel_poll) and gets back the hub's waiting commands.
+// Nothing listens on this device, so only the hub (whose key the app pinned at pairing) can send it commands. Fixed list only.
+let PANEL_SCREEN = 'on';
+function panelScreen(on) { PANEL_SCREEN = on ? 'on' : 'off'; LB.screen(on); let o = $('panelBlack');
+  if (on) { if (o) o.remove(); return; }
+  if (!o) { o = document.createElement('div'); o.id = 'panelBlack'; o.style.cssText = 'position:fixed;inset:0;background:#000;z-index:9999'; o.onclick = () => panelScreen(true); document.body.appendChild(o); } }
+async function panelPoll() {
+  let st = {}; try { st = JSON.parse(LB.panelStatus() || '{}'); } catch (e) {}
+  const r = await req('panel_poll', {status: Object.assign(st, {app: S.version, page: tab, screen: PANEL_SCREEN, specs: panelSpecs()})});
+  if (!r || r.error) { const why = r && /view-only|not a status panel/.test(r.error || '') ? 'pair again as a status panel' : (r && r.error) || 'no answer';
+    if (++ALR.lost === 4) voiceCritical('The status panel has lost contact with the hub ' + (S.hub || '') + '.');
+    if (ALR.lost >= 4 && $('dWarn')) $('dWarn').innerHTML = dRedAlert(true);
+    hdr(false, 'OFFLINE'); panelBar(false, 'Not connected to ' + (S.hub || 'the hub') + ': ' + why + '. Check the board is on the home Wi-Fi. Trying again every 15 s.'); return; }
+  if (r.sched) { SCHED = r.sched; sleepTick(); }     // 2.7.20: the hub's calendar + sleep plan
+  ALR.lost = 0; hdr(true, S.hub + ' · online'); panelBar(true, 'Connected to ' + S.hub + ' · ' + hubNow().toLocaleTimeString());
+  for (const c of r.cmds || []) {
+    if (c.cmd === 'reload') { setTimeout(() => location.reload(), 300); return; }
+    if (c.cmd === 'screen_on') panelScreen(true);
+    if (c.cmd === 'screen_off') panelScreen(false);
+    if (c.cmd === 'page' && ['status', 'queue', 'assets'].includes((c.args || {}).page)) { try { localStorage.setItem('panelPage', c.args.page); } catch (e) {} show(c.args.page); }
+    if (c.cmd === 'update') { const u = await checkUpdate(true); if (u && u.newer) { lbUpdate('download', 'Starting...'); LB.update(); } }
+  }
+}
+function panelBar(ok, txt) { PANEL_OK = [ok, txt]; dConn(); let b = $('panelBar');
+  if (!b) { b = document.createElement('div'); b.id = 'panelBar'; b.style.cssText = 'padding:8px 12px;font-size:16px;font-weight:bold;color:#000;border-radius:6px;margin:6px 8px'; const h = document.querySelector('header'); if (h) h.after(b); else document.body.prepend(b); }
+  b.style.background = ok ? '#5fcf8c' : '#ff7766'; b.classList.toggle('off', !ok); b.textContent = (ok ? '\u25CF ONLINE  ' : '\u25CF OFFLINE  ') + txt;
+  if (!ok && (S.kiosk || S.view_only)) {      // 2.7.22: what this board sees, and a remote-friendly button to its Wi-Fi settings
+    let n = {}; try { n = JSON.parse((LB.netInfo && LB.netInfo()) || '{}'); } catch (e) {}
+    const home = (S.home || []).find(x => /^[0-9]+[.][0-9]+[.][0-9]+[.]/.test(x || '')) || '192.168.1.134', net = home.split('.').slice(0, 3).join('.') + '.';
+    const st = n.ip ? (n.ip.startsWith(net) ? `This board is on the home network (${n.ip}) but the hub does not answer: is the Dell on?` : `This board is on a different network (${n.ip}): pick the home Wi-Fi.`)
+      : n.wifi || n.eth ? 'This board has no address yet.' : 'This board is not on any Wi-Fi.';
+    const d = document.createElement('div'); d.style.cssText = 'margin-top:6px;font-size:15px'; d.textContent = st; b.appendChild(d);
+    if (LB.openWifiSettings) { const k = document.createElement('button'); k.className = 'btn'; k.textContent = 'Open Wi-Fi settings'; k.style.cssText = 'margin-top:8px;background:#10161d;color:#fff;font-size:18px;padding:12px 18px';
+      k.onclick = () => LB.openWifiSettings(); b.appendChild(k); if (!document.activeElement || document.activeElement === document.body) k.focus(); } } }
+function panelWide() { const w = innerWidth >= 1000 && innerWidth > innerHeight; if (document.body.classList.contains('wide') !== w) { document.body.classList.toggle('wide', w); if (tab === 'status' || tab === 'assets') show(tab); } }
+function panelSpecs() { let j = {}; try { j = JSON.parse(LB.panelStatus() || '{}'); } catch (e) {}
+  return [j.android ? 'Android ' + j.android : '', j.model || '', screen.width + 'x' + screen.height + ' px @' + (window.devicePixelRatio || 1) + ' (view ' + innerWidth + 'x' + innerHeight + ')',
+          (j.cores || navigator.hardwareConcurrency || '?') + ' cores', j.ram_mb ? Math.round(j.ram_mb / 102.4) / 10 + ' GB RAM' : '', j.abi || '', 'night ' + (typeof NIGHT === 'undefined' ? '?' : NIGHT) + ' clk ' + Math.round(DCLK_OFF / 360000) / 10 + 'h tz ' + (-new Date().getTimezoneOffset() / 60)].filter(Boolean).join(' · '); }
+function panelStart() { panelWide(); addEventListener('resize', panelWide);
+  $('nav').hidden = false; if (LB.fullscreen) LB.fullscreen(); if (LB.brightness) LB.brightness(1); /* 2.7.28: full backlight */ panelBar(false, 'Connecting to ' + (S.hub || 'the hub') + '...');
+  document.querySelectorAll('nav button').forEach(b => { if (!['status', 'queue', 'assets', 'settings'].includes(b.dataset.t)) b.hidden = true; });
+  let pg = 'status'; try { pg = localStorage.getItem('panelPage') || 'status'; } catch (e) {}
+  panelScreen(true); show(['status', 'queue', 'assets'].includes(pg) ? pg : 'status');
+  panelPoll(); setInterval(() => { if (!document.hidden) panelPoll(); }, 15000);
+  setInterval(() => { if (!document.hidden && (tab === 'queue' || tab === 'assets') && !$('shade')) show(tab); }, 60000);
+}
+LINK = link();
+let KC = null; try { KC = LB.kioskConfig ? JSON.parse(LB.kioskConfig() || 'null') : null; } catch (e) { KC = null; }
+async function kioskBoot() {               // the one-board kiosk build: pair by itself on first start, then always the dashboard
+  if (!kioskWanted()) setKiosk(true);
+  S = JSON.parse(LB.settings()); if (S.paired) return start();
+  $('nav').hidden = true; $('main').innerHTML = `<h2>Status panel</h2><div class="card" id="kcMsg">Pairing with ${esc(KC.hub)}...</div>`;
+  const r = await call('pairPanel', KC.hub, +KC.port || 8193, KC.code, KC.name || 'Status panel');
+  S = JSON.parse(LB.settings());
+  if (!r.error && S.paired) { SET = S.setup || {}; SET.compare = 'done'; SET.unlock = 'done'; saveSet(); return start(); }
+  $('kcMsg').innerHTML = `<div class="why">${esc(r.error || 'Pairing did not work.')}</div><div class="small dim" style="margin-top:8px">The built-in code is used up or too old. On the hub: Neurons > Phone app > Set up phone access > <b>Add a status panel (view only)</b>, then type its code here.</div>
+    <input id="kcCode" class="code" maxlength="9" autocapitalize="characters" placeholder="XXXX-XXXX"><button class="btn go" id="kcGo" style="width:100%;margin-top:8px">Pair</button>`;
+  $('kcGo').onclick = () => { KC.code = $('kcCode').value.trim(); kioskBoot(); };
+}
+if (KC && KC.hub) kioskBoot(); else
+{ const st = setupSteps(); if (!LINK && S.paired && (S.kiosk || S.view_only)) start();          // 2.7.10: a paired status panel always opens on its dashboard
+  else if (LINK || !st.filter(x => !x.optional).every(x => x.state === 'done')) setupScreen(); else start(); }
+</script>
+<script>
+/* LCARS colour coding, the same as the hub (panel.html): neighbours never share a colour */
+(function(){
+  var P=['#ff9900','#cc99cc','#99ccff','#ffcc66','#cc6666','#9999ff','#56c4c9','#ff9966','#5fcf8c','#dd7788','#ffcc99','#88aaee','#f2b441','#b79bf0','#a4c8a0','#e8a060'];
+  function hs(t){var h=0; for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0; return h}
+  function col(b){
+    if(b.dataset.lc||b.classList.contains('go'))return;
+    var tag=b.tagName, sib=[].filter.call(b.parentNode.children,function(x){return x.tagName===tag&&!x.classList.contains('go')});
+    var key=b.parentNode.id||b.parentNode.className||'', i=sib.indexOf(b);
+    if(tag==='DIV') key='cards'+(document.querySelector('h2')||{}).textContent;
+    b.dataset.lc=1; b.style.setProperty('--lc',P[(hs(key)+Math.max(i,0)*3)%P.length]);
+  }
+  function all(r){(r.querySelectorAll?r:document).querySelectorAll('button,.card').forEach(col); if(r.matches&&r.matches('button,.card'))col(r)}
+  all(document);
+  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType===1)all(n)})})}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>

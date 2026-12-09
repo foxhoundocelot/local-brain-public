@@ -1,0 +1,45 @@
+{
+ "about": "Cortex, storage (decision 4): watches this PC's drives and keeps backups, finished assets, the Brain mirror and the reference library. Uses the cortex plugin; drive letters and share names come from the setup answers, not from this file.",
+ "tags": [
+  "storage"
+ ],
+ "app": {
+  "name": "CORTEX",
+  "title": "Cortex",
+  "icon": "cortex.ico"
+ },
+ "plugin_from": "_roles/storage",
+ "pages": [
+  {
+   "id": "drives",
+   "title": "Drives",
+   "file": "drives.html"
+  },
+  {
+   "id": "health",
+   "title": "Health",
+   "file": "health.html"
+  },
+  {
+   "id": "volumes",
+   "title": "Volumes",
+   "file": "volumes.html"
+  }
+ ],
+ "read_every_s": 300,
+ "lhm_url": "http://127.0.0.1:8085/data.json",
+ "ignore_volumes": [],
+ "limits": {
+  "drive_temp_warn": 45,
+  "drive_temp_bad": 55,
+  "vol_used_warn": 85,
+  "vol_used_bad": 95,
+  "ctrl_temp_warn": 75,
+  "ctrl_temp_bad": 85,
+  "stale_warn_min": 15,
+  "stale_bad_min": 60
+ },
+ "roles": [],
+ "hub_actions": [],
+ "run_as_admin": false
+}

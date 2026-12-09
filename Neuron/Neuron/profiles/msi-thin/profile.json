@@ -1,0 +1,72 @@
+{
+ "title": "MSI GF75 Thin (i5-10300H capped, 16 GB, GTX 1650 Ti 4 GB) - game test runs + builds helper, small chat model",
+ "match_hostname": "thin-laptop",
+ "work_on_battery": false,
+ "run_as_admin": false,
+ "tags": [
+  "tester",
+  "builder"
+ ],
+ "pause_when": [
+  "Unity.exe",
+  "blender.exe",
+  "Steam.exe",
+  "KC Test Room.exe"
+ ],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 4096,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--gpu",
+    "max",
+    "--yes",
+    "--context-length",
+    "4096"
+   ]
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model"
+ ],
+ "notes": "The MSI GF75 Thin joins as a second test PC for KC Battle Buddies: Claude sends it signed node_run test runs (the KC Test Room build from N:\\Unity Builds) and, once Unity is installed on it, helper builds. Runs hot: CPU stays capped (about 2.5 GHz) with a 90 C cut-off. No chat work while Unity, Blender, Steam or the test room runs. Gemma 4 E4B only (4 GB card)."
+}

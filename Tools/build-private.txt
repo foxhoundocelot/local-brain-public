@@ -1,0 +1,81 @@
+# build-private.txt - files and folders that the shipped code names but that must NOT be in the public setup folder.
+# Read by Tools\build_parity.py (these are not counted as missing) and by Tools\Build-Setup-Folder.ps1 (it refuses a
+# setup folder that holds one of them). One pattern a line; # starts a comment; * and ? are wildcards.
+# A line matches a file name (plan_usage.py), a path below the Local-Brain folder (Panel\site.json) or a whole folder (Tools\Unity).
+# Stopgap (Dec 8, week-fixes chunk 4) until the release manifest. Give paths, not bare names, so that a same-named example
+# file in a shipped folder (profiles\_example) is not refused.
+
+# ---- 1. owner settings, keys and pairings
+Panel\panel-config.json            # owner settings and keys
+Panel\remote.json                  # remote access keys
+Panel\nodes.json                   # the owner's PCs and their keys
+Panel\phone.json                   # paired phones
+Panel\site.json                    # owner, PC names, shares
+Panel\site.json.before-*           # old copies of site.json
+Panel\users.json                   # the owner's users
+Panel\lan-sessions.json            # who is signed in
+Panel\admin-helpers.json           # which PCs have the admin helper
+Panel\inventory.json               # the owner's PCs and parts
+Panel\harness.json                 # per-PC settings
+Panel\backup-target.txt            # where the owner's backup goes
+Panel\presets.json                 # the owner's chat presets; the panel writes a fresh one (DEFAULT_PRESETS)
+Panel\difficulty.json              # the owner's tuned word lists; the code has its own (DIFF_DEFAULT)
+Neuron\Neuron\hub.json             # this Neuron's pairing with the owner's hub
+Neuron\Neuron\hub_pub.json         # the owner's hub key
+Neuron\Neuron\neuron.ini           # this PC's Neuron settings
+
+# ---- 2. run-time state and logs (the programs write these themselves)
+Panel\usage*.json                  # usage.json, usage-models.json
+Panel\tokens-log.json              # tokens per hour
+Panel\backup-status.json           # last backup
+Panel\selftest.json                # last self-test
+Panel\scorecards.json              # this hub's model scores
+Panel\dispatch-test.json           # test results
+Panel\power-sweep.json             # this hub's power test
+Panel\model-watch.json             # model watch state
+Panel\nav-use.json                 # which pages the owner uses
+Panel\transcripts.json             # the owner's transcripts
+Panel\make-jobs.json               # the owner's Make jobs
+Panel\PLAN-*.md                    # the owner's plan documents
+Panel\schedule                     # the owner's calendar
+Panel\voice-cache                  # spoken answers
+Panel\downloads                    # download logs
+Panel\output                       # made files
+Neuron\Neuron\logs                 # Neuron logs
+Neuron\Neuron\*.log                # launch.log, neuron.log
+Queue\Jobs.txt                     # the owner's jobs
+Queue\Queue-Log*.txt               # Queue-Log.txt, Queue-Log-test.txt
+Queue\reviews.json                 # the owner's reviews
+Queue\State                        # every asset's work files (the owner's game art)
+Queue\Inbox                        # waiting job files
+Queue\p40_fast.txt                 # a switch the panel writes
+Queue\timeouts.json                # learned from this hub's own log (queue_timeouts.py)
+Queue\timeouts.user.json           # the owner's own limits
+Queue\estimates.json               # learned from this hub's own log
+Queue\styles.json*                 # edited on the Make page (and its .before copies); Run-Queue has built-in wording
+Queue\rig_*.txt                    # the owner's asset names per rig
+Tools\*Log.txt                     # Install-Ghidra-Log.txt and other install logs
+
+# ---- 3. owner-only tools (personal features and one-off scripts)
+Tools\plan_usage.py                # reads the owner's own provider plan pages
+Tools\Brainstem-Approvals.bat      # the owner's off-site controller; ships when Brainstem itself does
+Tools\Build-Release.ps1            # the owner's release maker
+Tools\repo_split_site.py           # the owner's repo-split helper
+Tools\Make-Site-Json.py            # makes the owner's site.json (his bio, PC names, shares)
+Tools\Unity                        # the owner's game tools (own git repo, 3 GB)
+Tools\Old                          # leftovers
+
+# ---- 4. other people's programs: download at install, never shipped by us
+Tools\ffmpeg                       # download at install (0.5 GB)
+Tools\whisper                      # download at install (1.1 GB, program and model)
+Tools\Ghidra                       # download at install (1.5 GB); also its ghidra.json and Open-Ghidra.bat
+Tools\LibreHardwareMonitor         # download at install (Setup-HardwareLog.ps1)
+Tools\aria2                        # download at install
+Tools\7zip                         # download at install
+Tools\Kiwix\*.exe                  # download at install: the Kiwix programs (the panel fetches them into Reference\kiwix-tools)
+Tools\Kiwix\*.dll                  # download at install
+Tools\Kiwix\*.zip                  # download at install
+*\kiwix-tools\*                    # download at install
+*.zim                              # download at install: reference books
+*.gguf                             # download at install: models
+*.safetensors                      # download at install: models

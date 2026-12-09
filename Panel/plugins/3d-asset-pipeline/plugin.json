@@ -1,0 +1,30 @@
+{
+ "id": "3d-asset-pipeline",
+ "name": "3D asset pipeline",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Concept picture to 3D shape (TripoSG, Hunyuan, Trellis), MV paint, faces, relief, side paint, queue cancel.",
+ "api": 2,
+ "app": "hub",
+ "default_on": "legacy",
+ "parts": [
+  "77_faces.py",
+  "89t_shape3d.py",
+  "89v_mvpaint.py",
+  "89y_relief.py",
+  "89s_sidepaint2.py",
+  "89zq_queue_cancel.py",
+  "89z_triposg.py"
+ ],
+ "needs": {
+  "vram_gb": 0,
+  "engines": [],
+  "files": [],
+  "helpers": []
+ },
+ "permissions": [
+  "uses the GPUs for 3D shape and paint jobs",
+  "writes to the Queue and Assets folders"
+ ],
+ "style": "studio"
+}

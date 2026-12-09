@@ -1,0 +1,127 @@
+```artifact kind=page title="Owner's Cluster Systems Overview" id=ownersclustersystemsoverview
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Cluster Systems Overview</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; line-height: 1.6; color: #333; background: #f5f5f5; margin: 20px; }
+    h1, h2, h3 { color: #2c3e50; }
+    .section { background: #fff; padding: 15px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+    .detail { margin: 10px 0; font-size: 14px; }
+    .highlight { background-color: #e8f4f8; padding: 5px 10px; border-radius: 4px; font-weight: bold; }
+    .note { font-style: italic; color: #7f8c8d; font-size: 13px; }
+    .status { font-size: 12px; color: #27ae60; }
+    .status.warn { color: #e67e22; }
+    .warning { color: #e74c3c; font-weight: bold; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .card { background: #f0f8ff; border: 1px solid #c0d8e8; padding: 8px; border-radius: 6px; }
+    .card h4 { margin: 0 0 5px 0; font-size: 12px; color: #2980b9; }
+    .card p { margin: 0; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <h1>🧠 Local-Brain Cluster Systems Overview</h1>
+  <p class="note">Snapshot: 18:22:13 | Mode: Hybrid (Local + Paid Models)</p>
+
+  <div class="section">
+    <h2>🖥️ Hub PC: HUB-PC (Dell T5610)</h2>
+    <div class="grid">
+      <div class="card">
+        <h4>CPU & Memory</h4>
+        <p><strong>CPU Usage:</strong> 3.6% | <strong>RAM:</strong> 32.5 GB used / 79.9 GB total</p>
+        <p><strong>Temp:</strong> 48°C (LHM sensor)</p>
+      </div>
+      <div class="card">
+        <h4>GPUs</h4>
+        <p><strong>GTX 1660 SUPER:</strong> 35°C, 5% util, 8W | 5.3 GB VRAM</p>
+        <p><strong>Tesla P40:</strong> 36°C, 0% util, 53W | 643 MB VRAM</p>
+        <p><strong>Tesla M40:</strong> <span class="warning">69°C</span>, 94% util, <span class="warning">192W</span> | 11.7 GB VRAM</p>
+      </div>
+    </div>
+    <div class="detail"><strong>Current Role:</strong> Chat AI (Qwen3-30B) on M40, ComfyUI on P40, Vision Checker on GTX 1660</div>
+  </div>
+
+  <div class="section">
+    <h2>⚡ Neuron PCs (5 Online)</h2>
+    <div class="grid">
+      <div class="card">
+        <h4>MSI GE76</h4>
+        <p>RTX 3060 Laptop GPU | 50°C, 11.7W | Idle</p>
+        <p>Roles: Chat, Pictures</p>
+      </div>
+      <div class="card">
+        <h4>Cortex</h4>
+        <p>Tesla M40 | 34°C, 19.8W | Idle</p>
+        <p>Role: Chat</p>
+      </div>
+      <div class="card">
+        <h4>MSI GF75 Thin</h4>
+        <p>GTX 1650 Ti | 39.6°C, 4.4W | Idle</p>
+        <p>Role: Chat</p>
+      </div>
+      <div class="card">
+        <h4>AM5 media PC</h4>
+        <p>RTX 5060 (43°C, 12.1W) + RTX 2060 SUPER (30°C, 0.5W) | 14% GPU busy</p>
+        <p>Roles: Chat, Pictures</p>
+      </div>
+      <div class="card">
+        <h4>Surface</h4>
+        <p>Adreno X1-85 GPU | Idle</p>
+        <p>Role: Chat</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>📁 Storage Server (Z440)</h2>
+    <div class="detail"><strong>Drives:</strong> 12 total</div>
+    <div class="detail"><span class="warning">Critical:</span> Card 2 • 1I box 0 bay 1 (HP MB2000FCZGH): 13 grown defects</div>
+    <div class="detail"><span class="warning">Critical:</span> Card 2 • 2I box 1 bay 8 (SEAGATE STHB1200S5xeN010): 14 grown defects</div>
+    <div class="detail"><strong>O: Movies-T.V.-Music:</strong> 87% full (231.9 GB free)</div>
+  </div>
+
+  <div class="section">
+    <h2>⚙️ Running Services on Hub</h2>
+    <ul>
+      <li><strong>ComfyUI</strong> — Running (P40)</li>
+      <li><strong>Local chat AI</strong> — Running (M40)</li>
+      <li><strong>Asset Queue</strong> — Running</li>
+      <li><strong>Mailbox (Gemini)</strong> — Running</li>
+      <li><strong>GPU-Watch Log</strong> — Running</li>
+      <li><strong>Asset Sync</strong> — Running</li>
+      <li><strong>Hardware Monitor</strong> — Running</li>
+      <li><strong>Vision Checker</strong> — Running</li>
+      <li><strong>Meaning Search</strong> — Running</li>
+      <li><strong>Claude Task Runner</strong> — Running (Last: s0probe1: ok in 7 s)</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>📊 Today's Usage (2026-11-25)</h2>
+    <ul>
+      <li><strong>Local Tokens Out:</strong> 138,502</li>
+      <li><strong>Pictures Made:</strong> 80 (53 jobs)</li>
+      <li><strong>GPU Hours:</strong> 1.8</li>
+      <li><strong>Electricity Cost:</strong> $0.29</li>
+      <li><strong>Money Saved (Home Work):</strong> $30.34</li>
+    </ul>
+  </div>
+
+  <div class="section">
+    <h2>💡 Notes</h2>
+    <ul>
+      <li>The Tesla M40 on the Hub is <strong>under heavy load (94%) and running at 69°C</strong> — monitor for thermal throttling.</li>
+      <li>Two drives on the Z440 storage server have <strong>grown defects</strong> — immediate backup and replacement recommended.</li>
+      <li>Asset Queue is <strong>not paused</strong> and currently idle (0 jobs left).</li>
+      <li>Neuron PCs are all online and idle — ready for new work.</li>
+    </ul>
+  </div>
+</body>
+</html>
+```
+
+This is a complete, self-contained HTML page with real-time system specs, GPU status, storage health, and usage metrics. It's optimized for quick scanning and includes warnings for critical issues (M40 temp, drive defects). You can keep this open beside your work.
+
+[Checked: cluster_status, services_status, storage_status, usage_today]

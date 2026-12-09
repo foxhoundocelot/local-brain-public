@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Brainstem</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/icon.ico">
+<style>
+:root{--bg:#10161f;--panel:#17202c;--panel2:#1e2937;--line:#2a3747;--text:#e6edf5;--dim:#8fa1b6;--acc:#5fb3ff;--ok:#4cc38a;--warn:#f2b84b;--bad:#ef6a6a;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;display:flex;height:100vh;overflow:hidden}
+nav{width:190px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:12px 8px;gap:4px;flex:none}
+nav .brand{font-weight:700;font-size:17px;padding:4px 10px 12px;letter-spacing:.3px}nav .brand small{display:block;font-weight:400;font-size:11px;color:var(--dim)}
+nav button{all:unset;cursor:pointer;padding:9px 12px;border-radius:8px;color:var(--dim);display:flex;justify-content:space-between;align-items:center}
+nav button:hover{background:var(--panel2);color:var(--text)}nav button.on{background:var(--panel2);color:var(--text);box-shadow:inset 3px 0 0 var(--acc)}
+.badge{background:var(--bad);color:#fff;border-radius:10px;padding:0 7px;font-size:12px;font-weight:700;min-width:20px;text-align:center}.badge:empty{display:none}
+nav .link{margin-top:auto;font-size:12px;color:var(--dim);padding:8px 10px;border-top:1px solid var(--line)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-right:6px}.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}
+main{flex:1;overflow:auto;padding:18px 22px}h1{font-size:20px;margin:0 0 14px}h2{font-size:15px;margin:18px 0 8px;color:var(--dim);font-weight:600}
+.band{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px}.tile{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:130px}
+.tile b{display:block;font-size:20px}.tile span{color:var(--dim);font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.card.off{opacity:.55}
+.card h3{margin:0 0 4px;font-size:15px;display:flex;align-items:center}.muted{color:var(--dim);font-size:12px}
+table{border-collapse:collapse;width:100%}td,th{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--dim);font-weight:600}
+button.b{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 13px;cursor:pointer;font:inherit}
+button.b:hover{border-color:var(--acc)}button.b.go{background:#1d4d35;border-color:#2f7a55}button.b.no{background:#4d1d1d;border-color:#7a2f2f}button.b.pri{background:#173a5c;border-color:#2c6aa3}
+button.b:disabled{opacity:.45;cursor:default}
+input,select,textarea{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit}textarea{width:100%;resize:vertical}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:9px;white-space:pre-wrap;word-break:break-word;font:12px/1.4 var(--mono);max-height:340px;overflow:auto;margin:8px 0}
+.add{color:#7fe0a5}.del{color:#ff9a9a}.hunk{color:var(--acc)}
+.ask{border-left:4px solid var(--warn)}.ask .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.msg{padding:8px 12px;border-radius:9px;margin:6px 0;max-width:820px;white-space:pre-wrap;word-break:break-word}.msg.me{background:#173a5c;margin-left:auto}.msg.ai{background:var(--panel)}.msg.note{background:none;color:var(--dim);font-size:12px;padding:2px 12px}
+.msg .who{font-size:11px;color:var(--dim);display:block;margin-bottom:2px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.grow{flex:1}
+#toast{position:fixed;bottom:18px;right:18px;background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:10px 14px;display:none;max-width:420px;z-index:9}
+.offline{background:#3a2a12;border:1px solid #7a5a22;border-radius:8px;padding:8px 12px;margin-bottom:12px;display:none}
+.seats label{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:3px 10px;font-size:12px;cursor:pointer}.seats label.paid{border-color:#6b5a2a}
+.hide{display:none!important}
+</style></head><body>
+<nav>
+  <div class="brand">Brainstem<small id="hubline">not connected</small></div>
+  <button data-p="overview" class="on">Overview</button>
+  <button data-p="approvals">Approvals <span class="badge" id="nb"></span></button>
+  <button data-p="rooms">Board rooms <span class="badge" id="rb"></span></button>
+  <button data-p="chat">Chat</button>
+  <button data-p="queue">Asset queue</button>
+  <button data-p="settings">Settings</button>
+  <div class="link"><span class="dot" id="ldot"></span><span id="ltext">-</span></div>
+</nav>
+<main>
+<div class="offline" id="offline"></div>
+
+<section id="p-overview">
+  <h1>Cluster</h1>
+  <div class="band" id="band"></div>
+  <div id="waitcall"></div>
+  <h2>PCs</h2><div class="grid" id="nodes"></div>
+  <h2>Callosum board (live holds)</h2><div id="holds" class="card"></div>
+</section>
+
+<section id="p-approvals" class="hide">
+  <h1>Waiting for you</h1>
+  <p class="muted" id="apnote">Everything on the hub that needs your OK: Board Room seats asking to edit or run something, agent tasks waiting for Allow, and code changes waiting to be applied. What you press here runs on the hub.</p>
+  <div class="row card" id="pinrow" style="margin-bottom:12px"><span>Approve PIN</span><input id="pin" type="password" autocomplete="off" size="14" placeholder="your PIN">
+    <span class="muted" id="pinnote">Needed for Allow / Apply. A right PIN unlocks this laptop for 10 minutes. It is checked by the hub and never saved here.</span></div>
+  <div id="asks"></div>
+</section>
+
+<section id="p-rooms" class="hide">
+  <h1>Board rooms</h1>
+  <div class="row"><select id="roomsel"></select><button class="b" id="roomrefresh">Refresh</button>
+    <span class="grow"></span><span class="muted" id="toolsinfo"></span><button class="b" id="toolson">Tools on</button><button class="b" id="toolsoff">Tools off</button>
+    <button class="b" id="pausebtn">Pause</button><button class="b" id="contbtn">Continue</button></div>
+  <div class="seats row" id="seats" style="margin:10px 0"></div>
+  <div id="roomasks"></div>
+  <div id="lines" style="min-height:200px"></div>
+  <div class="row" style="margin-top:10px"><textarea id="say" rows="3" placeholder="Write to the room. @claude (or another seat) to aim at one seat. Ctrl+Enter sends."></textarea></div>
+  <div class="row" style="margin-top:6px"><button class="b pri" id="saybtn">Send</button><span class="muted" id="busy"></span></div>
+</section>
+
+<section id="p-chat" class="hide">
+  <h1>Chat with Local-Brain</h1>
+  <div class="row"><label class="muted">Effort <select id="effort"><option>auto</option><option>light</option><option>medium</option><option>hard</option></select></label>
+    <label class="muted">Models <select id="where"><option value="auto">Auto (local first)</option><option value="local">This cluster only</option><option value="free">Free online</option><option value="paid">Paid</option></select></label>
+    <span class="grow"></span><button class="b" id="newchat">New chat</button></div>
+  <div id="chatlog" style="margin:12px 0"></div>
+  <textarea id="chatin" rows="3" placeholder="Ask Local-Brain. Ctrl+Enter sends."></textarea>
+  <div class="row" style="margin-top:6px"><button class="b pri" id="chatbtn">Send</button><span class="muted" id="chatwait"></span></div>
+</section>
+
+<section id="p-queue" class="hide">
+  <h1>Asset queue</h1>
+  <div class="row"><span id="qstate" class="muted"></span><span class="grow"></span><button class="b" id="qpause">Pause queue</button><button class="b" id="qresume">Resume queue</button></div>
+  <table style="margin-top:10px"><thead><tr><th>Job</th><th>Set</th><th>Step</th><th>%</th><th>Where</th><th>Note</th></tr></thead><tbody id="qrows"></tbody></table>
+</section>
+
+<section id="p-settings" class="hide">
+  <h1>Settings</h1>
+  <div class="card" id="pairbox">
+    <h3>Pair with the hub</h3>
+    <p class="muted">Do this once, at home on the Wi-Fi. On the hub: Neurons page &gt; Phone app &gt; <b>Add a phone</b> (the phone app must be on). Type the 8-character code here.</p>
+    <div class="row"><input id="phub" placeholder="hub PC name or address" size="26"><input id="pcode" placeholder="code, like ABCD-2345" size="18"><input id="pname" placeholder="name for this laptop" size="22"><button class="b pri" id="pairbtn">Pair</button></div>
+    <p class="muted" id="pairmsg"></p>
+  </div>
+  <div class="card" id="pairedbox" style="margin-top:12px">
+    <h3>This Brainstem</h3><div id="pinfo" class="muted"></div>
+    <h2>Extra hub addresses (tried first)</h2>
+    <p class="muted">Usually not needed: the hub sent its addresses when you paired. Away from home, Brainstem reaches the hub through Tailscale (its MagicDNS name or its 100.x address).</p>
+    <div class="row"><input id="xaddr" class="grow" placeholder="e.g. my-hub-pc or its Tailscale name"><button class="b" id="xsave">Save</button></div>
+    <div class="row" style="margin-top:14px"><button class="b" id="testbtn">Test the link</button><button class="b no" id="forgetbtn">Forget this pairing</button><span class="grow"></span><button class="b" id="quitbtn">Quit Brainstem</button></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<script nonce="{{NONCE}}">
+const T='{{TOKEN}}';const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const num=v=>(v!==null&&v!==undefined&&v!==''&&Number.isFinite(+v))?String(+v):'-';
+let page='overview',ST={},HELLO=null,WAIT=[],roomId='',roomAfter=0,ROOMV=null,chat=[],seenAsks=new Set(),firstWait=true;
+async function api(what,body){const r=await fetch('/api/'+T+'/'+what,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})});return r.json();}
+async function op(o,args){const j=await api('op',{op:o,args:args||{}});link(!j.offline,j.offline?j.error:'');if(j.error)throw new Error(j.error);if(j.res&&j.res.error)throw new Error(j.res.error);return j.res;}
+function toast(t,bad){const e=$('#toast');e.textContent=t;e.style.display='block';e.style.borderColor=bad?'var(--bad)':'var(--line)';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',bad?7000:3500);}
+function link(ok,why){$('#ldot').className='dot'+(ok?' ok':'');$('#ltext').textContent=ok?('hub online'+(ST.last_addr?' via '+ST.last_addr:'')):'hub offline';
+  const o=$('#offline');if(ok){o.style.display='none'}else if(why){o.style.display='block';o.textContent=why}}
+function show(p){page=p;document.querySelectorAll('nav button[data-p]').forEach(b=>b.classList.toggle('on',b.dataset.p==p));
+  document.querySelectorAll('main>section').forEach(s=>s.classList.toggle('hide',s.id!='p-'+p));refresh();}
+document.querySelectorAll('nav button[data-p]').forEach(b=>b.onclick=()=>show(b.dataset.p));
+
+// ---------- waiting list (polled on every page: it is the main job)
+function diffHtml(d){return String(d||'').split('\n').map(l=>{const c=l.startsWith('+')&&!l.startsWith('+++')?'add':l.startsWith('-')&&!l.startsWith('---')?'del':l.startsWith('@@')?'hunk':'';return c?'<span class="'+c+'">'+esc(l)+'</span>':esc(l)}).join('\n');}
+const LABEL={once:'Allow once',session:'Allow for this session',deny:'Deny',allow:'Allow',apply:'Apply change',skip:'Skip'};
+const CLS={once:'go',session:'go',allow:'go',apply:'go',deny:'no',skip:'no'};
+function askCard(a){const can=HELLO&&HELLO.can_approve;const kind={room:'Board Room ask',task:'Agent task',change:'Code change'}[a.kind]||'';
+  const body=a.what===undefined?'<div class="muted" style="margin:8px 0">Only a Brainstem that may answer sees the details.</div>':'<pre>'+(a.kind=='change'?diffHtml(a.what):esc(a.what))+'</pre>'+(a.cut?'<div class="muted" style="color:var(--warn)">Too long to show in full: it can only be refused from here. Answer it on the hub to allow it.</div>':'');
+  return '<div class="card ask" style="margin-bottom:10px"><h3>'+esc(a.title)+'</h3><div class="muted">'+esc(kind)+(a.where?' · '+esc(a.where):'')+(a.by?' · from '+esc(a.by):'')+(a.ts?' · '+esc(a.ts):'')+(a.room?' · room '+esc(a.room):'')+'</div>'+
+  (a.goal?'<div class="muted" style="margin-top:6px">Task: '+esc(a.goal)+'</div>':'')+body+'<div class="acts">'+
+  (a.answers||[]).filter(x=>LABEL[x]).map(x=>'<button class="b '+CLS[x]+'" '+(can?'':'disabled title="This Brainstem may look but not answer: on the hub run Tools\\Brainstem-Approvals.bat"')+' data-k="'+esc(a.kind)+'" data-i="'+esc(a.id)+'" data-h="'+esc(a.h)+'" data-a="'+esc(x)+'">'+LABEL[x]+'</button>').join('')+'</div></div>';}
+function bindAsks(root){root.querySelectorAll('button[data-a]').forEach(b=>b.onclick=async()=>{
+  if(b.dataset.a=='session'&&!confirm('Allow this kind of action for the rest of this seat\'s session, without asking again?'))return;
+  root.querySelectorAll('button[data-a]').forEach(x=>x.disabled=true);
+  const yes=['once','session','allow','apply'].includes(b.dataset.a);const pin=yes?$('#pin').value:'';
+  if(yes&&!pin&&!(HELLO&&HELLO.unlocked)){toast('Type your approve PIN first (Approvals page).',true);show('approvals');$('#pin').focus();drawWait();return}
+  try{const r=await op('bs_answer',{kind:b.dataset.k,id:b.dataset.i,h:b.dataset.h,answer:b.dataset.a,pin:pin});toast(r.message||'Done.');WAIT=r.waiting||WAIT;if(yes&&HELLO)HELLO.unlocked=true;$('#pin').value='';}
+  catch(e){toast(e.message,true);if(HELLO&&/PIN/.test(e.message))HELLO.unlocked=false}drawWait();refresh();});}
+function drawWait(){const n=WAIT.length;$('#nb').textContent=n||'';document.title=(n?'('+n+') ':'')+'Brainstem';
+  const rn=WAIT.filter(a=>a.kind=='room').length;$('#rb').textContent=rn||'';
+  const can=HELLO&&HELLO.can_approve;
+  $('#apnote').innerHTML=can?'What you press here runs on the hub, the same as the buttons on the hub\'s own pages.':'<b>This Brainstem can look but not answer yet.</b> On the hub PC, double-click <code>C:\\LocalAI\\Tools\\Brainstem-Approvals.bat</code> and allow it.';
+  $('#asks').innerHTML=n?WAIT.map(askCard).join(''):'<div class="card muted">Nothing is waiting for you.</div>';bindAsks($('#asks'));
+  const ra=WAIT.filter(a=>a.kind=='room'&&a.room==roomId);$('#roomasks').innerHTML=ra.map(askCard).join('');bindAsks($('#roomasks'));
+  $('#waitcall').innerHTML=n?'<div class="card ask" id="waitgo" style="margin:8px 0;cursor:pointer"><b>'+n+' waiting for you</b> <span class="muted">('+WAIT.map(a=>a.title).slice(0,3).map(esc).join('; ')+(n>3?'…':'')+')</span></div>':'';
+  const wg=$('#waitgo');if(wg)wg.addEventListener('click',()=>show('approvals'));
+  $('#pinrow').classList.toggle('hide',!can);if(HELLO)$('#pinnote').textContent=!HELLO.pin_set?'No approve PIN is set on the hub yet: run Tools\\Brainstem-Approvals.bat there.':HELLO.unlocked?'Unlocked for now (10 minutes from the last right PIN).':'Needed for Allow / Apply. A right PIN unlocks this laptop for 10 minutes. Checked by the hub, never saved here.';
+  const fresh=WAIT.filter(a=>!seenAsks.has(a.kind+a.id));WAIT.forEach(a=>seenAsks.add(a.kind+a.id));
+  if(fresh.length&&!firstWait){beep();if('Notification' in window&&Notification.permission=='granted'){try{new Notification('Brainstem: '+fresh[0].title,{body:String(fresh[0].what||'').slice(0,140)})}catch(e){}}}
+  firstWait=false;}
+function beep(){try{const c=new AudioContext(),o=c.createOscillator(),g=c.createGain();o.frequency.value=880;g.gain.value=.06;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.18)}catch(e){}}
+async function pollWait(){if(!ST.paired)return;try{const r=await op('bs_waiting');WAIT=r.waiting||[];if(HELLO){HELLO.can_approve=r.can_approve;HELLO.unlocked=r.unlocked}drawWait();}catch(e){}}
+
+// ---------- overview
+async function drawOverview(){const o=await op('bs_overview');const s=o.status||{};
+  $('#hubline').textContent=o.hub+' · LB '+o.version;
+  const on=(o.nodes||[]).filter(n=>n.online).length;const g=(s.gpus||[]);
+  $('#band').innerHTML=[['Hub',esc(o.hub),'at '+o.time],['CPU',num(s.cpu)+'%','RAM '+num(s.ram_used)+' / '+num(s.ram_total)],
+   ['PCs online',num(on)+' / '+num((o.nodes||[]).length),''],['Waiting for you',num(o.waiting),Object.entries(o.waiting_kinds||{}).filter(x=>x[1]).map(x=>num(x[1])+' '+x[0]).join(', ')],
+   ['Asset queue',num((o.queue||{}).total),(o.queue||{}).paused?'PAUSED':((o.queue||{}).running||[]).join(', ')],['Agents',num((o.agents||{}).approved),'allowed, waiting to run']]
+   .map(t=>'<div class="tile"><span>'+t[0]+'</span><b>'+t[1]+'</b><span>'+esc(t[2])+'</span></div>').join('')+
+   g.map(x=>'<div class="tile"><span>'+esc(x.name)+'</span><b>'+num(x.temp)+'°C</b><span>'+num(x.util)+'% · '+num(x.watts)+' W</span></div>').join('');
+  $('#nodes').innerHTML=(o.nodes||[]).map(n=>'<div class="card'+(n.online?'':' off')+'"><h3><span class="dot '+(n.online?(n.busy?'warn':'ok'):'')+'"></span>'+esc(n.name)+'</h3><div class="muted">'+esc(n.profile)+(n.neuron?' · Neuron '+esc(n.neuron):'')+(n.busy?' · busy':'')+'</div>'+
+    (n.gpus||[]).map(x=>'<div>'+esc(x.name)+' <span class="muted">'+num(x.temp)+'°C '+num(x.util)+'%</span></div>').join('')+(n.note?'<div class="muted" style="color:var(--warn)">'+esc(n.note)+'</div>':'')+'</div>').join('')||'<div class="muted">No Neurons.</div>';
+  const rows=(o.callosum||{}).rows||[];
+  $('#holds').innerHTML=rows.length?'<table><tr><th>Chat / job</th><th>PC</th><th>Holds</th><th>Doing</th><th>Until</th></tr>'+rows.map(r=>'<tr><td>'+esc(r.chat)+'</td><td>'+esc(r.pc)+'</td><td>'+esc([].concat(r.holds||[]).join(', '))+'</td><td>'+esc(r.doing)+'</td><td>'+esc(r.done_by)+(r.mins_left!=null?' ('+num(r.mins_left)+' min)':'')+'</td></tr>').join('')+'</table>':'<span class="muted">Nobody holds anything right now.</span>';}
+
+// ---------- rooms
+async function drawRoom(full){const r=await op('room',{room:roomId||undefined,after:full?0:roomAfter});applyRoom(r,full);}
+function applyRoom(r,full){ROOMV=r;roomId=r.room;const sel=$('#roomsel');
+  if(sel.options.length!=(r.rooms||[]).length||full){sel.innerHTML=(r.rooms||[]).map(x=>'<option'+(x==r.room?' selected':'')+'>'+esc(x)+'</option>').join('')}
+  const L=$('#lines');if(full||!roomAfter)L.innerHTML='';
+  (r.lines||[]).forEach(x=>{const me=x.from=='you'||x.from=='owner'||(!x.name&&x.from!='room');const note=x.from=='room';
+    L.insertAdjacentHTML('beforeend','<div class="msg '+(note?'note':me?'me':'ai')+'">'+(note?'':'<span class="who">'+esc(x.name||'You')+' · '+esc(x.ts)+'</span>')+esc(x.text)+'</div>')});
+  if((r.lines||[]).length)L.lastElementChild.scrollIntoView({block:'nearest'});roomAfter=r.last||roomAfter;
+  $('#seats').innerHTML=(r.seats||[]).map(s=>'<label class="'+(s.paid?'paid':'')+'" title="'+esc(s.why||'')+'"><input type="checkbox" data-s="'+esc(s.id)+'"'+(s.checked?' checked':'')+(s.on?'':' disabled')+'> '+esc(s.name)+(s.paid?' $':'')+'</label>').join('');
+  $('#seats').querySelectorAll('input').forEach(i=>i.onchange=async()=>{const ch=[...$('#seats').querySelectorAll('input:checked')].map(x=>x.dataset.s);try{applyRoom(await op('room_do',{action:'seats',room:roomId,checked:ch,after:roomAfter}))}catch(e){toast(e.message,true)}});
+  $('#busy').textContent=(r.busy?r.busy+' is answering… ':'')+(r.paused?'Paused: '+(r.why||''):'')+(r.waiting?' '+r.waiting+' waiting':'');
+  $('#toolsinfo').textContent='';drawWait();}
+$('#roomsel').onchange=()=>{roomId=$('#roomsel').value;roomAfter=0;drawRoom(true).catch(e=>toast(e.message,true))};
+$('#roomrefresh').onclick=()=>{roomAfter=0;drawRoom(true).catch(e=>toast(e.message,true))};
+$('#saybtn').onclick=async()=>{const t=$('#say').value.trim();if(!t)return;$('#saybtn').disabled=true;try{applyRoom(await op('room_do',{action:'say',room:roomId,text:t,after:roomAfter}));$('#say').value=''}catch(e){toast(e.message,true)}$('#saybtn').disabled=false};
+$('#say').onkeydown=e=>{if(e.key=='Enter'&&e.ctrlKey)$('#saybtn').click()};
+$('#pausebtn').onclick=async()=>{try{applyRoom(await op('room_do',{action:'pause',room:roomId,after:roomAfter}))}catch(e){toast(e.message,true)}};
+$('#contbtn').onclick=async()=>{try{applyRoom(await op('room_do',{action:'continue',room:roomId,after:roomAfter}))}catch(e){toast(e.message,true)}};
+async function setTools(on){if(on&&!confirm('Tools ON lets the Claude / GPT / Gemini seats work in this room\'s folder. They still ask you before each edit or command. Switch Tools ON?'))return;
+  const pin=on?$('#pin').value:'';try{const r=await op('bs_room_tools',{room:roomId,on:on,pin:pin});toast(r.message+(r.workdir?' Folder: '+r.workdir:''));$('#pin').value=''}catch(e){toast(e.message,true)}}
+$('#toolson').onclick=()=>setTools(true);$('#toolsoff').onclick=()=>setTools(false);
+
+// ---------- chat
+function drawChat(){$('#chatlog').innerHTML=chat.map(m=>'<div class="msg '+(m.role=='user'?'me':'ai')+'">'+esc(m.content)+'</div>').join('');}
+$('#chatbtn').onclick=async()=>{const t=$('#chatin').value.trim();if(!t)return;chat.push({role:'user',content:t});$('#chatin').value='';drawChat();$('#chatbtn').disabled=true;$('#chatwait').textContent='Local-Brain is thinking…';
+  try{const r=await op('chat',{messages:chat,effort:$('#effort').value,where:$('#where').value});chat.push({role:'assistant',content:r.answer||''})}catch(e){chat.pop();$('#chatin').value=t;toast(e.message,true)}
+  $('#chatbtn').disabled=false;$('#chatwait').textContent='';drawChat();};
+$('#chatin').onkeydown=e=>{if(e.key=='Enter'&&e.ctrlKey)$('#chatbtn').click()};$('#newchat').onclick=()=>{chat=[];drawChat()};
+
+// ---------- queue
+async function drawQueue(){const q=await op('queue');$('#qstate').textContent=(q.paused?'Paused. ':'Running. ')+(q.jobs||[]).length+' jobs.';
+  $('#qrows').innerHTML=(q.jobs||[]).map(j=>'<tr><td>'+esc(j.name)+'</td><td>'+esc(j.set)+'</td><td>'+esc(j.stage)+(j.failed?' <b style="color:var(--bad)">failed</b>':'')+'</td><td>'+num(j.pct)+'</td><td>'+esc(j.where)+'</td><td class="muted">'+esc(j.needs_review||j.note||'')+'</td></tr>').join('');}
+$('#qpause').onclick=async()=>{try{toast((await op('queue_pause')).message);drawQueue()}catch(e){toast(e.message,true)}};
+$('#qresume').onclick=async()=>{try{toast((await op('queue_resume')).message);drawQueue()}catch(e){toast(e.message,true)}};
+
+// ---------- settings
+async function loadState(){ST=await api('state');$('#pairbox').classList.toggle('hide',ST.paired);$('#pairedbox').classList.toggle('hide',!ST.paired);
+  if(!ST.paired){$('#hubline').textContent='not paired';if(page!='settings')show('settings');return}
+  $('#pinfo').innerHTML='Paired as <b>'+esc(ST.name)+'</b> with <b>'+esc(ST.hub)+'</b> on '+esc(ST.paired_at)+'. Hub code <b>'+esc(ST.hub_code)+'</b> (the hub shows the same six digits).<br>Addresses: '+esc((ST.addrs||[]).join(', '))+'<br>Brainstem '+esc(ST.version)+' on '+esc(ST.pc)+'.'+(HELLO?'<br>'+(HELLO.can_approve?'This Brainstem may <b>answer</b> questions.':'This Brainstem may <b>look</b> only (approve on the hub: Tools\\Brainstem-Approvals.bat).'):'');
+  $('#xaddr').value=(ST.extra_addrs||[]).join(', ');}
+$('#pairbtn').onclick=async()=>{$('#pairmsg').textContent='Pairing…';const r=await api('pair',{hub:$('#phub').value,code:$('#pcode').value,name:$('#pname').value});
+  if(r.error){$('#pairmsg').textContent=r.error;return}$('#pairmsg').textContent='Paired with '+r.hub+'. Check the hub shows the code '+r.hub_code+'.';await start();};
+$('#xsave').onclick=async()=>{const r=await api('addrs',{addrs:$('#xaddr').value.split(/[\s,]+/).filter(Boolean)});toast(r.error||'Saved.',!!r.error);loadState()};
+$('#testbtn').onclick=async()=>{try{HELLO=await op('bs_hello');toast('Hub '+HELLO.hub+' answered (Local-Brain '+HELLO.version+').');loadState()}catch(e){toast(e.message,true)}};
+$('#forgetbtn').onclick=async()=>{if(!confirm('Forget this pairing? You will need a new code from the hub. (Also remove it on the hub: Neurons page > Phone app.)'))return;await api('forget');HELLO=null;loadState()};
+$('#quitbtn').onclick=async()=>{await api('quit');document.body.innerHTML='<main><h1>Brainstem stopped.</h1><p class="muted">Start it again from its shortcut.</p></main>'};
+
+// ---------- loop
+async function refresh(){if(!ST.paired)return;try{
+  if(page=='overview')await drawOverview();else if(page=='rooms')await drawRoom(!ROOMV);else if(page=='queue')await drawQueue();else if(page=='settings')loadState();}catch(e){if(page!='approvals')toast(e.message,true)}}
+async function start(){await loadState();if(!ST.paired)return;try{HELLO=await op('bs_hello');loadState()}catch(e){}
+  if('Notification' in window&&Notification.permission=='default')Notification.requestPermission();await pollWait();refresh();}
+setInterval(pollWait,5000);setInterval(()=>{if(document.hidden)return;if(page=='overview')refresh();if(page=='rooms')drawRoom(false).catch(()=>{});if(page=='queue')refresh();},8000);
+start();
+</script></body></html>

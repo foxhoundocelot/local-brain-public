@@ -1,0 +1,11 @@
+{
+ "about": "Local chat on this PC through LM Studio (free app, downloaded from lmstudio.ai). Models are filled in from capabilities.json by the card size.",
+ "roles": [{
+  "role": "chat", "engine": "lmstudio", "port": 1234, "path": "/v1", "health": "/v1/models", "ctx": 8192, "autostart": true, "models": [],
+  "before_start": [["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "daemon", "up"]],
+  "start": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "server", "start", "--bind", "0.0.0.0", "--port", "1234"],
+  "stop": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "server", "stop"],
+  "load": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "load", "{model}", "--gpu", "max", "--yes", "--context-length", "8192"]
+ }],
+ "hub_actions": ["restart_engine", "load_model"]
+}

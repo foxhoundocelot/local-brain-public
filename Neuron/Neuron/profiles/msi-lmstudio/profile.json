@@ -1,0 +1,109 @@
+{
+ "title": "MSI GE76 (RTX 3060 laptop 6 GB, 32 GB RAM) - LM Studio chat + queue pictures (ComfyUI)",
+ "match_hostname": "gaming-laptop",
+ "work_on_battery": false,
+ "run_as_admin": false,
+ "pause_when": [
+  "Unity.exe",
+  "blender.exe",
+  "Steam.exe"
+ ],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 4096,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    },
+    {
+     "id": "qwen/qwen3-8b",
+     "good_for": [
+      "medium",
+      "code"
+     ]
+    },
+    {
+     "id": "qwen/qwen3-14b",
+     "good_for": [
+      "hard"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--yes",
+    "--context-length",
+    "4096"
+   ]
+  },
+  {
+   "role": "pictures",
+   "engine": "comfyui",
+   "port": 8188,
+   "health": "/system_stats",
+   "root_file": "%USERPROFILE%\\comfymsi-root.txt",
+   "start": [
+    "{root}\\ComfyUI_windows_portable\\python_embeded\\python.exe",
+    "-s",
+    "ComfyUI\\main.py",
+    "--windows-standalone-build",
+    "--listen",
+    "127.0.0.1",
+    "--port",
+    "8188",
+    "--disable-auto-launch"
+   ],
+   "cwd": "{root}\\ComfyUI_windows_portable",
+   "models": [
+    "qwen-image-2512"
+   ],
+   "before_picture": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "unload",
+     "--all"
+    ]
+   ],
+   "idle_free_min": 3
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model",
+  "draw_picture"
+ ],
+ "notes": "Your work laptop: mostly here for the night shift. No work on battery or while Unity, Blender or Steam is running (add your games to pause_when). Gemma 4 E4B and Qwen3 8B fit on the 6 GB card; Qwen3 14B spills into the 32 GB of RAM (slower, smarter) for hard questions. Runs as the NORMAL user (Nov 11 fix): LM Studio and Neuron must run as the same user, and running them as admin caused error 0xc0000142. Only the firewall/network fixes need admin. Nov 12: also draws the Dell asset queue's Qwen pictures (about 4 min each vs 27 on the P40). ComfyUI starts by itself when a picture job comes (no window, log in logs\\comfyui.log); LM Studio's models are unloaded first and no chat is taken while it draws."
+}

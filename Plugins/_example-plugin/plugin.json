@@ -1,0 +1,2 @@
+{"id": "example-plugin", "name": "Example plugin", "version": "1.0", "author": "Local-Brain", "what": "Shows how a plugin adds a tab and a route: counts how often you opened its page.",
+ "api": 1, "app": "hub", "needs": {}, "permissions": ["none"]}

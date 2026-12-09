@@ -1,0 +1,27 @@
+{
+ "title": "Robot Brain - robot brain (Alienware m15 R1 board, RTX 2060 6 GB); small chat models on the GPU",
+ "work_on_battery": false,
+ "pause_when": [],
+ "tags": ["robot"],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {"id": "google/gemma-4-e4b", "good_for": ["light", "vision"]},
+    {"id": "qwen/qwen3-8b", "good_for": ["medium", "code"]}
+   ],
+   "before_start": [["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "daemon", "up"]],
+   "start": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "server", "start", "--bind", "0.0.0.0", "--port", "1234"],
+   "stop": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "server", "stop"],
+   "load": ["%USERPROFILE%\\.lmstudio\\bin\\lms.exe", "load", "{model}", "--gpu", "max", "--yes", "--context-length", "8192"]
+  }
+ ],
+ "hub_actions": ["restart_engine", "load_model"],
+ "notes": "Robot Brain: the robot's brain, a hacked bare Alienware m15 R1 board (i7, RTX 2060 6 GB, 16 GB DDR4-2666 dual channel) that runs with no battery. In the cluster for now as a small-model chat node; later it goes into the robot. Watch: CPU clocks with the battery out (some Dell boards throttle to 0.8 GHz), and the fan tach hack (temperatures). Models fit the 6 GB card: Gemma 4 E4B (light, pictures) and Qwen3 8B (medium, code)."
+}

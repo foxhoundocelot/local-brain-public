@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Local-Brain</title>
+<link rel="icon" href="/remote/icon">
+<style>
+:root{
+  --bg:#141c26; --panel:#1c2733; --panel2:#243241; --line:#33465a; --text:#e8eef4; --dim:#9db0c2;
+  --heat:#f2b441; --load:#56c4c9; --ok:#5fcf8c; --bad:#ef5d52; --online:#b79bf0;
+  --num:"Bahnschrift","DIN Alternate","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--body);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--num);font-weight:600;margin:0;letter-spacing:.01em}
+h2{font-size:21px;margin-bottom:12px} h3{font-size:16px;margin-bottom:8px}
+p{margin:0 0 10px} .dim{color:var(--dim)} .small{font-size:13px}
+:focus-visible{outline:2px solid var(--load);outline-offset:2px}
+
+/* the rack strip: every card and CPU, always on screen */
+#strip{display:flex;gap:10px;padding:10px 14px;background:#0f161e;border-bottom:1px solid var(--line);align-items:stretch;overflow-x:auto}
+#mode{gap:6px}
+.unit{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px 9px;min-width:190px;flex:1 1 190px;position:relative}
+.unit .nm{font-family:var(--num);font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unit .row{display:flex;align-items:baseline;gap:12px;margin-top:1px}
+.unit .temp{font-family:var(--num);font-size:30px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}
+.unit .temp small{font-size:15px;font-weight:400;color:var(--dim);margin-left:1px}
+.unit .side{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap}
+.unit .side b{color:var(--text);font-weight:600}
+.bar{height:6px;background:#0f161e;border-radius:3px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--load);border-radius:3px;transition:width .6s}
+.bar.mem i{background:#7d93aa}
+.unit.warm .temp{color:var(--heat)} .unit.hot .temp{color:var(--bad)} .unit.hot{border-color:var(--bad)}
+.graph{position:relative;height:46px;margin-top:7px;border:1px solid #2a3a4b;border-radius:2px;background:#0b1118 linear-gradient(#1a2633 1px,transparent 1px) 0 -1px/100% 25%;overflow:hidden}
+.graph::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1a2633 1px,transparent 1px) 0 0/10% 100%}
+.graph svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;gap:10px;font-size:11.5px;color:var(--dim);margin-top:3px;white-space:nowrap}
+.key i{display:inline-block;width:9px;height:3px;border-radius:1px;margin-right:4px;vertical-align:middle}
+.key{overflow:hidden}
+#mode{flex:0 0 auto;min-width:150px;display:flex;flex-direction:column;justify-content:space-between}
+#mode .modes{display:flex;flex-direction:column;gap:4px}
+#mode .modes button{padding:5px 10px;font-size:13px}
+#mode .modes button.cur{border-color:var(--online);color:var(--bg);background:var(--online);font-weight:600}
+#mode button{border:1px solid var(--line);background:var(--panel2);border-radius:5px;padding:6px 10px;cursor:pointer;text-align:left}
+
+#clock{font-family:var(--num);font-size:13px;color:var(--dim)}
+
+#main{display:grid;grid-template-columns:176px 1fr;min-height:0}
+nav{background:#0f161e;border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+nav button{background:none;border:0;border-left:3px solid transparent;text-align:left;padding:9px 12px;border-radius:0 5px 5px 0;cursor:pointer;color:var(--dim);font-family:var(--num);font-size:16px}
+nav button:hover{color:var(--text);background:var(--panel)}
+nav button[aria-current=page]{color:var(--text);background:var(--panel);border-left-color:var(--heat)}
+nav .now{margin-top:auto;font-size:13px;color:var(--dim);padding:10px 12px;border-top:1px solid var(--line);line-height:1.35}
+nav .now b{color:var(--text);font-weight:600}
+main{overflow:auto;padding:20px 24px 40px}
+section{display:none;max-width:1180px} section.show{display:block}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:16px;align-items:start}
+label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+input[type=text],input[type=number],input[type=password],input[type=search],select,textarea{width:100%;background:#0f161e;border:1px solid var(--line);border-radius:5px;padding:8px 10px}
+textarea{resize:vertical;min-height:84px;line-height:1.4}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px} .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:8px 14px;cursor:pointer}
+.btn.sm{padding:4px 10px;font-size:13px}
+a{color:var(--load)}
+.btn:hover{border-color:var(--dim)} .btn.go{background:var(--heat);border-color:var(--heat);color:#1a1405;font-weight:600}
+.btn.go:hover{filter:brightness(1.08)} .btn:disabled{opacity:.5;cursor:default}
+.btn.quiet{background:none} .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--dim);vertical-align:1px}
+.tag.online{color:var(--online);border-color:var(--online)}
+.note{font-size:13px;color:var(--dim);margin-top:6px}
+.err{color:var(--bad)} .good{color:var(--ok)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--text)} .chk input{width:auto}
+
+.svc{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.svc:first-of-type{border-top:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#55667a} .dot.up{background:var(--ok)} .dot.wait{background:var(--heat)}
+.svc .t{font-family:var(--num);font-size:16px} .svc .w{font-size:13px;color:var(--dim)}
+pre.out{background:#0b1016;border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:0;height:340px;overflow:auto;font:12.5px/1.45 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-word;color:#c9d6e2}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{background:none;border:1px solid var(--line);border-radius:5px;padding:4px 10px;cursor:pointer;color:var(--dim);font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--panel2);color:var(--text);border-color:var(--dim)}
+
+#picOut{min-height:420px;display:grid;place-items:center;text-align:center}
+#picOut img{max-width:100%;max-height:70vh;border-radius:4px;background:#fff}
+.prog{height:8px;background:#0f161e;border-radius:4px;overflow:hidden;width:min(420px,80%);margin:12px auto}
+.prog i{display:block;height:100%;background:var(--heat);width:0;transition:width .8s}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:#fff}
+
+#chatLog{height:calc(100vh - 520px);min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.msg{max-width:78ch;padding:9px 13px;border-radius:6px;white-space:pre-wrap;word-break:break-word}
+.msg.user{background:var(--panel2);align-self:flex-end} .msg.ai{background:#0f161e;border:1px solid var(--line)}
+.chatWrap{display:grid;grid-template-columns:230px 1fr;gap:14px;margin-top:12px}
+@media (max-width:900px){.chatWrap{grid-template-columns:1fr}#chatList{max-height:180px}}
+#chatList{height:calc(100vh - 560px);min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);padding-right:8px}
+.cItem{text-align:left;background:none;border:0;color:inherit;font:inherit;padding:7px 9px;border-radius:5px;cursor:pointer;width:100%}
+.cItem:hover{background:var(--panel2)} .cItem.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--heat)}
+.cItem b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .cItem span{font-size:12px;opacity:.6}
+.cItem i{display:block;font-style:normal;font-size:12px;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cActs{display:flex;gap:6px;margin:2px 0 6px 9px}
+#chatBox{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px;align-items:end}
+
+table{border-collapse:collapse;width:100%} th{text-align:left;font-weight:400;color:var(--dim);font-size:13px;padding:4px 10px 6px 0}
+td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:middle}
+td img{width:44px;height:44px;object-fit:cover;border-radius:4px;background:#fff;display:block}
+.tkstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.tk .lb{font-size:13px;color:var(--dim)} .tk .vl{font-family:var(--num);font-size:34px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.tk .vl small{font-size:15px;font-weight:400;color:var(--dim);margin-left:4px} .tk .sb{font-size:13px;color:var(--dim)}
+.tkbars{width:100%;height:auto;display:block;margin-top:6px} .tkbars .bl{fill:var(--dim);font-size:11px} .tkbars .bv{fill:var(--text);font-size:10px}
+.steps{display:flex;gap:4px} .steps i{width:26px;height:6px;border-radius:3px;background:#0f161e;border:1px solid var(--line)} .steps i.on{background:var(--ok);border-color:var(--ok)}
+.steps i.cur{background:var(--heat);border-color:var(--heat)}
+#toast{position:fixed;right:18px;bottom:18px;background:var(--panel2);border:1px solid var(--dim);border-radius:6px;padding:10px 14px;max-width:420px;display:none;z-index:5}
+@media (max-width:900px){#main{grid-template-columns:1fr}nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}nav .now{display:none}nav button{border-left:0;border-bottom:3px solid transparent;border-radius:5px 5px 0 0;white-space:nowrap}nav button[aria-current=page]{border-bottom-color:var(--heat)}.cols{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* LCARS colour coding: every button gets its own colour from a TNG-style palette mixed with Local-Brain's own;
+   the colour comes from the button's label, so the same button is always the same colour. Shapes are unchanged. */
+.btn[data-lc]{background:var(--lc);border-color:var(--lc);color:#10161d;font-weight:600}
+.btn[data-lc]:hover{filter:brightness(1.12);border-color:var(--lc)}
+.btn.quiet[data-lc]{background:none;color:var(--lc);border-color:var(--lc)}
+#mode button[data-lc],.tabs button[data-lc]{border-color:var(--lc);color:var(--lc)}
+#mode button[data-lc][aria-pressed=true],.tabs button[data-lc][aria-selected=true],.tabs button[data-lc].on,#mode button[data-lc].on{background:var(--lc);color:#10161d}
+nav button[data-lc]{background:none;color:var(--lc);border:1px solid var(--lc);border-radius:5px;margin-bottom:6px} nav button[data-lc]:hover{filter:brightness(1.15)}
+nav button[data-lc][aria-current=page]{background:var(--lc);color:#10161d;font-weight:600}
+
+#strip .unit{border-color:var(--uc,var(--line))} #strip .unit .nm{color:var(--uc,var(--dim))}
+#strip .unit .temp{color:var(--uc,var(--text))} #strip .unit .side b{color:var(--uc,var(--text))}
+#strip .unit.warm .temp{color:var(--heat)} #strip .unit.hot .temp{color:var(--bad)} #strip .unit.hot{border-color:var(--bad)}
+
+/* Neurons page */
+.nr{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:start}
+.nr .dot{margin-top:7px}
+.nr .t{font-family:var(--num);font-size:18px} .nr .w{font-size:13px;color:var(--dim)}
+.nrm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.nrm .tk{padding:8px 10px} .nrm .tk .vl{font-size:24px}
+.nrr{font-size:13px;margin-top:8px;color:var(--dim)} .nrr b{color:var(--text);font-weight:600}
+</style>
+<style>
+/* phone layout on top of Local-Brain's own styles */
+body{display:block;overflow:auto;font-size:15px}
+#top{display:flex;align-items:center;gap:10px;padding:10px 12px;background:#0f161e;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:2}
+#top img{width:30px;height:30px} #top b{font-family:var(--num);font-size:18px;letter-spacing:.06em;color:#ff9900} #top span{color:var(--dim);font-size:13px;margin-left:auto}
+#tabs{display:flex;gap:6px;padding:8px 12px;overflow-x:auto} #tabs button{flex:1}
+.pg{display:none;padding:4px 12px 30px} .pg.show{display:block}
+.card{padding:12px 13px}
+.kv{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)} .kv:first-child{border-top:0} .kv b{font-family:var(--num)}
+#rChat{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto;margin-bottom:10px}
+.msg{max-width:100%}
+.at{display:grid;grid-template-columns:repeat(2,1fr);gap:8px} .at div{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px;font-size:12px;color:var(--dim)}
+.at img{width:100%;aspect-ratio:1;object-fit:cover;background:#fff;border-radius:4px;display:block;margin-bottom:4px}
+#keyBox{max-width:420px;margin:40px auto;padding:0 14px}
+</style>
+</head>
+<body>
+<div id="top"><img src="/remote/icon" alt=""><b>LOCAL-BRAIN</b><span id="hubName"></span></div>
+<div id="keyBox" class="card" hidden>
+  <h3>Device key</h3>
+  <p class="small dim">Type the key Local-Brain showed when you added this device (Neurons page, Phone and remote access). It stays on this phone.</p>
+  <input type="text" id="keyIn" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH-...">
+  <div class="acts"><button class="btn go" id="keyGo">Connect</button></div>
+  <p class="note err" id="keyErr"></p>
+</div>
+<div id="app" hidden>
+  <div id="tabs" class="tabs"><button data-pg="pStatus" class="on">Status</button><button data-pg="pQueue">Queue</button><button data-pg="pChat">Chat</button><button data-pg="pAssets">Assets</button></div>
+  <div class="pg show" id="pStatus"><div class="card" id="stBox">Loading…</div></div>
+  <div class="pg" id="pQueue">
+    <div class="card"><div id="qState" class="small"></div><div class="acts"><button class="btn" id="qPause">Pause</button><button class="btn" id="qResume">Resume</button></div></div>
+    <div class="card"><h3>Add a job</h3>
+      <label for="qName">Name</label><input type="text" id="qName" placeholder="ramen_cart">
+      <div class="pair"><div><label for="qH">Height (m)</label><input type="number" id="qH" step="0.05" value="1"></div><div><label for="qSet">Set</label><input type="text" id="qSet" value="Misc"></div></div>
+      <label for="qDesc">Description</label><textarea id="qDesc" rows="3" placeholder="a street food ramen cart with a red awning made of rigid metal"></textarea>
+      <label for="qView">View</label><select id="qView"><option value="front">Front</option><option value="side">Side (long things)</option></select>
+      <div class="acts"><button class="btn go" id="qAdd">Queue it</button></div></div>
+    <div class="card"><h3>Jobs</h3><div id="qJobs" class="small"></div></div>
+    <div class="card"><h3>Queue log</h3><pre class="out" id="qLog" style="height:220px"></pre></div>
+  </div>
+  <div class="pg" id="pChat">
+    <div id="rChat"></div>
+    <textarea id="cIn" rows="3" placeholder="Ask Local-Brain…"></textarea>
+    <div class="acts"><select id="cEffort" style="width:auto"><option value="auto">Effort: Auto</option><option value="light">Light</option><option value="medium">Medium</option><option value="hard">Hard</option></select>
+      <button class="btn go" id="cGo">Send</button><button class="btn quiet" id="cNew">New chat</button></div>
+  </div>
+  <div class="pg" id="pAssets"><div class="at" id="aList"></div></div>
+  <div style="padding:0 12px 20px"><button class="btn quiet sm" id="forget">Forget the key on this phone</button></div>
+</div>
+<div id="toast" role="status"></div>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let KEY = ''; try { KEY = localStorage.getItem('lb-remote-key') || ''; } catch (e) {}
+let chat = [], busy = false;
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.style.borderColor = bad ? 'var(--bad)' : 'var(--dim)'; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', bad ? 8000 : 4000); }
+async function call(path, body, raw) {
+  const r = await fetch(path, {method: body === undefined ? 'GET' : 'POST', headers: Object.assign({'Authorization': 'Bearer ' + KEY}, body === undefined ? {} : {'Content-Type': 'application/json'}),
+                               body: body === undefined ? undefined : JSON.stringify(body)});
+  if (r.status === 401 || r.status === 429) { const j = await r.json().catch(() => ({})); showKey(j.error || 'The key was not accepted.'); throw new Error(j.error || 'not allowed'); }
+  if (raw) return r;
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('Local-Brain answered ' + r.status)); return j;
+}
+function showKey(err) { $('app').hidden = true; $('keyBox').hidden = false; $('keyErr').textContent = err || ''; }
+async function start() {
+  if (!KEY) return showKey('');
+  try { const p = await call('/remote/ping'); $('hubName').textContent = p.hub + ' · ' + p.device; $('keyBox').hidden = true; $('app').hidden = false; loadStatus(); }
+  catch (e) { if (!$('keyBox').hidden) return; toast('Local-Brain is not reachable: ' + e.message, true); }
+}
+$('keyGo').onclick = () => { KEY = $('keyIn').value.trim(); try { localStorage.setItem('lb-remote-key', KEY); } catch (e) {} start(); };
+$('forget').onclick = () => { try { localStorage.removeItem('lb-remote-key'); } catch (e) {} KEY = ''; showKey(''); };
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.pg').forEach(p => p.classList.toggle('show', p.id === b.dataset.pg));
+  ({pStatus: loadStatus, pQueue: loadQueue, pAssets: loadAssets})[b.dataset.pg]?.();
+});
+async function loadStatus() {
+  try {
+    const s = await call('/remote/status');
+    const kv = (k, v) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`;
+    $('stBox').innerHTML = kv('Time on ' + esc(s.hub), esc(s.time)) + kv('Mode', esc(s.mode)) +
+      s.gpus.map(g => kv(esc(g.name), `${g.temp ?? '--'} °C · ${g.util ?? '--'}%`)).join('') +
+      kv('CPU / memory', `${s.cpu ?? '--'}% · ${s.ram_used ?? '--'} of ${s.ram_total ?? '--'} GB`) +
+      kv('Pictures', s.busy ? `step ${s.busy.step} of ${s.busy.steps}${s.busy.pending ? ', ' + s.busy.pending + ' waiting' : ''}` : 'idle') +
+      kv('Queue', s.queue ? (s.queue.paused ? 'paused' : 'running') : '--') + (s.queue && s.queue.last ? `<div class="small dim" style="padding:4px 0">${esc(s.queue.last)}</div>` : '') +
+      kv('Chat speed', s.tps ? s.tps + ' tok/s' : '--') +
+      s.services.map(v => kv(esc(v.name), v.up ? '<span class="good">up</span>' : '<span class="dim">off</span>')).join('') +
+      (s.neurons.length ? s.neurons.map(n => kv('Neuron ' + esc(n.name), n.usable ? '<span class="good">ready</span>' : n.online ? 'online' : '<span class="dim">offline</span>')).join('') : '');
+  } catch (e) { $('stBox').textContent = e.message; }
+}
+async function loadQueue() {
+  try {
+    const q = await call('/remote/queue');
+    $('qState').innerHTML = q.paused ? '<b class="err">Paused</b>' : '<b class="good">Running</b>';
+    $('qJobs').innerHTML = q.jobs.length ? q.jobs.map(j => `<div class="kv"><span>${esc(j.name || j.label || '')}</span><b>${esc(j.failed ? 'failed' : j.stage || '')}</b></div>`).join('') : '<span class="dim">No jobs.</span>';
+    $('qLog').textContent = q.log.join('\n'); $('qLog').scrollTop = 1e9;
+  } catch (e) { $('qState').textContent = e.message; }
+}
+const qact = (body, btn) => async () => { btn.disabled = true; try { toast((await call('/remote/queue', body)).message); loadQueue(); } catch (e) { toast(e.message, true); } btn.disabled = false; };
+$('qPause').onclick = qact({action: 'pause'}, $('qPause')); $('qResume').onclick = qact({action: 'resume'}, $('qResume'));
+$('qAdd').onclick = async () => { const b = $('qAdd'); b.disabled = true;
+  try { toast((await call('/remote/queue', {action: 'add', name: $('qName').value, height: $('qH').value, set: $('qSet').value, desc: $('qDesc').value, view: $('qView').value})).message); $('qName').value = ''; $('qDesc').value = ''; loadQueue(); }
+  catch (e) { toast(e.message, true); } b.disabled = false; };
+async function loadAssets() {
+  try {
+    const a = (await call('/remote/assets')).assets;
+    $('aList').innerHTML = a.length ? a.map((x, i) => `<div><img id="th${i}" alt=""><b style="color:var(--text)">${esc(x.name)}</b><br>${esc(x.set)} · ${esc(x.time)}</div>`).join('') : '<p class="dim">No assets yet.</p>';
+    a.forEach(async (x, i) => { try { const r = await call(`/remote/assets/${encodeURIComponent(x.set)}/${encodeURIComponent(x.name)}/thumb`, undefined, true);
+      if (r.ok) $('th' + i).src = URL.createObjectURL(await r.blob()); } catch (e) {} });
+  } catch (e) { $('aList').textContent = e.message; }
+}
+function addMsg(role, text) { const d = document.createElement('div'); d.className = 'msg ' + (role === 'user' ? 'user' : 'ai'); d.textContent = text; $('rChat').appendChild(d); $('rChat').scrollTop = 1e9; return d; }
+$('cGo').onclick = async () => {
+  const text = $('cIn').value.trim(); if (!text || busy) return; busy = true; $('cGo').disabled = true; $('cIn').value = '';
+  chat.push({role: 'user', content: text}); addMsg('user', text); const box = addMsg('ai', '…'); let got = '';
+  try {
+    const r = await call('/remote/chat', {messages: chat, effort: $('cEffort').value}, true);
+    if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Local-Brain answered ' + r.status)); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    for (;;) { const {done, value} = await rd.read(); if (done) break; got += dec.decode(value, {stream: true}); box.textContent = got; $('rChat').scrollTop = 1e9; }
+    if (got) chat.push({role: 'assistant', content: got}); else box.textContent = 'No answer came back.';
+  } catch (e) { box.textContent = 'Lost the connection: ' + e.message; }
+  busy = false; $('cGo').disabled = false;
+};
+$('cNew').onclick = () => { chat = []; $('rChat').innerHTML = ''; };
+start(); setInterval(() => { if ($('pStatus').classList.contains('show') && !$('app').hidden) loadStatus(); }, 10000);
+</script>
+<script>
+/* LCARS colour coding (see the style block): give each button a palette colour picked from its label */
+(function(){
+  var P=['#ff9900','#cc99cc','#99ccff','#ffcc66','#cc6666','#9999ff','#56c4c9','#ff9966','#5fcf8c','#dd7788','#ffcc99','#88aaee','#f2b441','#b79bf0','#a4c8a0','#e8a060'];
+  function hs(t){var h=0; for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0; return h}
+  /* neighbours never share a colour: each group of buttons walks the palette from a starting point picked by the group */
+  function col(b){
+    if(b.dataset.lc||b.classList.contains('go'))return;
+    var sib=[].filter.call(b.parentNode.children,function(x){return x.tagName==='BUTTON'&&!x.classList.contains('go')});
+    var key=b.parentNode.id||b.parentNode.className||(sib[0]&&sib[0].textContent)||'';
+    var i=sib.indexOf(b); b.dataset.lc=1; b.style.setProperty('--lc',P[(hs(key)+Math.max(i,0))%P.length]);
+  }
+  function all(root){(root.querySelectorAll?root:document).querySelectorAll('button').forEach(col)}
+  all(document);
+  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType!==1)return; if(n.tagName==='BUTTON')col(n); else all(n)})})}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>

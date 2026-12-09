@@ -1,0 +1,38 @@
+{
+ "id": "picture-check",
+ "name": "Picture batch check",
+ "version": 1,
+ "about": "The local vision checker describes up to 6 pictures in a folder, the local AI lists what looks wrong, and a report is saved in the run folder.",
+ "inputs": {
+  "folder": {
+   "type": "folder",
+   "required": true,
+   "label": "Folder with pictures (.png / .jpg / .webp)"
+  },
+  "question": {
+   "type": "text",
+   "default": "Describe this picture in 3 to 5 plain sentences, and anything that looks wrong or broken.",
+   "label": "What to ask about each picture"
+  }
+ },
+ "steps": [
+  {
+   "id": "look",
+   "kind": "vision",
+   "path": "{{inputs.folder}}",
+   "max": 6,
+   "question": "{{inputs.question}}"
+  },
+  {
+   "id": "report",
+   "kind": "llm",
+   "prompt": "Here are descriptions of some pictures. List each picture that has a problem and what the problem is, then one line on the whole batch.\n\n{{look.out}}"
+  },
+  {
+   "id": "save",
+   "kind": "save_md",
+   "name": "picture-check",
+   "text": "# Picture check ({{date}})\n\n{{report.out}}\n\n## What each picture shows\n\n{{look.out}}\n"
+  }
+ ]
+}

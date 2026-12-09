@@ -1,0 +1,65 @@
+<!-- Cortex: Volumes page (loaded into Neuron's window as a tab). Data: GET /api/x/drives (plugin.py api). -->
+<style>
+#cxV .tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:14px}
+#cxV table td{vertical-align:middle}
+#cxV .lt{font-family:var(--num);font-size:20px;font-weight:600;width:44px}
+#cxV .fill{height:10px;background:#0f161e;border:1px solid var(--line);border-radius:5px;overflow:hidden;min-width:140px}
+#cxV .fill i{display:block;height:100%;background:var(--load)} #cxV .fill i.warn{background:var(--heat)} #cxV .fill i.bad{background:var(--bad)}
+#cxV .num{font-variant-numeric:tabular-nums;white-space:nowrap}
+#cxV .sp{width:110px;height:26px;display:block}
+#cxV tr.board td{opacity:.8}
+</style>
+<div id="cxV">
+  <div class="tot" id="cxVtot"></div>
+  <div class="card"><h3>Volumes <button id="cxVpick" style="float:right" title="Opens the drive picker on this PC (asks for admin): which drives Local-Brain and Claude may use through N:\\Drives">Intranet drives…</button></h3>
+    <table><thead><tr><th></th><th>Name</th><th>Used</th><th></th><th>Free</th><th>Size</th><th>Drive</th><th>Shared as</th><th title="On Local-Brain's intranet as N:\\Drives\\... (the drive picker)">Intranet</th><th title="At the growth rate of the last 30 days">Full in</th><th title="Used space, last 30 days">30 days</th></tr></thead>
+    <tbody id="cxVrows"><tr><td colspan="11" class="dim">Reading the drives…</td></tr></tbody></table>
+    <p class="note">Intranet: drives Local-Brain and Claude can use through N:\\Drives\\&lt;letter&gt;-&lt;name&gt; (rw = read and write, ro = read only). Change them with "Intranet drives…" (or Local-Brain: Nodes &gt; Cortex &gt; pick intranet drives, or /drives pick in its chat).</p>
+    <p class="note">Bay volumes are the drives on the two HP cards; C: is on the motherboard and is not counted in the Storage total. D: (the old recovery partition on the F: drive) is left out on purpose.</p>
+  </div>
+</div>
+<script>
+(function () {
+  const ID = 'volumes';
+  let D = null, busy = false;
+  const tb = gb => gb >= 1024 ? (gb / 1024).toFixed(2) + ' TB' : Math.round(gb) + ' GB';
+  function spark(h, size) {
+    if (!h || h.length < 2) return '<span class="dim small">filling in</span>';
+    const max = size || Math.max(...h.map(r => r[1])), n = h.length;
+    return `<svg class="sp" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline points="${h.map((r, i) => (i / (n - 1) * 100).toFixed(1) + ',' + (25 - r[1] / max * 24).toFixed(1)).join(' ')}" fill="none" stroke="var(--load)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+  }
+  function draw() {
+    const s = D.summary || {}, vols = D.volumes || [], drives = D.drives || [], lim = D.limits || {};
+    const bayV = vols.filter(v => v.bay);
+    const tile = (lb, vl, unit, sb, cls) => `<div class="tk"><div class="lb">${lb}</div><div class="vl ${cls || ''}">${vl}<small>${unit}</small></div><div class="sb">${sb}</div></div>`;
+    $('cxVtot').innerHTML = tile('Storage used (bay volumes)', s.used_pct ?? '--', '%', `${s.used_tb} of ${s.total_tb} TB`)
+      + tile('Free', s.free_tb ?? '--', 'TB', `on ${bayV.length} bay volumes`)
+      + tile('Fullest volume', bayV.length ? Math.round(Math.max(...bayV.map(v => v.used_pct || 0))) : '--', '%', bayV.length ? (b => `${esc(b.letter)} ${esc(b.label || '')}`)(bayV.reduce((a, b) => (b.used_pct || 0) > (a.used_pct || 0) ? b : a)) : '')
+      + tile('Warnings', vols.filter(v => v.level !== 'ok').length, '', `amber at ${lim.vol_used_warn}% full, red at ${lim.vol_used_bad}%`, vols.some(v => v.level === 'bad') ? 'err' : '');
+    $('cxVrows').innerHTML = vols.map(v => {
+      const d = drives.filter(x => (v.drives || []).includes(x.serial));
+      const full = v.days_full == null ? '<span class="dim">—</span>' : v.days_full > 365 ? '<span class="dim">over a year</span>'
+        : `<b class="${v.days_full < 30 ? 'err' : ''}" style="${v.days_full < 90 && v.days_full >= 30 ? 'color:var(--heat)' : ''}">${v.days_full} days</b>`;
+      return `<tr class="${v.bay ? '' : 'board'}"><td class="lt">${esc(v.letter)}</td><td>${esc(v.label || '')}${v.health && v.health !== 'Healthy' ? ' <b class="err">' + esc(v.health) + '</b>' : ''}</td>
+        <td class="num"><b class="${v.level === 'bad' ? 'err' : ''}" style="${v.level === 'warn' ? 'color:var(--heat)' : ''}">${v.used_pct == null ? '--' : Math.round(v.used_pct) + '%'}</b></td>
+        <td><div class="fill"><i class="${v.level === 'ok' ? '' : v.level}" style="width:${Math.max(1, v.used_pct || 0)}%"></i></div></td>
+        <td class="num">${tb(v.free_gb)}</td><td class="num">${tb(v.size_gb)}</td>
+        <td class="small">${d.map(x => esc(x.slot.replace('Card ', 'card ')) + '<br><span class="dim">' + esc(x.model) + '</span>').join('<br>') || '<span class="dim">—</span>'}</td>
+        <td class="small">${(v.shares || []).map(esc).join(', ') || '<span class="dim">—</span>'}</td>
+        <td class="small">${(D.intranet || {})[v.letter] ? '<b>' + esc(D.intranet[v.letter].mode) + '</b>' : '<span class="dim">—</span>'}</td><td class="num">${full}</td>
+        <td>${spark((D.vol_history || {})[v.letter], v.size_gb)}</td></tr>`;
+    }).join('') || '<tr><td colspan="11" class="dim">No volumes yet.</td></tr>';
+  }
+  async function refresh() {
+    if (busy) return; busy = true;
+    try { D = await api('/api/x/drives'); draw(); }
+    catch (e) { $('cxVrows').innerHTML = '<tr><td colspan="11" class="err">Could not get drive data: ' + esc(e.message) + '</td></tr>'; }
+    finally { busy = false; }
+  }
+  $('cxVpick').onclick = async () => {
+    try { const r = await api('/api/x/pick_drives', {}); alert(r.message || 'Opening the drive picker.'); }
+    catch (e) { alert('Could not open the drive picker: ' + e.message); }
+  };
+  PAGES[ID] = {refresh};
+})();
+</script>

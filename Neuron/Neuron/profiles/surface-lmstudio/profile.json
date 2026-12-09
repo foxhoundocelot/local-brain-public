@@ -1,0 +1,68 @@
+{
+ "title": "Surface (Snapdragon X Elite, 16 GB) - LM Studio chat on the CPU",
+ "match_hostname": "ARM-LAPTOP",
+ "work_on_battery": false,
+ "pause_when": [],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    },
+    {
+     "id": "qwen/qwen3-8b",
+     "good_for": [
+      "medium",
+      "hard",
+      "code"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--yes",
+    "--context-length",
+    "8192"
+   ]
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model"
+ ],
+ "notes": "CPU node, always plugged in. Gemma 4 E4B for quick questions and pictures, Qwen3 8B for the rest. Local-Brain picks per request; nothing is pinned."
+}

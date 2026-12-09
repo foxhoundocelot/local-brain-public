@@ -1,0 +1,112 @@
+<!-- Neuron 2.12: the Handoffs tab. This PC's own HANDOFF.md (C:\Claude Handoffs\<PC>\HANDOFF.md): read, copy, add or update an
+     entry. Below it, every other PC's handoffs as Local-Brain has them (read-only here). -->
+<style>
+#pg-handoffs .hoGrid{display:grid;grid-template-columns:minmax(240px,320px) 1fr;gap:12px;align-items:start}
+#pg-handoffs .hoRow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:6px;padding:5px 7px;color:var(--text);cursor:pointer;font:inherit}
+#pg-handoffs .hoRow:hover{border-color:var(--line)} #pg-handoffs .hoRow.on{border-color:#cc99cc;background:var(--panel2)}
+#pg-handoffs .hoPill{display:inline-block;padding:1px 8px;border-radius:9px;color:#10161d;font-weight:600;font-size:12px;white-space:nowrap}
+#pg-handoffs .hoBody{white-space:pre-wrap;line-height:1.45;margin:8px 0 0}
+#pg-handoffs .hbtn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;color:var(--text);padding:5px 11px;cursor:pointer;font:inherit;font-size:13px}
+#pg-handoffs .hbtn.go{background:#cc99cc;border-color:#cc99cc;color:#10161d;font-weight:600}
+#pg-handoffs label{display:block;font-size:12px;color:var(--dim);margin:6px 0 2px}
+#pg-handoffs input,#pg-handoffs textarea,#pg-handoffs select{width:100%;box-sizing:border-box;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit}
+#pg-handoffs h4{margin:10px 0 4px;display:flex;gap:8px;align-items:center}
+@media (max-width:880px){#pg-handoffs .hoGrid{grid-template-columns:1fr}}
+</style>
+<h2 style="margin-top:0">Handoffs</h2>
+<div class="hoGrid">
+  <div>
+    <div class="card"><h4 style="margin-top:0" id="hoMe">This PC</h4><div id="hoMine"></div></div>
+    <div class="card"><h4 style="margin-top:0">Other PCs</h4><div id="hoOthers" class="small dim">Asking Local-Brain…</div></div>
+  </div>
+  <div>
+    <div class="card" id="hoShow"><p class="dim small" style="margin:0">Pick an entry.</p></div>
+    <div class="card"><h3 style="margin-top:0" id="hoFormT">New entry on this PC</h3>
+      <div style="display:grid;grid-template-columns:1fr 150px;gap:8px">
+        <div><label for="hoTitle">Project / chat</label><input id="hoTitle" maxlength="120"></div>
+        <div><label for="hoStatus">Status</label><select id="hoStatus"><option>in progress</option><option>done</option><option>parked</option></select></div></div>
+      <label for="hoWhere">Where things are</label><textarea id="hoWhere" rows="2"></textarea>
+      <label for="hoDone">Done so far</label><textarea id="hoDone" rows="3"></textarea>
+      <label for="hoNext">Next steps</label><textarea id="hoNext" rows="3"></textarea>
+      <label for="hoGot">Gotchas / decisions</label><textarea id="hoGot" rows="2"></textarea>
+      <label for="hoRes">Resume prompt</label><input id="hoRes">
+      <div style="display:flex;gap:6px;margin-top:8px;align-items:center"><button class="hbtn go" id="hoSave">Save</button><button class="hbtn" id="hoClear">Clear</button><span class="dim small" id="hoStat"></span></div>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  const e2 = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const COL = {'in progress': '#99ccff', 'done': '#5fcf8c', 'parked': '#9999ff'};
+  const pill = st => `<span class="hoPill" style="background:${COL[String(st).toLowerCase()] || '#6e6a80'}">${e2(st || '?')}</span>`;
+  const md = t => e2(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  const MAP = {'Where things are': 'where', 'Done so far': 'done', 'Next steps': 'next', 'Gotchas / decisions': 'gotchas', 'Resume prompt': 'resume'};
+  let D = null, pick = '';
+
+  function rows(list, mine, pc) {
+    return list.map(x => `<button class="hoRow${pick === (mine ? 'me' : pc) + '|' + x.title ? ' on' : ''}" data-m="${mine ? 1 : 0}" data-pc="${e2(pc)}" data-t="${e2(x.title)}">
+      <span><b>${e2(x.title)}</b><br><span class="dim small">${e2(x.date)} ${e2(x.time)}</span></span>${pill(x.status)}</button>`).join('') || '<p class="dim small" style="margin:2px 0">Nothing yet.</p>';
+  }
+  function draw() {
+    if (!D) return;
+    g('hoMe').innerHTML = 'This PC <span class="dim small" style="font-weight:normal">' + e2(D.pc) + '</span>';
+    g('hoMine').innerHTML = rows(D.entries, true, D.pc) + `<p class="dim small" style="margin:6px 0 0">${e2(D.file)}${D.problem ? '<br><span style="color:var(--bad,#d78)">' + e2(D.problem) + '</span>' : ''}</p>`;
+    const H = D.hub;
+    g('hoOthers').innerHTML = !H ? e2(D.hub_error || 'Local-Brain did not answer') :
+      (H.pcs || []).filter(p => p.pc !== D.pc).map(p => `<h4><span style="width:9px;height:9px;border-radius:50%;background:${p.online ? '#5fcf8c' : '#6e6a80'}"></span>${e2(p.pc)}${p.hub ? ' <span class="dim small">hub</span>' : ''}</h4>${rows(p.entries, false, p.pc)}`).join('') || 'No other PC has written any yet.';
+  }
+  function show(x, pc, mine) {
+    const resume = x.resume || '';
+    g('hoShow').innerHTML = `<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0">${e2(x.title)}</h3>${pill(x.status)}<span class="dim small">${e2(pc)} · ${e2(x.date)} ${e2(x.time)}</span><span style="flex:1"></span>
+      ${resume ? '<button class="hbtn go" id="hoCopyR">Copy resume prompt</button>' : ''}${x.md ? '<button class="hbtn" id="hoCopyA">Copy entry</button>' : ''}${mine ? '<button class="hbtn" id="hoEdit">Edit</button>' : ''}</div>
+      ${x.md ? '<div class="hoBody">' + md(x.md.split('\n').slice(1).join('\n')) + '</div>' : '<p class="dim small">The full entry is on Local-Brain\'s Handoffs page.</p>'}`;
+    const cp = t => navigator.clipboard.writeText(t).catch(() => {});
+    if (g('hoCopyR')) g('hoCopyR').onclick = () => cp(resume);
+    if (g('hoCopyA')) g('hoCopyA').onclick = () => cp(x.md);
+    if (g('hoEdit')) g('hoEdit').onclick = () => fill(parse(x));
+  }
+  function parse(x) {
+    const out = {title: x.title, status: x.status}; let key = null;
+    x.md.split('\n').slice(1).forEach(line => {
+      const m = /^\*\*(.+?):\*\*\s*(.*)$/.exec(line);
+      if (m) { key = MAP[m[1]] || null; if (key) out[key] = m[2]; return; }
+      if (key) out[key] = (out[key] ? out[key] + '\n' : '') + line;
+    });
+    for (const k in out) if (typeof out[k] === 'string') out[k] = out[k].trim();
+    return out;
+  }
+  function fill(f) {
+    g('hoFormT').textContent = f.title ? 'Update entry on this PC' : 'New entry on this PC';
+    g('hoTitle').value = f.title || ''; g('hoStatus').value = f.status || 'in progress';
+    g('hoWhere').value = f.where || ''; g('hoDone').value = f.done || ''; g('hoNext').value = f.next || ''; g('hoGot').value = f.gotchas || ''; g('hoRes').value = f.resume || '';
+    g('hoTitle').focus();
+  }
+  g('pg-handoffs') && g('pg-handoffs').addEventListener('click', e => {
+    const r = e.target.closest('.hoRow'); if (!r) return;
+    const mine = r.dataset.m === '1', pc = r.dataset.pc, t = r.dataset.t;
+    pick = (mine ? 'me' : pc) + '|' + t; draw();
+    const list = mine ? D.entries : (((D.hub || {}).pcs || []).find(p => p.pc === pc) || {}).entries || [];
+    const x = list.find(y => y.title === t); if (x) show(x, pc, mine);
+  });
+  g('hoClear').onclick = () => fill({});
+  g('hoSave').onclick = async () => {
+    const b = {action: 'save', title: g('hoTitle').value.trim(), status: g('hoStatus').value, where: g('hoWhere').value, done: g('hoDone').value,
+               next: g('hoNext').value, gotchas: g('hoGot').value, resume: g('hoRes').value};
+    if (!b.title) { g('hoStat').textContent = 'Give it a project / chat name.'; return; }
+    g('hoSave').disabled = true; g('hoStat').textContent = 'saving…';
+    try {
+      const r = await fetch('/api/handoffs', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+      const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || ('Answered ' + r.status));
+      g('hoStat').textContent = 'Saved.'; pick = 'me|' + j.title; await load();
+      const x = D.entries.find(y => y.title === j.title); if (x) show(x, D.pc, true);
+    } catch (e) { g('hoStat').textContent = e.message; } finally { g('hoSave').disabled = false; }
+  };
+  async function load() {
+    try { const r = await fetch('/api/handoffs'); if (r.ok) { D = await r.json(); draw(); } } catch (e) {}
+  }
+  window.PAGES = window.PAGES || {};
+  PAGES.handoffs = {refresh: load};
+  load(); setInterval(() => { const s = g('pg-handoffs'); if (s && s.offsetParent !== null) load(); }, 20000);
+})();
+</script>

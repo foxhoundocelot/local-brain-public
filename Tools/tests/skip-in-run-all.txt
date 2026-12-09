@@ -1,0 +1,17 @@
+# Tests Run-All-Tests.bat leaves out: they need something a normal one-click run doesn't have.
+# One folder or folder/file per line (relative to Tools\tests). Run these by hand when you need them.
+voxplan/t_voxplan.py          # goes through the LIVE task runner and really builds on a cluster PC
+local-web                     # needs kiwix-serve / a .zim / a fake subst drive
+zim-library                   # needs the reference venv with libzim and a small .zim
+remote-access                 # needs a PC with home + Tailscale addresses
+security-nov26/t_android_compile.py   # needs the Android SDK + JDK 17
+snake-rig                     # runs Blender
+paint-fixes/b_uv_overlap.py   # runs inside Blender
+security-nov26/run_all.py     # that folder's own runner (its tests are run one by one here)
+security-nov26/t_android_logic.py   # runs bash -n build.sh: needs bash on PATH
+levelling                     # needs numpy (system Python has none); run with a Python that has numpy
+mvpaint-dialin                # needs numpy
+paint-fixes                   # needs numpy
+relief/t_walls_autopaint.py   # needs numpy
+relief/t_walls_branch.py      # needs numpy
+voxel/t_vox_finish.py         # needs numpy

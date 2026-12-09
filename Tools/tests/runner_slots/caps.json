@@ -1,0 +1,176 @@
+{
+ "PC-LAPTOP8": {
+  "name": "PC-LAPTOP8",
+  "checked": 1796677892.64622,
+  "at": "16:11:32",
+  "base": "D:\\LocalAI-Glia",
+  "free_gb": 284,
+  "cores": 8,
+  "threads": 16,
+  "ram_gb": 32,
+  "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+  "ffmpeg": "D:\\LocalAI-Glia\\tools\\ffmpeg\\bin\\ffmpeg.exe",
+  "sevenzip": "",
+  "fbuild": "",
+  "blender": "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
+  "ps": "5.1.26100.9818",
+  "unity": [
+   "6000.6.7f1"
+  ],
+  "state": "ok",
+  "note": "",
+  "blenders": [
+   {
+    "path": "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": false
+ },
+ "PC-XEON6": {
+  "name": "PC-XEON6",
+  "checked": 1796671590.1989248,
+  "at": "14:26:30",
+  "base": "C:\\LocalAI-Glia",
+  "free_gb": 32,
+  "cores": 6,
+  "threads": 12,
+  "ram_gb": 32,
+  "cpu": "Intel(R) Xeon(R) CPU E5-1650 v3 @ 3.50GHz",
+  "ffmpeg": "C:\\Users\\user 01\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-9.0.2-full_build\\bin\\ffmpeg.exe",
+  "sevenzip": "C:\\Program Files\\7-Zip\\7z.exe",
+  "fbuild": "",
+  "blender": "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
+  "ps": "5.1.22621.1778",
+  "unity": [
+   "6000.6.7f1",
+   "6000.6.8f1"
+  ],
+  "state": "ok",
+  "note": "",
+  "blenders": [
+   {
+    "path": "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": true
+ },
+ "PC-LAPTOP4": {
+  "name": "PC-LAPTOP4",
+  "checked": 1796704562.3025293,
+  "at": "23:36:02",
+  "base": "C:\\LocalAI-Glia",
+  "free_gb": 316,
+  "cores": 4,
+  "threads": 8,
+  "ram_gb": 16,
+  "cpu": "Intel(R) Core(TM) i5-10300H CPU @ 2.50GHz",
+  "ffmpeg": "C:\\LocalAI-Glia\\tools\\ffmpeg\\bin\\ffmpeg.exe",
+  "sevenzip": "",
+  "fbuild": "",
+  "blender": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+  "ps": "5.1.26100.9818",
+  "unity": [
+   "6000.6.10f1"
+  ],
+  "state": "ok",
+  "note": "",
+  "blenders": [
+   {
+    "path": "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe",
+    "ver": "5.3.0"
+   },
+   {
+    "path": "C:\\LocalAI-Blender\\blender-5.2.3-windows-x64\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": true
+ },
+ "PC-RYZEN6": {
+  "name": "PC-RYZEN6",
+  "checked": 1796702052.906194,
+  "at": "22:54:12",
+  "base": "D:\\LocalAI-Glia",
+  "free_gb": 223,
+  "cores": 6,
+  "threads": 12,
+  "ram_gb": 31,
+  "cpu": "AMD Ryzen 5 9600X 6-Core Processor",
+  "ffmpeg": "D:\\LocalAI-Glia\\tools\\ffmpeg\\bin\\ffmpeg.exe",
+  "sevenzip": "",
+  "fbuild": "",
+  "blender": "D:\\LocalAI-Blender\\blender-5.2.3-windows-x64\\blender.exe",
+  "ps": "5.1.26100.9818",
+  "unity": [],
+  "state": "ok",
+  "note": "",
+  "blenders": [
+   {
+    "path": "D:\\LocalAI-Blender\\blender-5.2.3-windows-x64\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": false
+ },
+ "PC-ARM12": {
+  "name": "PC-ARM12",
+  "checked": 1796671610.2020953,
+  "at": "14:26:50",
+  "base": "C:\\LocalAI-Glia",
+  "free_gb": 112,
+  "cores": 12,
+  "threads": 12,
+  "ram_gb": 16,
+  "cpu": "Snapdragon(R) X 12-core X1E80100 @ 3.40 GHz",
+  "ffmpeg": "C:\\LocalAI-Glia\\tools\\ffmpeg\\bin\\ffmpeg.exe",
+  "sevenzip": "",
+  "fbuild": "",
+  "blender": "C:\\LocalAI-Blender\\blender-5.2.3-windows-arm64\\blender.exe",
+  "ps": "5.1.26100.9974",
+  "unity": [],
+  "state": "ok",
+  "note": "",
+  "blenders": [
+   {
+    "path": "C:\\LocalAI-Blender\\blender-5.2.3-windows-arm64\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": false
+ },
+ "PHONE-1": {
+  "name": "PHONE-1",
+  "checked": 1795758119.329868,
+  "at": "00:41:59",
+  "state": "error",
+  "note": "no answer"
+ },
+ "PC-RYZEN8U": {
+  "name": "PC-RYZEN8U",
+  "checked": 1796676016.6707876,
+  "at": "15:40:16",
+  "state": "ok",
+  "note": "",
+  "base": "C:\\LocalAI-Glia",
+  "free_gb": 133,
+  "cores": 8,
+  "threads": 16,
+  "ram_gb": 15,
+  "cpu": "AMD Ryzen 7 5700U with Radeon Graphics",
+  "ffmpeg": "",
+  "sevenzip": "",
+  "fbuild": "",
+  "blender": "C:\\LocalAI-Blender\\blender-5.2.3-windows-x64\\blender.exe",
+  "ps": "5.1.26100.9818",
+  "blenders": [
+   {
+    "path": "C:\\LocalAI-Blender\\blender-5.2.3-windows-x64\\blender.exe",
+    "ver": "5.2.3"
+   }
+  ],
+  "share": false,
+  "unity": []
+ }
+}

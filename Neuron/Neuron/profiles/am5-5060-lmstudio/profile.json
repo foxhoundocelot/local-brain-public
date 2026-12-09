@@ -1,0 +1,108 @@
+{
+ "title": "AM5 media PC (Ryzen 5 9600X, RTX 5060 8 GB, 32 GB DDR5) - LM Studio chat on the GPU",
+ "match_hostname": "",
+ "work_on_battery": false,
+ "pause_when": [
+  "Unity.exe",
+  "blender.exe",
+  "Steam.exe"
+ ],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    },
+    {
+     "id": "qwen/qwen3-8b",
+     "good_for": [
+      "medium",
+      "code"
+     ]
+    },
+    {
+     "id": "qwen/qwen3-14b",
+     "good_for": [
+      "hard"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--yes",
+    "--context-length",
+    "8192"
+   ]
+  },
+  {
+   "role": "pictures",
+   "engine": "comfyui",
+   "port": 8188,
+   "health": "/system_stats",
+   "root_file": "%USERPROFILE%\\comfy5060-root.txt",
+   "start": [
+    "{root}\\ComfyUI_windows_portable\\python_embeded\\python.exe",
+    "-s",
+    "ComfyUI\\main.py",
+    "--windows-standalone-build",
+    "--listen",
+    "127.0.0.1",
+    "--port",
+    "8188",
+    "--disable-auto-launch"
+   ],
+   "cwd": "{root}\\ComfyUI_windows_portable",
+   "models": [
+    "qwen-image-2512"
+   ],
+   "before_picture": [
+    [
+     "%USERPROFILE%\\.lmstudio\\bin\\lms.exe",
+     "unload",
+     "--all"
+    ]
+   ],
+   "idle_free_min": 3
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model",
+  "draw_picture"
+ ],
+ "notes": "Also the media PC (YouTube in Opera on the built-in graphics, so it doesn't fight the 5060). Gemma 4 E4B and Qwen3 8B fit on the 8 GB card with an 8K context; Qwen3 14B mostly fits, the rest in DDR5. The power supply is suspect: watch the first long test, and if the PC switches off under load, that is the PSU. Nov 12: also draws the Dell asset queue's Qwen pictures (about 3 min each). ComfyUI starts on demand with no window; LM Studio is unloaded first. Nov 26: LM Studio is pinned to the RTX 2060 SUPER (card 1) by its own GPU setting: C:\\Users\\user\\.lmstudio\\.internal\\hardware-config.json, gpuSplitConfig strategy custom, customRatio [0,1] (the old 'evenly, card 0 off' setting is backed up as hardware-config.json.bak-cardschat). Command-line loads follow it; CUDA_VISIBLE_DEVICES and 'card 0 off' did not. Local-Brain: chat_card 1, so tag team is off here."
+}

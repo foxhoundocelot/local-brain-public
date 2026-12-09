@@ -1,0 +1,384 @@
+{
+ "version": 1,
+ "about": "Free offline reference libraries (Kiwix ZIM archives from download.kiwix.org, each checked against its SHA-256). Nothing here is ticked by default: \"None\" is a fine answer. Each archive keeps its own licence (shown on download.kiwix.org).",
+ "base": "https://download.kiwix.org/zim",
+ "server": "https://download.kiwix.org/release/kiwix-tools/kiwix-tools_win-x86_64-3.8.1.zip",
+ "packs": [
+  {
+   "id": "code",
+   "title": "Programming docs",
+   "what": "C, C++, CMake, Git, Python, PowerShell and Bash docs, and game-development questions and answers.",
+   "mb": 531,
+   "files": [
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_cpp_2026-10.zim",
+     "mb": 8
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_c_2026-10.zim",
+     "mb": 1
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_cmake_2026-10.zim",
+     "mb": 3
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_git_2026-10.zim",
+     "mb": 2
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_python_2026-10.zim",
+     "mb": 5
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_powershell_2026-10.zim",
+     "mb": 2
+    },
+    {
+     "folder": "devdocs",
+     "file": "devdocs_en_bash_2026-10.zim",
+     "mb": 1
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "gamedev.stackexchange.com_en_all_2026-10.zim",
+     "mb": 509
+    }
+   ]
+  },
+  {
+   "id": "prep",
+   "title": "Preparedness",
+   "what": "Survival manual, post-disaster know-how, water, knots, food preparation, ready.gov.",
+   "mb": 2832,
+   "files": [
+    {
+     "folder": "other",
+     "file": "survivors_en_all_maxi_2026-09.zim",
+     "mb": 131
+    },
+    {
+     "folder": "other",
+     "file": "zimgit-post-disaster_en_2024-05.zim",
+     "mb": 615
+    },
+    {
+     "folder": "other",
+     "file": "zimgit-water_en_2024-08.zim",
+     "mb": 20
+    },
+    {
+     "folder": "other",
+     "file": "zimgit-knots_en_2024-08.zim",
+     "mb": 27
+    },
+    {
+     "folder": "other",
+     "file": "zimgit-food-preparation_en_2025-04.zim",
+     "mb": 93
+    },
+    {
+     "folder": "zimit",
+     "file": "ready.gov_en_all_2026-10.zim",
+     "mb": 1946
+    }
+   ]
+  },
+  {
+   "id": "medical",
+   "title": "Medical",
+   "what": "Wikipedia medicine, MDWiki, LibreTexts medicine, NHS medicines, CDC travel health, pathology. Not a doctor: for reading up.",
+   "mb": 7368,
+   "files": [
+    {
+     "folder": "wikipedia",
+     "file": "wikipedia_en_medicine_maxi_2026-10.zim",
+     "mb": 1741
+    },
+    {
+     "folder": "other",
+     "file": "mdwiki_en_all_maxi_2025-11.zim",
+     "mb": 2150
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_med_2025-01.zim",
+     "mb": 1126
+    },
+    {
+     "folder": "zimit",
+     "file": "nhs.uk_en_medicines_2026-09b.zim",
+     "mb": 15
+    },
+    {
+     "folder": "zimit",
+     "file": "wwwnc.cdc.gov_en_all_2024-11.zim",
+     "mb": 170
+    },
+    {
+     "folder": "other",
+     "file": "librepathology_en_all_maxi_2026-09.zim",
+     "mb": 91
+    },
+    {
+     "folder": "other",
+     "file": "zimgit-medicine_en_2024-08.zim",
+     "mb": 67
+    },
+    {
+     "folder": "zimit",
+     "file": "irp.fas.org_en_military-medicine_2026-10.zim",
+     "mb": 62
+    },
+    {
+     "folder": "gutenberg",
+     "file": "gutenberg_en_lcc-r_2026-03.zim",
+     "mb": 1946
+    }
+   ]
+  },
+  {
+   "id": "repair",
+   "title": "Repair and electronics",
+   "what": "iFixit guides, plus questions and answers for electronics, Arduino, Raspberry Pi, reverse engineering, 3D printing, DIY, mechanics, ham radio and more.",
+   "mb": 15662,
+   "files": [
+    {
+     "folder": "ifixit",
+     "file": "ifixit_en_all_2025-12.zim",
+     "mb": 3379
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "electronics.stackexchange.com_en_all_2026-10.zim",
+     "mb": 4096
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "arduino.stackexchange.com_en_all_2026-10.zim",
+     "mb": 248
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "raspberrypi.stackexchange.com_en_all_2026-10.zim",
+     "mb": 285
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "reverseengineering.stackexchange.com_en_all_2026-10.zim",
+     "mb": 110
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "retrocomputing.stackexchange.com_en_all_2026-10.zim",
+     "mb": 120
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "robotics.stackexchange.com_en_all_2026-10.zim",
+     "mb": 232
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "3dprinting.stackexchange.com_en_all_2026-10.zim",
+     "mb": 115
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "engineering.stackexchange.com_en_all_2026-10.zim",
+     "mb": 247
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "woodworking.stackexchange.com_en_all_2026-10.zim",
+     "mb": 102
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "diy.stackexchange.com_en_all_2026-10.zim",
+     "mb": 1946
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "mechanics.stackexchange.com_en_all_2026-10.zim",
+     "mb": 326
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "ham.stackexchange.com_en_all_2026-10.zim",
+     "mb": 74
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "iot.stackexchange.com_en_all_2026-10.zim",
+     "mb": 20
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "networkengineering.stackexchange.com_en_all_2026-10.zim",
+     "mb": 124
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "superuser.com_en_all_2026-10.zim",
+     "mb": 3789
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "android.stackexchange.com_en_all_2026-10.zim",
+     "mb": 393
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "crafts.stackexchange.com_en_all_2026-10.zim",
+     "mb": 56
+    }
+   ]
+  },
+  {
+   "id": "nature",
+   "title": "Nature and growing",
+   "what": "Wikispecies, gardening, biology, outdoors, old field guides and agriculture books.",
+   "mb": 28210,
+   "files": [
+    {
+     "folder": "other",
+     "file": "wikispecies_en_all_maxi_2026-10.zim",
+     "mb": 3379
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "gardening.stackexchange.com_en_all_2026-10.zim",
+     "mb": 890
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "biology.stackexchange.com_en_all_2026-10.zim",
+     "mb": 405
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "outdoors.stackexchange.com_en_all_2026-10.zim",
+     "mb": 135
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_bio_2025-01.zim",
+     "mb": 2150
+    },
+    {
+     "folder": "gutenberg",
+     "file": "gutenberg_en_lcc-s_2026-03.zim",
+     "mb": 4301
+    },
+    {
+     "folder": "gutenberg",
+     "file": "gutenberg_en_lcc-q_2026-03.zim",
+     "mb": 16896
+    },
+    {
+     "folder": "other",
+     "file": "wikivet.net_en_all_maxi_2026-07a.zim",
+     "mb": 54
+    }
+   ]
+  },
+  {
+   "id": "shop",
+   "title": "Workshop and trades",
+   "what": "Old machine-shop, metalwork and electrical textbooks, engineering and trades, Wikibooks, Appropedia, Low-tech Magazine, physics, chemistry, maths.",
+   "mb": 26370,
+   "files": [
+    {
+     "folder": "gutenberg",
+     "file": "gutenberg_en_lcc-t_2026-03.zim",
+     "mb": 12595
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_eng_2025-01.zim",
+     "mb": 647
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_workforce_2026-01.zim",
+     "mb": 490
+    },
+    {
+     "folder": "wikibooks",
+     "file": "wikibooks_en_all_maxi_2026-10.zim",
+     "mb": 4506
+    },
+    {
+     "folder": "other",
+     "file": "appropedia_en_all_maxi_2026-02.zim",
+     "mb": 555
+    },
+    {
+     "folder": "zimit",
+     "file": "solar.lowtechmagazine.com_mul_all_2025-01.zim",
+     "mb": 668
+    },
+    {
+     "folder": "wikipedia",
+     "file": "wikipedia_en_physics_maxi_2026-10.zim",
+     "mb": 870
+    },
+    {
+     "folder": "wikipedia",
+     "file": "wikipedia_en_chemistry_maxi_2026-10.zim",
+     "mb": 366
+    },
+    {
+     "folder": "wikipedia",
+     "file": "wikipedia_en_mathematics_maxi_2026-09.zim",
+     "mb": 950
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_phys_2026-01.zim",
+     "mb": 534
+    },
+    {
+     "folder": "libretexts",
+     "file": "libretexts.org_en_chem_2025-01.zim",
+     "mb": 2048
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "chemistry.stackexchange.com_en_all_2026-10.zim",
+     "mb": 400
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "physics.stackexchange.com_en_all_2026-10.zim",
+     "mb": 1741
+    }
+   ]
+  },
+  {
+   "id": "big",
+   "title": "Big: all of Wikipedia and Stack Overflow",
+   "what": "All of English Wikipedia with pictures and all of Stack Overflow. Very large: only with a big drive.",
+   "mb": 231117,
+   "files": [
+    {
+     "folder": "wikipedia",
+     "file": "wikipedia_en_all_maxi_2026-08.zim",
+     "mb": 121549
+    },
+    {
+     "folder": "stack_exchange",
+     "file": "stackoverflow.com_en_all_2026-07.zim",
+     "mb": 109568
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,30 @@
+LOCAL-BRAIN SETUP - add your PC as a helper for Owner's home AI
+==================================================================
+
+What it does: your PC becomes a "Neuron", a helper that runs small AI jobs for Local-Brain (Owner's AI
+on his Dell) while your PC is on. It installs LM Studio (free AI engine), one AI model (about 6 GB),
+the Neuron app (C:\Neuron) and, if your PC is not at Owner's house, Tailscale (a private, encrypted link).
+Nothing is opened to the internet. Close Neuron (or turn it off at sign-in) any time to stop it.
+
+BEFORE YOU START (only if your PC is NOT at Owner's house)
+  Owner sends you a Tailscale invite (email or link). Open it and sign in (Google, Microsoft, etc).
+
+STEPS
+  1. Plug the PC in (not on battery) and make sure it's online.
+  2. Double-click LocalBrain-Setup.exe. Windows may say "Windows protected your PC": click
+     "More info", then "Run anyway". Say Yes when it asks for admin rights.
+  3. A blue window explains what it installs and does the rest. It finds Owner's Local-Brain by itself.
+     - LM Studio may open its welcome screens: click through them, skip any model it offers.
+     - Away from Owner's house: a Tailscale sign-in page opens. Sign in with the account from his invite.
+     - The model download can take 10-30 minutes.
+  4. At the end it says JOINED and shows your PC name and a 6-digit pairing code.
+     Text Owner both. He clicks Accept on his side (only if he sees the same code).
+  5. Done. Neuron starts by itself when you sign in. Its window: the "Neuron" shortcut on the Desktop.
+
+IF IT DIDN'T WORK
+  Double-click C:\Neuron-Setup\Fix-Neuron-PC.bat (it checks and fixes everything in one go), or send Owner
+  the files LocalBrain-Install-Log.txt and Neuron-Setup-Log.txt from C:\Neuron-Setup.
+
+TO REMOVE IT LATER
+  Close Neuron (its window > Quit), delete C:\Neuron and C:\Neuron-Setup, delete the Neuron shortcut in
+  your Startup folder, and uninstall LM Studio (and Tailscale, if it was installed) in Windows Settings > Apps.

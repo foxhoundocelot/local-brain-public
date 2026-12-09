@@ -1,0 +1,100 @@
+/* Local-Brain "new look" shell (h_shell.css). Only applies while <html> has class lb-shell.
+   Classic look: remove the class (About page switch, or ?classic=1). Nothing in panel.html is edited. */
+@media (min-width: 900px) {
+html.lb-shell{
+  --bg:#000; --panel:#0B0A10; --panel2:#16141E; --line:#2A2836; --text:#E8E4F0; --dim:#B8B2C8;
+  --heat:#FF9900; --load:#99CCFF; --ok:#33CC66; --bad:#CC6666; --online:#CC99CC;
+  --lcars:"Bahnschrift SemiCondensed","Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --num:var(--lcars);
+}
+html.lb-shell body{background:#000}
+html.lb-shell h1,html.lb-shell h2,html.lb-shell h3{font-family:var(--lcars)}
+html.lb-shell section>h2{color:var(--heat);text-transform:uppercase;letter-spacing:.06em;font-size:24px;display:flex;align-items:center;gap:12px}
+html.lb-shell section>h2::before{content:"";width:46px;height:14px;border-radius:7px 3px 3px 7px;background:var(--heat)}
+
+/* hardware strip: same cards, graphs and readouts; fitted to the width so Storage stays in view */
+html.lb-shell #strip{background:#000;border-bottom:2px solid #111;gap:8px;padding:8px 10px}
+html.lb-shell #strip .unit{background:var(--panel);border-radius:12px;min-width:132px;flex:1 1 0}
+html.lb-shell #strip .unit.cxu{min-width:170px;flex:1.2 1 0;max-width:none}
+html.lb-shell #strip #mode{display:none}
+html.lb-shell #strip .unit{padding:7px 10px 8px}
+html.lb-shell #strip .unit .row{flex-wrap:wrap;column-gap:8px;row-gap:0}
+html.lb-shell #strip .unit .temp{font-size:27px}
+html.lb-shell #strip .unit .side{font-family:var(--lcars);font-size:12.5px;white-space:normal;overflow:visible}
+html.lb-shell #strip .key{font-size:11px}          /* the mode switch lives in the sidebar now (it presses these same buttons) */
+html.lb-shell .graph{border-radius:6px}
+
+/* the three columns: cluster rail | sidebar | page */
+html.lb-shell #main{grid-template-columns:76px 252px 1fr}
+#lbRail{background:#000;border-right:2px solid #111;display:flex;flex-direction:column;align-items:center;gap:8px;padding:0 0 12px;overflow-y:auto;overflow-x:hidden}
+#lbRail .elbow{width:76px;min-height:46px;background:var(--heat);border-bottom-right-radius:26px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:5px;font:700 13px var(--lcars);letter-spacing:.08em;color:#000}
+#lbRail .tile{position:relative;width:62px;height:52px;border:0;border-radius:12px;background:var(--tc);color:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:pointer;font-family:var(--lcars)}
+#lbRail .tile b{font-size:13px;letter-spacing:.04em}
+#lbRail .tile small{font-size:9.5px;font-weight:600;opacity:.75;max-width:56px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lbRail .tile i{position:absolute;top:5px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--dc);box-shadow:0 0 0 2px #000}
+#lbRail .tile.off{filter:saturate(.25) brightness(.65)}
+#lbRail .add{width:62px;height:40px;border-radius:12px;border:2px dashed #6E6A80;background:none;color:var(--online);font-size:22px;cursor:pointer}
+#lbRail .foot{margin-top:auto;width:62px;flex:0 0 90px;background:#9999FF;border-radius:12px}
+
+/* sidebar = the old nav: same buttons, grouped and recoloured */
+html.lb-shell nav{background:var(--panel);border-right:2px solid #111;padding:12px 12px 10px;gap:3px}
+html.lb-shell nav button[data-page]{display:flex;align-items:center;gap:10px;background:none;border:0;border-radius:9px;margin:0;padding:6px 8px;color:var(--text);font:15px var(--lcars);letter-spacing:.02em;text-align:left}
+html.lb-shell nav button[data-page]::before{content:"";flex:0 0 12px;height:12px;border-radius:4px;background:var(--lc,var(--heat));pointer-events:none}
+html.lb-shell nav button[data-page]:hover{background:var(--panel2);filter:none}
+html.lb-shell nav button[data-page][aria-current=page]{background:var(--lc,var(--heat));color:#000;font-weight:700}
+html.lb-shell nav button[data-page][aria-current=page]::before{background:#000}
+.lbGrp{display:flex;align-items:center;gap:8px;margin:10px 0 2px;padding:0 2px;font:700 13px var(--lcars);letter-spacing:.14em;color:var(--gc)}
+.lbGrp::before{content:"";width:26px;height:10px;border-radius:5px 2px 2px 5px;background:var(--gc)}
+/* MORE: tabs used less often, folded shut until its heading is clicked; the open tab always shows */
+.lbFold{cursor:pointer;user-select:none;border-radius:6px}
+.lbFold:hover,.lbFold:focus-visible{background:var(--panel2);outline:none}
+.lbFold::after{content:"\25BE";margin-left:auto;padding-right:4px;font-size:12px}
+.lbFold[aria-expanded=false]::after{content:"\25B8"}
+.lbFold .lbN{font-size:11px;letter-spacing:0;font-weight:600;opacity:.75}
+html.lb-shell nav.lbMoreShut>button[data-more]:not([aria-current=page]){display:none}
+#lbBrand{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+#lbBrand .ic{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#00E5FF,#FF2BD6);display:flex;align-items:center;justify-content:center}
+#lbBrand b{display:block;font:700 20px var(--lcars);letter-spacing:.08em;color:var(--heat)}
+#lbBrand small{font-size:11px;color:var(--dim)}
+#lbCount{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:4px 0 2px}
+#lbCount button{margin:0;border:0;color:#000;padding:5px 2px;display:flex;flex-direction:column;align-items:center;cursor:pointer;font-family:var(--lcars)}
+#lbCount button b{font-size:19px;line-height:1.05} #lbCount button span{font-size:10px;font-weight:700;letter-spacing:.06em}
+#lbCount button:nth-child(1){background:#FF9900;border-radius:10px 3px 3px 10px}
+#lbCount button:nth-child(2){background:#99CCFF;border-radius:3px}
+#lbCount button:nth-child(3){background:#CC99CC;border-radius:3px 10px 10px 3px}
+#lbCount button.zero{filter:saturate(.3) brightness(.7)}
+html.lb-shell nav .now{border-top:2px solid var(--line);margin-top:10px}
+#lbMode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:2px 0 4px}
+#lbMode button{margin:0;border:0;background:#2A2836;color:var(--text);padding:7px 0;font:700 13px var(--lcars);letter-spacing:.08em;cursor:pointer}
+#lbMode button:first-child{border-radius:10px 3px 3px 10px} #lbMode button:last-child{border-radius:3px 10px 10px 3px} #lbMode button:nth-child(2){border-radius:3px}
+#lbMode button.cur{background:#33CC66;color:#000}
+#lbMode button.cur[data-m=hybrid]{background:#FF2BD6} #lbMode button.cur[data-m=free]{background:#99CCFF}
+#lbMe{display:flex;align-items:center;gap:8px;margin-top:8px;padding:2px 2px;font-size:13px}
+#lbMe i{width:26px;height:26px;border-radius:50%;background:#FFCC99;color:#000;display:flex;align-items:center;justify-content:center;font:700 11px var(--lcars);font-style:normal}
+html.lb-shell #navFoot{padding:6px 2px 0!important}
+
+/* pages: same content, new skin */
+html.lb-shell main{background:#000}
+html.lb-shell .card{background:var(--panel);border-color:var(--line);border-radius:14px}
+html.lb-shell .btn{border-radius:10px}
+html.lb-shell .btn[data-lc]{border-radius:12px}
+html.lb-shell input,html.lb-shell select,html.lb-shell textarea{border-radius:8px}
+html.lb-shell .tabs button{border-radius:10px}
+}
+@media (max-width: 899px){#lbRail,#lbBrand,#lbCount,.lbGrp,#lbMode,#lbMe{display:none!important}}
+
+/* chat-only window (H2): ?embed=chat, at every width. Same palette as the new look; only the Chat page shows. */
+html.lb-embed{
+  --bg:#000; --panel:#0B0A10; --panel2:#16141E; --line:#2A2836; --text:#E8E4F0; --dim:#B8B2C8;
+  --heat:#FF9900; --load:#99CCFF; --ok:#33CC66; --bad:#CC6666; --online:#CC99CC;
+  --lcars:"Bahnschrift SemiCondensed","Bahnschrift","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+}
+html.lb-embed body{background:#000}
+html.lb-embed #strip,html.lb-embed nav,html.lb-embed #lbRail{display:none!important}
+html.lb-embed #main{grid-template-columns:minmax(0,1fr)!important}
+html.lb-embed main{padding:8px 10px 10px}
+html.lb-embed section#chat{max-width:none}
+html.lb-embed #lbSide [data-go],html.lb-embed .lbLinks{display:none!important}
+/* opened from a Neuron (&node=1): the hub's own settings stay on the hub (the relay refuses them anyway) */
+html.lb-node #provRow,html.lb-node #chatLocalRow,html.lb-node #chatCtxRow,html.lb-node #webMore,
+html.lb-node label:has(#chatCluster),html.lb-node label:has(#chatTools){display:none!important}

@@ -1,0 +1,94 @@
+<!-- Cortex: Health page (CrystalDiskInfo-style table of every drive). Data: GET /api/x/drives, /api/x/smart_state (plugin.py). -->
+<style>
+#cxH .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#cxH .top .meta{font-size:13px;color:var(--dim);flex:1 1 320px} #cxH .top .meta b{color:var(--text)}
+#cxH table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+#cxH th{font-family:var(--num);font-weight:400;font-size:12.5px;color:var(--dim);text-align:right;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+#cxH td{padding:6px 8px;border-bottom:1px solid #26384a;text-align:right;white-space:nowrap}
+#cxH th.l,#cxH td.l{text-align:left}
+#cxH tbody tr{cursor:pointer} #cxH tbody tr:hover td{background:#1f2c3a} #cxH tbody tr.sel td{background:#243241}
+#cxH .badge{display:inline-block;min-width:64px;text-align:center;border-radius:4px;padding:2px 8px;font-family:var(--num);font-weight:600;color:#10161d}
+#cxH .badge.Good{background:#5fcf8c} #cxH .badge.Caution{background:var(--heat)} #cxH .badge.Bad{background:var(--bad)} #cxH .badge.na{background:#55667a}
+#cxH td.warn{color:var(--heat)} #cxH td.bad{color:var(--bad);font-weight:600} #cxH .na{color:#5e7186}
+#cxH .att th,#cxH .att td{font-size:12.5px;padding:3px 8px}
+#cxH .att tr.fail td{color:var(--bad)}
+#cxH .warnc{color:var(--heat)}
+</style>
+<div id="cxH">
+  <div class="top">
+    <div class="meta" id="cxHmeta">Reading…</div>
+    <button class="btn" id="cxHinst" style="display:none" title="Downloads smartmontools from its official GitHub releases and installs it (needs the internet once)">Install smartmontools</button>
+    <button class="btn quiet" id="cxHread">Read the drives now</button>
+  </div>
+  <div class="card" style="overflow-x:auto;padding:8px 10px"><table>
+    <thead><tr><th class="l">Bay</th><th class="l">Model</th><th>Size</th><th class="l">Health</th><th>Temp</th><th>Max</th><th>Power-on</th><th>Power cycles</th>
+      <th>Start / stop</th><th>Load cycles</th><th title="SAS: grown defect list · SATA: reallocated sectors">Defects / realloc.</th><th title="Sectors waiting to be reallocated (SATA)">Pending</th>
+      <th title="Uncorrected read + write + verify errors, or offline uncorrectable sectors">Uncorrected</th><th title="Interface CRC errors: usually a cable or backplane">CRC</th><th class="l">Firmware</th></tr></thead>
+    <tbody id="cxHrows"><tr><td class="l dim" colspan="15">Waiting for the first read…</td></tr></tbody></table></div>
+  <div class="card" id="cxHdet" style="margin-top:14px"><h3>Details</h3><p class="dim">Click a drive for every value it reports.</p></div>
+</div>
+<script>
+(function () {
+  const ID = 'health';
+  let D = null, sel = null, busy = false, inst = null;
+  const n = v => v == null ? '<span class="na">--</span>' : (typeof v === 'number' ? v.toLocaleString() : esc(String(v)));
+  const cls = (v, w, b) => v == null ? '' : (b != null && v >= b) ? 'bad' : (w != null && v >= w) ? 'warn' : '';
+  const yrs = h => h == null ? '<span class="na">--</span>' : `${h.toLocaleString()} h <span class="dim">(${(h / 8766).toFixed(1)} y)</span>`;
+  const bayName = d => d.bay != null ? `c${esc(d.ctrl_slot)} · ${esc(d.port)} · bay ${d.bay}` : d.enclosure === 'board' ? 'Motherboard' : 'HBA';
+  function row(d) {
+    const s = d.smart || {}, L = D.limits || {};
+    const defects = d.grown_defects != null ? d.grown_defects : d.reallocated;
+    const verdict = d.verdict || 'Good';
+    return `<tr data-k="${esc(d.serial || d.id)}" class="${sel === (d.serial || d.id) ? 'sel' : ''}">
+      <td class="l">${bayName(d)}</td><td class="l">${esc((d.model || '').replace(/\s+/g, ' '))}</td><td>${esc(d.size_txt || (d.size_gb ? Math.round(d.size_gb) + ' GB' : ''))}</td>
+      <td class="l"><span class="badge ${verdict}" title="${esc((d.why || []).join('\n') || 'nothing wrong found')}">${verdict}</span></td>
+      <td class="${cls(d.temp_c, L.drive_temp_warn, L.drive_temp_bad)}">${d.temp_c == null ? n(null) : Math.round(d.temp_c) + ' °C'}</td><td>${d.temp_max_c == null ? n(null) : Math.round(d.temp_max_c) + ' °C'}</td>
+      <td>${yrs(d.poh)}</td><td>${n(s.power_cycles)}</td>
+      <td>${n(s.start_stop)}${s.start_stop_spec ? '<span class="dim"> / ' + s.start_stop_spec.toLocaleString() + '</span>' : ''}</td>
+      <td>${n(s.load_cycles)}${s.load_spec ? '<span class="dim"> / ' + s.load_spec.toLocaleString() + '</span>' : ''}</td>
+      <td class="${defects ? 'warn' : ''}">${n(defects)}</td><td class="${d.pending ? 'warn' : ''}">${n(d.pending)}</td>
+      <td class="${d.uncorrected ? 'bad' : ''}">${n(d.uncorrected)}</td><td class="${s.crc ? 'warn' : ''}">${n(s.crc)}</td><td class="l">${esc(d.firmware || s.firmware || '')}</td></tr>`;
+  }
+  function draw() {
+    if (!D) return;
+    const drives = (D.drives || []).slice().sort((a, b) => (a.enclosure === 'board') - (b.enclosure === 'board') || String(a.ctrl_slot).localeCompare(String(b.ctrl_slot)) || String(a.port).localeCompare(String(b.port)) || (a.bay || 0) - (b.bay || 0));
+    const src = D.sources || {}, sm = src.smartctl;
+    const counts = {Good: 0, Caution: 0, Bad: 0}; drives.forEach(d => counts[d.verdict || 'Good']++);
+    $('cxHmeta').innerHTML = `<b>${counts.Good}</b> good · <b class="${counts.Caution ? 'warnc' : ''}">${counts.Caution}</b> caution · <b class="${counts.Bad ? 'err' : ''}">${counts.Bad}</b> bad`
+      + ` · smartmontools <b class="${sm === 'ok' ? 'good' : ''}">${sm === 'ok' ? 'ok' : 'not installed'}</b>`
+      + (sm === 'ok' ? '' : '<br><span class="dim">Without smartmontools only temperatures, power-on hours (SAS) and status are known. Install it for power cycles, defects, pending sectors, error logs and the full attribute list, like CrystalDiskInfo.</span>')
+      + (inst && inst.install && inst.install.state ? `<br>Install: <b class="${inst.install.state === 'failed' ? 'err' : ''}">${esc(inst.install.state)}</b> ${esc(inst.install.note || '')}` : '');
+    $('cxHinst').style.display = sm === 'ok' ? 'none' : '';
+    $('cxHrows').innerHTML = drives.map(row).join('') || '<tr><td class="l dim" colspan="15">No drives yet.</td></tr>';
+    $('cxHrows').querySelectorAll('tr[data-k]').forEach(tr => tr.onclick = () => { sel = tr.dataset.k; draw(); });
+    detail(drives.find(d => (d.serial || d.id) === sel));
+  }
+  function detail(d) {
+    const el = $('cxHdet');
+    if (!d) { el.innerHTML = '<h3>Details</h3><p class="dim">Click a drive for every value it reports.</p>'; return; }
+    const s = d.smart || {};
+    const kv = [['Model', d.model], ['Serial', d.serial], ['Firmware', d.firmware || s.firmware], ['Where', d.slot], ['Status (HP card)', d.health], ['Windows says', d.win_health],
+      ['SMART self-check', s.passed == null ? null : s.passed ? 'PASSED' : 'FAILED'], ['Verdict', d.verdict + ((d.why || []).length ? ': ' + d.why.join('; ') : '')],
+      ['Temperature', d.temp_c == null ? null : Math.round(d.temp_c) + ' °C' + (d.temp_max_c != null ? ' (highest ever ' + Math.round(d.temp_max_c) + ' °C)' : '') + (s.temp_trip ? ', trip ' + s.temp_trip + ' °C' : '')],
+      ['Power-on time', d.poh == null ? null : d.poh.toLocaleString() + ' h (' + (d.poh / 8766).toFixed(1) + ' years)'], ['Power cycles', s.power_cycles], ['Spindle speed', s.rpm ? s.rpm + ' rpm' : d.rpm ? d.rpm + ' rpm' : null],
+      ['Data read', s.read_gb != null ? Math.round(s.read_gb).toLocaleString() + ' GB' : null], ['Data written', s.write_gb != null ? Math.round(s.write_gb).toLocaleString() + ' GB' : null],
+      ['Wear', s.pct_used != null ? s.pct_used + '% of rated life' : null], ['Read from', d.source]].filter(x => x[1] != null && x[1] !== '');
+    const att = (s.attrs || []);
+    el.innerHTML = `<h3>${esc(d.slot)} · <span class="badge ${d.verdict || 'Good'}" style="font-size:13px">${esc(d.verdict || 'Good')}</span></h3>
+      <div class="cols" style="grid-template-columns:minmax(280px,420px) 1fr;align-items:start">
+      <dl style="display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:0;font-size:14px">${kv.map(([k, v]) => `<dt class="dim">${k}</dt><dd style="margin:0">${esc(String(v))}</dd>`).join('')}</dl>
+      <div>${att.length ? `<table class="att"><thead><tr>${att[0][0] != null ? '<th>ID</th>' : ''}<th class="l">Attribute</th>${att[0][2] != null ? '<th>Current</th><th>Worst</th><th>Threshold</th>' : ''}<th>Raw</th></tr></thead><tbody>`
+        + att.map(a => `<tr class="${a[6] ? 'fail' : ''}">${att[0][0] != null ? '<td>' + (a[0] == null ? '' : a[0].toString(16).toUpperCase().padStart(2, '0')) + '</td>' : ''}<td class="l">${esc(String(a[1] || ''))}</td>${att[0][2] != null ? `<td>${n(a[2])}</td><td>${n(a[3])}</td><td>${n(a[4])}</td>` : ''}<td>${esc(String(a[5] ?? ''))}</td></tr>`).join('')
+        + '</tbody></table>' : '<p class="dim">No attribute list: ' + ((D.sources || {}).smartctl === 'ok' ? 'smartctl could not read this drive (asleep, or not reachable through the card).' : 'install smartmontools for the full list.') + '</p>'}</div></div>`;
+  }
+  async function refresh() {
+    if (busy) return; busy = true;
+    try { D = await api('/api/x/drives'); try { inst = await api('/api/x/smart_state'); } catch (e) {} draw(); }
+    catch (e) { $('cxHmeta').innerHTML = '<span class="err">Could not get drive data: ' + esc(e.message) + '</span>'; }
+    finally { busy = false; }
+  }
+  $('cxHread').onclick = act(() => api('/api/x/read_now', {}).then(r => { setTimeout(refresh, 1500); return r; }), $('cxHread'));
+  $('cxHinst').onclick = act(() => api('/api/x/install_smart', {}).then(r => { setTimeout(refresh, 3000); return r; }), $('cxHinst'));
+  PAGES[ID] = {refresh};
+})();
+</script>

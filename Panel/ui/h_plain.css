@@ -1,0 +1,96 @@
+/* Plain looks for Local-Brain (h_plain.css, Dec 4 2026, modular-core): "a normal dark and a basic white mode for new users who
+   don't want the sci-fi vibe". Two looks next to New, Redoubt, Synthwave and Classic:
+     Plain dark  = <html> has lb-shell + lb-plain + lb-plain-dark
+     Plain white = <html> has lb-shell + lb-plain + lb-plain-light
+   Colours and fonts only, plus flattening the decorative LCARS shapes (pills, elbows, coloured tiles). Nothing is moved: same
+   layout, same behaviour. A new install (install style saved) opens in Plain dark; pick any look at the bottom of the page list.
+   Text keeps at least 4.5:1 against its background. */
+
+/* ---------------------------------------------------------------- palettes */
+html.lb-shell.lb-plain-dark{
+  --bg:#16181D; --panel:#1E2128; --panel2:#272B33; --line:#343944; --text:#E6E8EC; --dim:#A3AAB6;
+  --heat:#6EA8FE; --load:#6EA8FE; --ok:#4CC38A; --bad:#F0676B; --online:#9AA8F8; --warn:#F2B84B;
+  --pl-accent:#6EA8FE; --pl-on-accent:#0B1220; --pl-soft:#25324A; --pl-shadow:none;
+}
+html.lb-shell.lb-plain-light{
+  --bg:#F4F5F7; --panel:#FFFFFF; --panel2:#EEF0F3; --line:#D6DAE0; --text:#1C2026; --dim:#555D69;
+  --heat:#2563C9; --load:#2563C9; --ok:#1B7F52; --bad:#C42B2F; --online:#4B5BC4; --warn:#94600E;
+  --pl-accent:#2563C9; --pl-on-accent:#FFFFFF; --pl-soft:#E3ECFB; --pl-shadow:0 1px 2px rgba(16,24,40,.06);
+  color-scheme:light;
+}
+html.lb-shell.lb-plain{
+  --lcars:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;
+  --num:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+}
+html.lb-shell.lb-plain-dark{color-scheme:dark}
+
+/* ---------------------------------------------------------------- the frame */
+html.lb-shell.lb-plain body,html.lb-shell.lb-plain main{background:var(--bg)!important;color:var(--text)}
+html.lb-shell.lb-plain #strip{background:var(--bg)!important;border-bottom:1px solid var(--line)}
+html.lb-shell.lb-plain #strip .unit{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pl-shadow)}
+html.lb-shell.lb-plain h1,html.lb-shell.lb-plain h2,html.lb-shell.lb-plain h3{font-family:var(--lcars)}
+html.lb-shell.lb-plain section>h2{color:var(--text);text-transform:none;letter-spacing:0;font-weight:600;font-size:22px}
+html.lb-shell.lb-plain section>h2::before{display:none}
+html.lb-shell.lb-plain .card{background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:var(--pl-shadow)}
+html.lb-shell.lb-plain .btn,html.lb-shell.lb-plain .btn[data-lc]{border-radius:6px}
+
+/* ---------------------------------------------------------------- side list */
+html.lb-shell.lb-plain nav{background:var(--panel);border-right:1px solid var(--line)}
+html.lb-shell.lb-plain nav button[data-page]{border-radius:6px;font:14px var(--lcars);letter-spacing:0;color:var(--text)}
+html.lb-shell.lb-plain nav button[data-page]::before{flex:0 0 6px;width:6px;height:6px;border-radius:50%;background:var(--dim);opacity:.7}
+html.lb-shell.lb-plain nav button[data-page]:hover{background:var(--panel2)}
+html.lb-shell.lb-plain nav button[data-page][aria-current=page]{background:var(--pl-soft);color:var(--text);font-weight:600;box-shadow:inset 3px 0 0 var(--pl-accent)}
+html.lb-shell.lb-plain nav button[data-page][aria-current=page]::before{background:var(--pl-accent);opacity:1}
+html.lb-shell.lb-plain .lbGrp{color:var(--dim)!important;font:600 11px var(--lcars);letter-spacing:.08em}
+html.lb-shell.lb-plain .lbGrp::before{display:none}
+html.lb-shell.lb-plain #lbBrand b{color:var(--text);font:700 16px var(--lcars);letter-spacing:.02em}
+html.lb-shell.lb-plain #lbBrand .ic{background:var(--pl-accent)!important;border-radius:8px}
+html.lb-shell.lb-plain #lbBrand .ic svg{stroke:var(--pl-on-accent)}
+html.lb-shell.lb-plain #lbCount button,html.lb-shell.lb-plain #lbCount button:nth-child(n){background:var(--panel2);color:var(--text);border-radius:6px;border:1px solid var(--line)}
+html.lb-shell.lb-plain #lbCount button.zero{filter:none;opacity:.75}
+html.lb-shell.lb-plain #lbMode button{background:var(--panel2);color:var(--text);border-radius:6px!important}
+html.lb-shell.lb-plain #lbMode button.cur,html.lb-shell.lb-plain #lbMode button.cur[data-m]{background:var(--pl-accent);color:var(--pl-on-accent)}
+html.lb-shell.lb-plain #lbMe i{background:var(--panel2);color:var(--text)}
+html.lb-shell.lb-plain nav .now{border-top:1px solid var(--line)}
+
+/* ---------------------------------------------------------------- the PC column (rail) */
+html.lb-shell.lb-plain #lbRail{background:var(--panel)!important;border-right:1px solid var(--line)}
+html.lb-shell.lb-plain #lbRail .elbow{background:var(--panel2);color:var(--dim);border-bottom-right-radius:0;font:600 11px var(--lcars);letter-spacing:.08em}
+html.lb-shell.lb-plain #lbRail .tile{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px}
+html.lb-shell.lb-plain #lbRail .tile i{box-shadow:0 0 0 2px var(--panel2)}
+html.lb-shell.lb-plain #lbRail .add{border-radius:8px;border-color:var(--line);color:var(--dim)}
+html.lb-shell.lb-plain #lbRail .foot{background:transparent}
+
+/* ---------------------------------------------------------------- forms and text (white mode needs these: the page assumes dark) */
+html.lb-shell.lb-plain input,html.lb-shell.lb-plain select,html.lb-shell.lb-plain textarea{background:var(--panel);color:var(--text);border-color:var(--line)}
+html.lb-shell.lb-plain a{color:var(--pl-accent)}
+html.lb-shell.lb-plain .dim,html.lb-shell.lb-plain .note{color:var(--dim)}
+html.lb-shell.lb-plain pre,html.lb-shell.lb-plain code{background:var(--panel2);color:var(--text)}
+html.lb-shell.lb-plain-light .graph{background:var(--panel2)}
+html.lb-shell.lb-plain-light ::-webkit-scrollbar-thumb{background:#C3C8D0}
+
+/* ---------------------------------------------------------------- the Chat page (h_chat.css sets its own black boxes and pills) */
+html.lb-shell.lb-plain #lbWho,html.lb-shell.lb-plain #lbList,html.lb-shell.lb-plain #lbSide{background:var(--panel)!important;border-color:var(--line)!important}
+html.lb-shell.lb-plain #lbWho button{border-radius:8px;font-family:var(--lcars)}
+html.lb-shell.lb-plain #lbListBtn,html.lb-shell.lb-plain #lbSideBtn{background:var(--pl-accent);color:var(--pl-on-accent);border-radius:6px;font-family:var(--lcars);letter-spacing:.02em}
+html.lb-shell.lb-plain .msg.user{background:var(--pl-soft);color:var(--text);border-radius:10px 10px 3px 10px}
+html.lb-shell.lb-plain #lbConv #chatBox textarea{background:var(--panel);border:1px solid var(--line);border-radius:8px}
+html.lb-shell.lb-plain #lbTabs button{border-radius:6px!important}
+html.lb-shell.lb-plain #lbTabs button[aria-selected=true]{background:var(--pl-accent);color:var(--pl-on-accent)}
+html.lb-shell.lb-plain .lbBlkH{color:var(--dim);letter-spacing:.08em;font-size:11.5px}
+html.lb-shell.lb-plain .lbBlkH::before{display:none}
+html.lb-shell.lb-plain #lbSideIc{border-radius:10px}
+html.lb-shell.lb-plain #lbCcView{background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+html.lb-shell.lb-plain #lbCcPinIn{background:var(--panel);color:var(--text);border-color:var(--line);border-radius:6px}
+html.lb-shell.lb-plain #lbCcAsk{background:var(--panel);border:1px solid var(--warn);border-radius:8px}
+html.lb-shell.lb-plain #lbCcAsk .lbAskB button{background:var(--pl-accent)!important;color:var(--pl-on-accent)!important;border-radius:6px}
+html.lb-shell.lb-plain #lbCcAsk .lbAskB button[data-a="session"]{background:var(--panel2)!important;color:var(--text)!important;border:1px solid var(--line)}
+html.lb-shell.lb-plain #lbCcAsk .lbAskB button[data-a=""]{background:var(--panel)!important;color:var(--bad)!important;border:1px solid var(--bad)}
+html.lb-shell.lb-plain #chatLog .msg.lbBtw,html.lb-shell.lb-plain #chatLog .msg.user.lbBtw{background:var(--panel2)!important;color:var(--text);border-color:var(--line)!important}
+/* buttons that carry a look colour (+ New, Turn on, Got it): the accent, square-ish */
+html.lb-shell.lb-plain .btn.go,html.lb-shell.lb-plain .btn[data-lc]{background:var(--pl-accent)!important;color:var(--pl-on-accent)!important;border-color:var(--pl-accent)!important}
+
+/* ---------------------------------------------------------------- bits the page paints dark itself */
+html.lb-shell.lb-plain #signBar{background:var(--panel)!important;color:var(--text);border-bottom:1px solid var(--line)}
+/* white mode: the hardware tiles keep each card's colour, darkened so the numbers stay readable on white (graphs untouched) */
+html.lb-shell.lb-plain-light #strip .unit > :not(.graph):not(canvas){filter:brightness(.58) saturate(1.3)}

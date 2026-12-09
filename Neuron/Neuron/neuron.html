@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neuron</title>
+<link rel="icon" id="favi" href="/app.ico">
+<script>/* 2.10: the new look (same as Local-Brain's) unless this window picked Classic */
+try { if (localStorage.getItem('neuronLook') !== 'classic') document.documentElement.classList.add('lb-shell'); } catch (e) { document.documentElement.classList.add('lb-shell'); }</script>
+<style>
+:root{
+  --bg:#141c26; --panel:#1c2733; --panel2:#243241; --line:#33465a; --text:#e8eef4; --dim:#9db0c2;
+  --heat:#f2b441; --load:#56c4c9; --ok:#5fcf8c; --bad:#ef5d52; --online:#b79bf0;
+  --num:"Bahnschrift","DIN Alternate","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+/* keep the LCARS colours even when Windows uses a contrast theme (Edge would repaint everything in system colours) */
+:root{color-scheme:dark}
+*,*::before,*::after{forced-color-adjust:none}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 var(--body);display:grid;grid-template-rows:auto 1fr;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--num);font-weight:600;margin:0;letter-spacing:.01em}
+h2{font-size:21px;margin-bottom:12px} h3{font-size:16px;margin-bottom:8px}
+p{margin:0 0 10px} .dim{color:var(--dim)} .small{font-size:13px}
+:focus-visible{outline:2px solid var(--load);outline-offset:2px}
+
+/* the rack strip: every card and CPU, always on screen */
+#strip{display:flex;flex-wrap:wrap;gap:10px;padding:10px 14px;background:#0f161e;border-bottom:1px solid var(--line);align-items:stretch}
+#mode{gap:6px}
+.unit{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px 9px;min-width:190px;flex:1 1 190px;position:relative}
+.unit.wide{min-width:250px;flex:1.2 1 250px}
+#strip .unit .side b.err,#strip .unit .side .err{color:var(--bad,#ff5a6a)}
+.unit .nm{font-family:var(--num);font-size:14px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.unit .row{display:flex;align-items:baseline;gap:12px;margin-top:1px}
+.unit .temp{font-family:var(--num);font-size:30px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums}
+.unit .temp small{font-size:15px;font-weight:400;color:var(--dim);margin-left:1px}
+.unit .side{font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap}
+.unit .side b{color:var(--text);font-weight:600}
+.bar{height:6px;background:#0f161e;border-radius:3px;margin-top:7px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--load);border-radius:3px;transition:width .6s}
+.bar.mem i{background:#7d93aa}
+.unit.warm .temp{color:var(--heat)} .unit.hot .temp{color:var(--bad)} .unit.hot{border-color:var(--bad)}
+.graph{position:relative;height:46px;margin-top:7px;border:1px solid #2a3a4b;border-radius:2px;background:#0b1118 linear-gradient(#1a2633 1px,transparent 1px) 0 -1px/100% 25%;overflow:hidden}
+.graph::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#1a2633 1px,transparent 1px) 0 0/10% 100%}
+.graph svg{position:absolute;inset:0;width:100%;height:100%}
+.key{display:flex;gap:10px;font-size:11.5px;color:var(--dim);margin-top:3px;white-space:nowrap}
+.key i{display:inline-block;width:9px;height:3px;border-radius:1px;margin-right:4px;vertical-align:middle}
+.key{overflow:hidden}
+#mode{flex:0 0 auto;min-width:150px;display:flex;flex-direction:column;justify-content:space-between}
+#mode .modes{display:flex;flex-direction:column;gap:4px}
+#mode .modes button{padding:5px 10px;font-size:13px}
+#mode .modes button.cur{border-color:var(--online);color:var(--bg);background:var(--online);font-weight:600}
+#mode button{border:1px solid var(--line);background:var(--panel2);border-radius:5px;padding:6px 10px;cursor:pointer;text-align:left}
+
+#clock{font-family:var(--num);font-size:13px;color:var(--dim)}
+
+#main{display:grid;grid-template-columns:176px 1fr;min-height:0}
+nav{background:#0f161e;border-right:1px solid var(--line);padding:12px 8px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+nav button{background:none;border:0;border-left:3px solid transparent;text-align:left;padding:9px 12px;border-radius:0 5px 5px 0;cursor:pointer;color:var(--dim);font-family:var(--num);font-size:16px}
+nav button:hover{color:var(--text);background:var(--panel)}
+nav button[aria-current=page]{color:var(--text);background:var(--panel);border-left-color:var(--heat)}
+nav .now{margin-top:auto;font-size:13px;color:var(--dim);padding:10px 12px;border-top:1px solid var(--line);line-height:1.35}
+nav .now b{color:var(--text);font-weight:600}
+main{overflow:auto;padding:20px 24px 40px}
+section{display:none;max-width:1180px} section.show{display:block}
+
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px;margin-bottom:14px}
+.cols{display:grid;grid-template-columns:minmax(320px,420px) 1fr;gap:16px;align-items:start}
+label{display:block;font-size:13px;color:var(--dim);margin:10px 0 4px}
+input[type=text],input[type=number],input[type=password],input[type=search],select,textarea{width:100%;background:#0f161e;border:1px solid var(--line);border-radius:5px;padding:8px 10px}
+textarea{resize:vertical;min-height:84px;line-height:1.4}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px} .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:8px 14px;cursor:pointer}
+.btn.sm{padding:4px 10px;font-size:13px}
+a{color:var(--load)}
+.btn:hover{border-color:var(--dim)} .btn.go{background:var(--heat);border-color:var(--heat);color:#1a1405;font-weight:600}
+.btn.go:hover{filter:brightness(1.08)} .btn:disabled{opacity:.5;cursor:default}
+.btn.quiet{background:none} .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center}
+.tag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--dim);vertical-align:1px}
+.tag.online{color:var(--online);border-color:var(--online)}
+.note{font-size:13px;color:var(--dim);margin-top:6px}
+.err{color:var(--bad)} .good{color:var(--ok)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px;color:var(--text)} .chk input{width:auto}
+
+.svc{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.svc:first-of-type{border-top:0}
+.dot{width:10px;height:10px;border-radius:50%;background:#55667a} .dot.up{background:var(--ok)} .dot.wait{background:var(--heat)}
+.svc .t{font-family:var(--num);font-size:16px} .svc .w{font-size:13px;color:var(--dim)}
+pre.out{background:#0b1016;border:1px solid var(--line);border-radius:5px;padding:10px 12px;margin:0;height:340px;overflow:auto;font:12.5px/1.45 Consolas,"Cascadia Mono",monospace;white-space:pre-wrap;word-break:break-word;color:#c9d6e2}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.tabs button{background:none;border:1px solid var(--line);border-radius:5px;padding:4px 10px;cursor:pointer;color:var(--dim);font-size:13px}
+.tabs button[aria-pressed=true]{background:var(--panel2);color:var(--text);border-color:var(--dim)}
+
+#picOut{min-height:420px;display:grid;place-items:center;text-align:center}
+#picOut img{max-width:100%;max-height:70vh;border-radius:4px;background:#fff}
+.prog{height:8px;background:#0f161e;border-radius:4px;overflow:hidden;width:min(420px,80%);margin:12px auto}
+.prog i{display:block;height:100%;background:var(--heat);width:0;transition:width .8s}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;justify-content:center}
+.thumbs img{width:96px;height:96px;object-fit:cover;border-radius:4px;border:1px solid var(--line);cursor:pointer;background:#fff}
+
+#chatLog{height:calc(100vh - 520px);min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:10px;padding-right:4px}
+.msg{max-width:78ch;padding:9px 13px;border-radius:6px;white-space:pre-wrap;word-break:break-word}
+.msg.user{background:var(--panel2);align-self:flex-end} .msg.ai{background:#0f161e;border:1px solid var(--line)}
+.chatWrap{display:grid;grid-template-columns:230px 1fr;gap:14px;margin-top:12px}
+@media (max-width:900px){.chatWrap{grid-template-columns:1fr}#chatList{max-height:180px}}
+#chatList{height:calc(100vh - 560px);min-height:220px;overflow:auto;display:flex;flex-direction:column;gap:2px;border-right:1px solid var(--line);padding-right:8px}
+.cItem{text-align:left;background:none;border:0;color:inherit;font:inherit;padding:7px 9px;border-radius:5px;cursor:pointer;width:100%}
+.cItem:hover{background:var(--panel2)} .cItem.on{background:var(--panel2);box-shadow:inset 3px 0 0 var(--heat)}
+.cItem b{display:block;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .cItem span{font-size:12px;opacity:.6}
+.cItem i{display:block;font-style:normal;font-size:12px;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cActs{display:flex;gap:6px;margin:2px 0 6px 9px}
+#chatBox{display:grid;grid-template-columns:1fr auto;gap:10px;margin-top:12px;align-items:end}
+
+table{border-collapse:collapse;width:100%} th{text-align:left;font-weight:400;color:var(--dim);font-size:13px;padding:4px 10px 6px 0}
+td{padding:7px 10px 7px 0;border-top:1px solid var(--line);vertical-align:middle}
+td img{width:44px;height:44px;object-fit:cover;border-radius:4px;background:#fff;display:block}
+.tkstats{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.tk{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:12px 14px}
+.tk .lb{font-size:13px;color:var(--dim)} .tk .vl{font-family:var(--num);font-size:34px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums}
+.tk .vl small{font-size:15px;font-weight:400;color:var(--dim);margin-left:4px} .tk .sb{font-size:13px;color:var(--dim)}
+.tkbars{width:100%;height:auto;display:block;margin-top:6px} .tkbars .bl{fill:var(--dim);font-size:11px} .tkbars .bv{fill:var(--text);font-size:10px}
+.steps{display:flex;gap:4px} .steps i{width:26px;height:6px;border-radius:3px;background:#0f161e;border:1px solid var(--line)} .steps i.on{background:var(--ok);border-color:var(--ok)}
+.steps i.cur{background:var(--heat);border-color:var(--heat)}
+#toast{position:fixed;right:18px;bottom:18px;background:var(--panel2);border:1px solid var(--dim);border-radius:6px;padding:10px 14px;max-width:420px;display:none;z-index:5}
+@media (max-width:900px){#main{grid-template-columns:1fr}nav{flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}nav .now{display:none}nav button{border-left:0;border-bottom:3px solid transparent;border-radius:5px 5px 0 0;white-space:nowrap}nav button[aria-current=page]{border-bottom-color:var(--heat)}.cols{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* LCARS colour coding: every button gets its own colour from a TNG-style palette mixed with Local-Brain's own;
+   the colour comes from the button's label, so the same button is always the same colour. Shapes are unchanged. */
+.btn[data-lc]{background:var(--lc);border-color:var(--lc);color:#10161d;font-weight:600}
+.btn[data-lc]:hover{filter:brightness(1.12);border-color:var(--lc)}
+.btn.quiet[data-lc]{background:none;color:var(--lc);border-color:var(--lc)}
+#mode button[data-lc],.tabs button[data-lc]{border-color:var(--lc);color:var(--lc)}
+#mode button[data-lc][aria-pressed=true],.tabs button[data-lc][aria-selected=true],.tabs button[data-lc].on,#mode button[data-lc].on{background:var(--lc);color:#10161d}
+nav button[data-lc]{background:none;color:var(--lc);border:1px solid var(--lc);border-radius:5px;margin-bottom:6px} nav button[data-lc]:hover{filter:brightness(1.15)}
+nav button[data-lc][aria-current=page]{background:var(--lc);color:#10161d;font-weight:600}
+
+#strip .unit{border-color:var(--uc,var(--line))} #strip .unit .nm{color:var(--uc,var(--dim))}
+#strip .unit .temp{color:var(--uc,var(--text))} #strip .unit .side b{color:var(--uc,var(--text))}
+#strip .unit.warm .temp{color:var(--heat)} #strip .unit.hot .temp{color:var(--bad)} #strip .unit.hot{border-color:var(--bad)}
+
+/* Neurons page */
+.nr{display:grid;grid-template-columns:12px 1fr auto;gap:12px;align-items:start}
+.nr .dot{margin-top:7px}
+.nr .t{font-family:var(--num);font-size:18px} .nr .w{font-size:13px;color:var(--dim)}
+.nrm{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:10px}
+.nrm .tk{padding:8px 10px} .nrm .tk .vl{font-size:24px}
+.nrr{font-size:13px;margin-top:8px;color:var(--dim)} .nrr b{color:var(--text);font-weight:600}
+</style>
+<style>
+/* Neuron: same look as Local-Brain (the block above is Local-Brain's own stylesheet, copied unchanged) */
+body{grid-template-rows:auto 1fr}
+#brand img{border-radius:6px}
+/* plug-in pages (1.5): a tab per page from the profile, plus "Node" (the standard Neuron cards) */
+#ptabs{display:none;gap:6px;margin:0 0 16px;flex-wrap:wrap}
+#ptabs button{font-family:var(--num);font-size:16px;padding:7px 16px}
+section.pg{max-width:1400px}
+.good{color:var(--ok)} .err{color:var(--bad)}
+/* Cluster tab (1.8): every PC in one view, read-only, sent by Local-Brain with each heartbeat */
+#cluster{max-width:1600px}
+.cl-top{display:grid;grid-template-columns:minmax(300px,1fr) minmax(300px,1.3fr);gap:10px;margin-bottom:10px}
+.cl-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(380px,1fr));gap:10px;align-items:start}
+.cl{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
+.cl.off{opacity:.55}
+.cl.pc{border-color:var(--pc)} .cl.pc h4{color:var(--pc)} .cl.pc .chips b{color:var(--pc)} .cl .rl.err{color:var(--bad)}
+.clg{margin-top:6px} .clg svg{display:block;width:100%;height:38px} .clg .gl{stroke:var(--line);stroke-width:1;vector-effect:non-scaling-stroke}
+.clk{display:flex;gap:12px;font-size:11px;color:var(--dim);margin-top:2px} .clk i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle;border-radius:1px}
+.clk i.d{background:none;border-top:1px dashed var(--dim);height:0}
+.cl h4{margin:0;font-size:15px;font-family:var(--num);font-weight:600;display:flex;gap:8px;align-items:baseline;white-space:nowrap;overflow:hidden}
+.cl h4 .dt{width:9px;height:9px;border-radius:50%;background:var(--dim);flex:none;align-self:center}
+.cl h4 .dt.up{background:var(--ok)} .cl h4 .dt.busy{background:#e8b04b}
+.cl h4 small{font-family:inherit;font-weight:400;color:var(--dim);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:5px;font-size:12px;color:var(--dim)}
+.chips b{color:var(--text);font-family:var(--num);font-weight:600;font-size:14px}
+.chips .hot b{color:var(--bad)} .chips .warm b{color:#e8b04b}
+.cl .rl{font-size:12px;margin-top:4px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cl .rl b{color:var(--text);font-weight:600}
+.qj{display:grid;grid-template-columns:minmax(90px,1fr) 70px minmax(110px,1.2fr) 40px;gap:6px;align-items:center;font-size:12px;margin-top:4px}
+.qj .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden} .qj .bar i{display:block;height:100%;background:var(--ok)}
+.qj span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qj.cw{grid-template-columns:minmax(110px,1.3fr) minmax(90px,1fr) 38px 70px}
+</style>
+<link rel="stylesheet" href="/look.css">
+</head>
+<body>
+<header id="strip" aria-label="This PC"></header>
+<div id="main" style="grid-template-columns:1fr">
+<nav id="pnav" aria-label="Pages" style="display:none"></nav>
+<main>
+<section id="cluster" aria-label="Every PC in the cluster">
+  <div id="clBody"><p class="dim">Waiting for Local-Brain…</p></div>
+</section>
+<section class="show" id="node" style="max-width:1280px">
+  <div class="cols" style="grid-template-columns:minmax(380px,1fr) minmax(320px,460px)">
+    <div>
+      <div id="roles"></div>
+      <div class="card" id="profCard">
+        <h3>Profile</h3>
+        <div id="profInfo" class="small"></div>
+        <label for="profPick">Profile for this PC</label>
+        <select id="profPick"></select>
+        <div class="acts"><button class="btn" id="profUse">Use this profile</button></div>
+        <div id="plugActs" class="acts"></div>
+        <p class="note">A profile says what this PC does for Local-Brain (which engine, models, start and stop commands). Profiles live in the <b>profiles</b> folder next to Neuron. With no profile, Neuron only reports this PC's status.</p>
+      </div>
+    </div>
+    <div>
+      <div class="card" id="hubCard">
+        <h3>Local-Brain</h3>
+        <div id="hubInfo" class="small"></div>
+        <label for="hubAddr">Local-Brain's address (leave empty to find it by itself)</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px"><input type="text" id="hubAddr" placeholder="the hub PC's name or 192.168.x.x"><button class="btn" id="hubSet">Connect</button></div>
+        <label for="nodeName">This node's name in Local-Brain</label>
+        <div style="display:grid;grid-template-columns:1fr auto;gap:8px"><input type="text" id="nodeName" maxlength="40"><button class="btn" id="nameSet">Rename</button></div>
+      </div>
+      <div class="card">
+        <h3>Log</h3>
+        <pre class="out" id="log" style="height:300px"></pre>
+        <div class="acts"><button class="btn quiet" id="quit" title="Closes Neuron. The engine (LM Studio) keeps running">Close Neuron</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+</div>
+<div id="toast" role="status"></div>
+<script>
+function amps(w) { return w == null ? '' : (w / 120).toFixed(w / 120 < 10 ? 2 : 1) + ' A'; }      // amps at the 120 V wall, next to every watt figure (same as Local-Brain)
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let S = null;
+async function api(path, body) {
+  const r = await fetch(path, body === undefined ? {} : {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || ('Neuron answered ' + r.status));
+  return j;
+}
+function toast(msg, bad) { const t = $('toast'); t.textContent = msg; t.style.borderColor = bad ? 'var(--bad)' : 'var(--dim)'; t.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => t.style.display = 'none', bad ? 9000 : 4500); }
+const act = (fn, btn) => async () => { if (btn) btn.disabled = true; try { const r = await fn(); if (r && r.message) toast(r.message); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; refresh(); } };
+const GRAPH_N = 150;
+function graph(series) {
+  let s = '';
+  series.forEach(se => { const v = se.vals, n = v.length; let pts = [], first = null, last = null;
+    v.forEach((x, i) => { if (x == null) return; const px = GRAPH_N - (n - 1 - i); if (first == null) first = px; last = px; pts.push(px + ',' + (50 - Math.max(0, Math.min(100, x)) / 2).toFixed(1)); });
+    if (pts.length < 2) return;
+    if (se.fill) s += `<polygon points="${first},50 ${pts.join(' ')} ${last},50" fill="${se.color}" fill-opacity=".22"/>`;
+    s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${se.color}" stroke-width="1.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>`; });
+  const key = series.map(se => `<span><i style="background:${se.color}"></i>${esc(se.label)}</span>`).join('');
+  return `<div class="graph" title="Last 5 minutes, 0 to 100%"><svg viewBox="0 0 ${GRAPH_N} 50" preserveAspectRatio="none" aria-hidden="true">${s}</svg></div><div class="key">${key}</div>`;
+}
+
+function box(name, big, unitTxt, lines, series, extraCls) {
+  return `<div class="unit ${extraCls || ''}"><div class="nm">${esc(name)}</div><div class="row"><div class="temp">${big ?? '--'}<small>${unitTxt}</small></div>
+    <div class="side">${lines.join('<br>')}</div></div>${series ? graph(series) : ''}</div>`;
+}
+const rate = b => b == null ? '--' : b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB/s' : b >= 1024 ? Math.round(b / 1024) + ' KB/s' : Math.round(b) + ' B/s';
+const upt = h => h == null ? '--' : h >= 48 ? Math.round(h / 24) + ' days' : h >= 1 ? h.toFixed(1) + ' h' : Math.round(h * 60) + ' min';
+function drawStrip() {
+  const hw = S.hw, hist = S.hist || [], h = S.hub; let x = '';
+  const link = h.state === 'linked' ? ['good', 'Linked to Local-Brain', esc(h.name || h.addr)] : h.state === 'waiting' ? ['', 'Waiting to be accepted', 'on the Neurons page of ' + esc(h.name || h.addr)]
+             : h.state === 'lost' ? ['err', 'Lost Local-Brain', 'trying again…'] : ['', 'Looking for Local-Brain…', 'on your home network'];
+  x += `<div class="unit" id="brand" style="flex:0 0 auto;min-width:250px"><div class="nm" style="display:flex;gap:10px;align-items:center"><img src="/app.ico" alt="" width="34" height="34"><span><span style="font-size:20px;color:var(--uc);letter-spacing:.08em">${esc((S.app || {}).name || 'NEURON')}</span><br>${esc(S.name)}</span></div>
+    <div class="side" style="margin-top:8px;white-space:normal"><b class="${link[0]}">${link[1]}</b><br>${link[2]}</div><div id="clock" style="margin-top:6px">${esc(S.time)} · ${esc(S.arch)} · v${esc(S.version)}</div></div>`;
+  // plug-in boxes (Cortex: storage, drive health, drive temps, HBA cards) come right after the brand box
+  (S.pstrip || []).forEach(b => {
+    x += box(b.name, b.big == null ? '--' : esc(b.big), esc(b.unit), b.lines.map(esc),
+             b.series ? b.series.map((se, i) => ({vals: se.vals, color: i ? 'var(--uc2)' : 'var(--uc)', fill: !i, label: se.label})) : null, (b.cls || '') + ' plug wide');
+  });
+  const ch = S.roles.find(r => r.role === 'chat');
+  // GPUs first, like Local-Brain: temperature big; load, power, fan, memory and what it is doing beside it
+  (hw.gpus || []).forEach((g, i) => {
+    const mem = g.mem_total ? (g.mem / 1024).toFixed(1) + '/' + (g.mem_total / 1024).toFixed(0) + ' GB' : '';
+    const full = g.mem && g.mem_total && g.mem / g.mem_total >= 0.95, pct = ch && ch.tps && ch.best ? Math.round(ch.tps / ch.best * 100) : null;
+    const job = ch ? `<b>${esc(ch.tps ?? '--')}</b> tok/s${ch.live ? ' now' : ''}${pct != null ? ` · <b class="${pct < 60 ? 'err' : ''}">${pct}%</b> best` : ''}` : 'no job';
+    x += box(g.name.replace('GeForce ', ''), g.temp, '°C',
+      [`<b>${g.util ?? '--'}%</b> load${g.fan != null ? ' · fan ' + g.fan + '%' : ''}`,
+       `<b>${g.watts == null ? '--' : Math.round(g.watts)}</b>${g.limit != null ? '/' + Math.round(g.limit) : ''} W${g.watts != null ? ' (' + amps(g.watts) + ')' : ''}${g.clock != null ? ' · ' + (g.clock / 1000).toFixed(1) + ' GHz' : ''}`, job].concat(full ? ['<b class="err">VRAM full · RAM spill risk</b>'] : []),
+      [{vals: hist.map(v => (v.g[i] || [])[0] ?? null), color: 'var(--uc)', fill: true, label: 'Load'}, {vals: hist.map(v => (v.g[i] || [])[1] ?? null), color: 'var(--uc2)', label: 'Memory ' + mem}],
+      (g.temp >= 86 ? 'hot' : g.temp >= 78 ? 'warm' : '') + ' wide');
+  });
+  const cpuNm = (hw.cpu_name || S.arch || '').replace(/\((R|TM)\)/g, '').replace(/^(AMD|Intel|Qualcomm)\s+/i, '').replace(/\s*(\d+-Core )?(Processor|CPU).*$/i, '').trim();
+  x += box('CPU', hw.cpu, '%', [`${esc(cpuNm)}`, hw.cpu_temp != null ? `<b>${hw.temp_src === 'approx' ? '~' : ''}${Math.round(hw.cpu_temp)}°C</b>${hw.temp_src === 'approx' ? ' (rough)' : ''}` : 'no temperature', `${hw.threads ?? '--'} threads`, `up ${upt(hw.uptime_h)}`], [{vals: hist.map(v => v.c), color: 'var(--uc)', fill: true, label: 'Load'}]);
+  const ramPct = hw.ram_total ? Math.round(hw.ram_used / hw.ram_total * 100) : null;
+  x += box('Memory', hw.ram_used, 'GB', [`of ${hw.ram_total ?? '--'} GB`, `<b>${ramPct ?? '--'}%</b> in use`, '&nbsp;'], [{vals: hist.map(v => v.r), color: 'var(--uc)', fill: true, label: 'In use'}]);
+  // network: the graph scales to the busiest moment, like Task Manager
+  const dn = hist.map(v => (v.n || [])[0] ?? null), up = hist.map(v => (v.n || [])[1] ?? null);
+  const peak = Math.max(102400, ...dn.filter(v => v != null), ...up.filter(v => v != null)), pc = v => v.map(y => y == null ? null : y / peak * 100);
+  const d = rate(hw.net_down).split(' ');
+  x += `<div class="unit" style="min-width:220px"><div class="nm">Network</div><div class="row"><div class="temp" title="Download, whole PC">${d[0]}<small>${d[1] || ''}</small></div>
+    <div class="side">up <b>${rate(hw.net_up)}</b><br>${ch ? `<b>${esc(ch.tps ?? '--')}</b> tok/s${ch.live ? ' now' : ' last'}` : '&nbsp;'}<br>${ch ? esc(ch.served) + ' answered' : '&nbsp;'}</div></div>
+    ${graph([{vals: pc(dn), color: 'var(--uc)', fill: true, label: 'Down'}, {vals: pc(up), color: 'var(--uc2)', label: 'Up, peak ' + rate(peak)}])}</div>`;
+  if (h.state === 'linked' || (h.rtt || []).length) {
+    const nt = h.net || {}, pg = h.ping || {}, rt = h.rtt || [], rmax = Math.max(20, ...rt.filter(v => v != null));
+    x += box('Latency', nt.hub_avg ?? '--', 'ms', [`max <b>${nt.hub_max ?? '--'}</b> ms`,
+      pg.avg != null ? 'hub→here ' + esc(pg.avg) + ' ms' + (pg.lost ? ` · <b class="err">${esc(pg.lost)} lost</b>` : '') : '&nbsp;',
+      h.ttft != null ? 'first word ' + esc(h.ttft) + ' s' : '&nbsp;'],
+      [{vals: rt.map(v => v == null ? null : v / rmax * 100), color: 'var(--uc)', fill: true, label: 'Heartbeat, peak ' + Math.round(rmax) + ' ms'}]);
+  }
+  if ((hw.disks || []).length && !(S.pstrip || []).length) {
+    const low = hw.disks.filter(k => k.free < 20);
+    x += `<div class="unit" style="min-width:190px;flex:0 1 210px"><div class="nm">Drives</div>` + hw.disks.slice(0, 5).map(k => {
+      const used = k.total ? Math.round((1 - k.free / k.total) * 100) : 0;
+      return `<div class="side" style="margin-top:4px"><b class="${k.free < 20 ? 'err' : ''}">${esc(k.d)}</b> ${k.free} GB free of ${Math.round(k.total)}
+        <div style="height:5px;background:var(--line);border-radius:3px;margin-top:2px"><div style="width:${used}%;height:5px;border-radius:3px;background:${k.free < 20 ? 'var(--err, #e05)' : 'var(--uc)'}"></div></div></div>`; }).join('') +
+      (low.length ? `<div class="side" style="margin-top:4px"><b class="err">low space on ${low.map(k => k.d).join(' ')}</b></div>` : '') + '</div>';
+  }
+  if (hw.battery != null) x += box('Battery', hw.battery, '%', [hw.on_battery ? '<b>on battery</b>' : 'plugged in', hw.on_battery && !S.profile.work_on_battery ? 'no work on battery' : '&nbsp;'], null);
+  if (!(hw.gpus || []).length) x += box('Answers for Local-Brain', ch ? esc(ch.served) : '--', '', [`<b>${esc(ch && ch.tps ? ch.tps : '--')}</b> tok/s${ch && ch.live ? ' (live)' : ''}`, ch && ch.last_used ? 'last at ' + esc(ch.last_used) : '&nbsp;'], null);
+  $('strip').innerHTML = x;
+  const UC = ['#ff9900', '#99ccff', '#cc99cc', '#ffcc66', '#9999ff', '#5fcf8c', '#e07ab0', '#56c4c9', '#dd7788', '#b79bf0'];
+  document.querySelectorAll('#strip .unit').forEach((u, i) => { u.style.setProperty('--uc', UC[i % UC.length]); u.style.setProperty('--uc2', UC[(i + 4) % UC.length]); });
+}
+function drawRoles() {
+  if (!S.roles.length) { $('roles').innerHTML = `<div class="card"><h3>Jobs for Local-Brain</h3><p class="dim">${S.profile.name ? 'This profile gives Neuron no jobs.' : 'No profile yet, so this PC only reports its status to Local-Brain. Pick a profile below to give it a job (chat, for example).'}</p></div>`; return; }
+  const can = a => S.actions.includes(a);
+  $('roles').innerHTML = S.roles.map(r => {
+    if (r.engine === 'comfyui') {        // pictures for the asset queue (Neuron 1.6)
+      const pk = S.pic || {}, g = (S.hw.gpus || [])[0] || {};
+      const dotp = r.state === 'drawing' || r.state === 'ready' || r.state === 'standby' ? 'up' : r.state === 'down' ? '' : 'wait';
+      return `<div class="card"><div class="svc" style="border:0;padding:0"><span class="dot ${dotp}"></span><div><div class="t">Pictures for the asset queue · ComfyUI</div>
+        <div class="w">${esc(r.state)}${r.note ? ' · ' + esc(r.note) : ''}</div>
+        <div class="w">${pk.job ? 'Drawing <b>' + esc(pk.name || pk.job) + '</b> (' + esc(pk.step || '') + (pk.secs != null ? ', ' + Math.floor(pk.secs / 60) + ':' + String(pk.secs % 60).padStart(2, '0') : '') + ') · ' : ''}${pk.done || 0} drawn since Neuron started${g.temp != null ? ' · GPU <b class="' + (g.temp >= 85 ? 'err' : '') + '">' + g.temp + ' °C</b>' : ''}</div>
+        <div class="w dim">Local-Brain sends work only when this PC is plugged in, not paused and the GPU is cool enough. No chat while drawing.</div></div><div></div></div></div>`;
+    }
+    const dot = r.state === 'ready' ? 'up' : r.state === 'down' ? '' : 'wait';
+    const btns = [can('start_engine') && r.state === 'down' ? '<button class="btn sm" data-act="start_engine">Start</button>' : '',
+                  can('stop_engine') && r.state !== 'down' ? '<button class="btn sm" data-act="stop_engine">Stop</button>' : '',
+                  can('restart_engine') ? '<button class="btn sm" data-act="restart_engine">Restart</button>' : '',
+                  can('load_model') ? '<button class="btn sm" data-act="load_model">Load the model</button>' : ''].join('');
+    return `<div class="card"><div class="svc" style="border:0;padding:0"><span class="dot ${dot}"></span><div><div class="t">${esc(r.role === 'chat' ? 'Chat' : r.role)} · ${esc(r.engine)}</div>
+      <div class="w">${esc(r.state)} on port ${r.port}${r.models.length ? ' · model <b>' + esc(r.models[0]) + '</b>' : ''}${r.ctx ? ' · ' + r.ctx + ' context' : ''}${r.note ? ' · ' + esc(r.note) : ''}</div>
+      <div class="w">${r.served} answered for Local-Brain${r.last_used ? ', last at ' + esc(r.last_used) : ''}${r.tps ? ' · ' + r.tps + ' tok/s' : ''}</div></div><div></div></div>
+      <div class="acts">${btns}</div></div>`;
+  }).join('');
+  $('roles').querySelectorAll('[data-act]').forEach(b => b.onclick = act(() => { b.textContent = 'Working…'; return api('/api/action', {action: b.dataset.act, args: {role: 'chat'}}); }, b));
+}
+function drawProfile() {
+  const p = S.profile;
+  $('profInfo').innerHTML = p.name ? `<b>${esc(p.title || p.name)}</b> <span class="dim">(${esc(p.name)}${p.plugin ? ', with plug-in' : ''})</span><br>${esc(p.notes)}${p.error ? '<br><span class="err">' + esc(p.error) + '</span>' : ''}`
+                                   : '<span class="dim">No profile: status only.</span>';
+  if (document.activeElement !== $('profPick')) {
+    $('profPick').innerHTML = '<option value="">None (status only)</option>' + S.profiles.map(x => `<option value="${esc(x.name)}">${esc(x.title)}</option>`).join('');
+    $('profPick').value = p.name;
+  }
+  $('plugActs').innerHTML = S.plugin_actions.map(a => `<button class="btn sm" data-pa="${esc(a)}" title="${S.hub_actions.includes(a) ? 'Local-Brain may ask for this too' : 'Only from this window'}">${esc(a.replace(/_/g, ' '))}</button>`).join('');
+  $('plugActs').querySelectorAll('[data-pa]').forEach(b => b.onclick = act(() => api('/api/action', {action: b.dataset.pa}), b));
+}
+// 2.14 (audit A45 part 2): the pairing code shows here too, in every state, not only on the hub's screen; a lost or
+// broken key file is said plainly (this PC then waits: it never pairs again by itself)
+function pairLine(p) {
+  if (p.broken) return `<div class="err" style="margin-top:6px"><b>The hub's key file (hub_pub.json) is ${p.broken === 'missing' ? 'missing' : 'unreadable'}.</b>
+    For safety this PC will NOT pair again by itself, so it takes no updates or commands from Local-Brain until the key is back.
+    Run Neuron-Setup on this PC to put it back.${p.was ? ' It was paired with code <b>' + esc(p.was) + '</b>.' : ''}</div>`;
+  if (p.code && !p.pinned) return `<div style="margin-top:6px">Pairing code on this PC: <b style="font-size:18px;letter-spacing:2px">${esc(p.code)}</b>.
+    Accept it on Local-Brain's Neurons page only if Local-Brain shows the same code.</div>`;
+  if (p.code && p.pinned) return `<br>Paired with Local-Brain, code <b>${esc(p.code)}</b> (the hub's Neurons page shows the same).`;
+  return '';
+}
+function watchLine(w) {     // 2.15: house runner (neuron.ini house_runner = yes)
+  if (!w.on) return '';
+  const H = (w.health || {}).services || {}, nm = {comfy: 'ComfyUI', chat: 'chat AI', queue: 'queue'};
+  const svc = Object.keys(nm).filter(k => H[k]).map(k => `${nm[k]} <b class="${H[k].up ? 'good' : 'err'}">${H[k].up ? 'up' : 'down'}</b>`).join(', ');
+  const down = w.down ? `<div class="err" style="margin-top:6px;font-size:16px"><b>${w.down.what === 'dell' ? 'The Dell' : 'Local-Brain'} is down</b> since ${esc(w.down.from)}${w.in_quiet ? ' (quiet hours: the notice waits until ' + esc(String(w.quiet).slice(6)) + ')' : ''}.</div>` : '';
+  const ch = w.chores ? `<br>Checks for the hub (${esc(w.chores_at)}): ${(w.chores.pings || []).map(p => `${esc(p.pc)} <b class="${p.ok ? 'good' : 'err'}">${p.ok ? 'ok' : 'no answer'}</b>`).join(', ') || 'no Neurons to ping'}${w.chores.share_free_gb != null ? ', share ' + esc(w.chores.share_free_gb) + ' GB free' : w.chores.share_ok === false ? ', <b class="err">share not reachable</b>' : ''}.` : '';
+  const outs = (w.outages || []).length ? `<br>Outages waiting to go to Local-Brain: ${w.outages.map(o => esc(o.from.slice(11)) + '-' + esc(String(o.to || '').slice(11))).join(', ')}.` : '';
+  return `${down}<div style="margin-top:6px"><b>House runner:</b> this PC watches the hub every ${esc(w.every_s)} s (quiet hours ${esc(w.quiet)}).${w.note ? ' <span class="dim">Hub silent but the router too: this PC\'s own network, no alarm.</span>' : ''}${svc ? '<br>On the hub: ' + svc + '.' : ''}${ch}${outs}${w.alarm && !w.down ? '<br><span class="dim">Last notice ' + esc(w.alarm_at) + ': ' + esc(w.alarm) + '</span>' : ''}</div>`;
+}
+function drawHub() {
+  const h = S.hub;
+  $('hubInfo').innerHTML = (h.state === 'linked' ? `<span class="good">Linked</span> to <b>${esc(h.name)}</b> at ${esc(h.addr)}, last heartbeat ${esc(h.last_ok)}.`
+    : h.state === 'waiting' ? `Found <b>${esc(h.name)}</b> at ${esc(h.addr)}. It asks before new nodes join: accept this node on Local-Brain's Neurons page.`
+    : h.state === 'lost' ? `<span class="err">Lost the link</span> to ${esc(h.addr || 'Local-Brain')}: ${esc(h.error)}`
+    : `Looking for Local-Brain on your home network… ${esc(h.error)}`) + pairLine(h.pair || {}) + (S.hub_actions.length ? `<br>Local-Brain may ask this node to: ${S.hub_actions.map(esc).join(', ')}.` : '')
+    + `<br>Neuron ${esc(S.version)} · updates from Local-Brain: ${(h.upd || {}).state ? `<b class="${h.upd.state === 'failed' ? 'err' : h.upd.state === 'up to date' ? 'good' : ''}">${esc(h.upd.state)}</b>${h.upd.note ? ' (' + esc(h.upd.note) + ')' : ''}${h.upd.at ? ', ' + esc(h.upd.at) : ''}` : 'not checked yet'}.`;
+  $('hubInfo').innerHTML += watchLine(S.watch || {});
+  if (document.activeElement !== $('hubAddr')) $('hubAddr').value = h.saved || '';
+  if (document.activeElement !== $('nodeName')) $('nodeName').value = S.name;
+}
+async function refresh() {
+  try { S = await api('/api/state'); }
+  catch (e) { $('strip').innerHTML = '<div class="unit hot" style="flex:1"><div class="nm">Neuron is not running</div><div class="side">If you closed it, that is expected: close this window. To start it again, double-click Neuron on the Desktop (or Neuron.bat).</div></div>'; return; }
+  drawStrip(); drawRoles(); drawProfile(); drawHub(); drawPages(); clIngest(); if (curTab === 'cluster') drawCluster();
+  const lg = $('log'), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8; lg.textContent = S.log.join('\n'); if (atEnd) lg.scrollTop = lg.scrollHeight;
+}
+// ---- plug-in pages: loaded once from /page/<id>; a page script registers PAGES[id] = {refresh()} and fetches /api/x/...
+const PAGES = window.PAGES = {}; let curTab = null, pagesKey = null; const BUILTIN = ['cluster', 'node'];
+function showTab(id) {
+  curTab = id; try { localStorage.setItem('neuronTab', id); } catch (e) {}
+  document.querySelectorAll('main > section').forEach(sec => sec.classList.toggle('show', sec.id === (BUILTIN.includes(id) ? id : 'pg-' + id)));
+  if (id === 'cluster') drawCluster();
+  document.querySelectorAll('#pnav button').forEach(b => b.dataset.tab === id ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  const P = PAGES[id]; if (P && P.refresh) P.refresh(true);
+}
+function navExtras() {
+  const n = $('pnav'), shell = document.documentElement.classList.contains('lb-shell');
+  if (!$('nBrand')) n.insertAdjacentHTML('afterbegin', '<div id="nBrand"><i aria-hidden="true"></i><b id="nBrandT"></b></div>');
+  $('nBrandT').textContent = (S && S.app && S.app.title) || document.title || 'Neuron';
+  if (!$('nLookSw')) { n.insertAdjacentHTML('beforeend', `<div id="nLookSw"><a href="#">${shell ? 'Classic look' : 'Switch to the new look'}</a></div>`);
+    $('nLookSw').firstChild.onclick = e => { e.preventDefault(); try { localStorage.setItem('neuronLook', shell ? 'classic' : 'new'); } catch (x) {} location.reload(); }; }
+}
+async function loadPage(pg) {
+  const sec = document.createElement('section'); sec.id = 'pg-' + pg.id; sec.className = 'pg'; sec.innerHTML = '<p class="dim">Loading…</p>';
+  $('node').parentNode.appendChild(sec);
+  try {
+    const r = await fetch('/page/' + encodeURIComponent(pg.id)); if (!r.ok) throw new Error('page answered ' + r.status);
+    sec.innerHTML = await r.text();
+    sec.querySelectorAll('script').forEach(old => { const n = document.createElement('script'); n.textContent = old.textContent; old.replaceWith(n); });
+    if (curTab === pg.id && PAGES[pg.id] && PAGES[pg.id].refresh) PAGES[pg.id].refresh(true);
+  } catch (e) { sec.innerHTML = '<div class="card err">This page could not load: ' + esc(e.message) + '</div>'; }
+}
+function drawPages() {
+  const app = S.app || {}; if (document.title !== app.title) document.title = app.title || 'Neuron';
+  const pages = S.pages || [], key = pages.map(p => p.id).join(',');
+  if (key === pagesKey) return;                                    // only redrawn when the profile's pages change
+  pagesKey = key;
+  document.querySelectorAll('main > section.pg').forEach(sec => sec.remove());
+  // pages get Local-Brain's left-hand menu (LCARS-coloured buttons), so the three apps look like one family
+  // every PC gets the menu: the profile's own pages, then Cluster (all PCs at once) and Node (this PC)
+  const all = pages.concat([{id: 'cluster', title: 'Cluster'}, {id: 'node', title: 'Node'}]);
+  $('pnav').style.display = 'flex'; $('main').style.gridTemplateColumns = '176px 1fr';
+  $('pnav').innerHTML = all.map(p => `<button data-tab="${esc(p.id)}">${esc(p.title)}</button>`).join('');
+  $('pnav').querySelectorAll('button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  navExtras();                                                    // 2.10: name at the top, look switch at the bottom
+  pages.forEach(loadPage);
+  let want = null; try { want = localStorage.getItem('neuronTab'); } catch (e) {}
+  showTab(all.some(p => p.id === want) ? want : (pages.length ? pages[0].id : 'node'));
+}
+// ---- Cluster tab (1.8): Local-Brain's summary of every PC, refreshed with each heartbeat (read-only)
+// each PC keeps one colour everywhere (Local-Brain and every Neuron): its place in the sorted list of all PC names
+const PC_PAL = ['#ff9900','#99ccff','#cc99cc','#5fcf8c','#ffcc66','#9999ff','#56c4c9','#dd7788','#f2b441','#a4c8a0','#ff9966','#b79bf0'];   // ordered so neighbours look clearly different
+function pcColor(name, all) { const s = [...new Set(all.map(x => String(x || '').toUpperCase()))].sort(); const i = s.indexOf(String(name || '').toUpperCase()); return PC_PAL[(i < 0 ? 0 : i) % PC_PAL.length]; }
+// small graphs: the last ~5 minutes of each PC, kept here from the snapshots Local-Brain sends (no extra network use)
+const CLH = {}; let clLastAt = '';
+function clPush(key, x) {
+  const h = CLH[key] || (CLH[key] = {cpu: [], gpu: [], temp: []}), g = (x.gpus || []).reduce((a, b) => (b.util ?? -1) > (a ? a.util ?? -1 : -2) ? b : a, null);
+  h.cpu.push(x.online === false ? null : x.cpu ?? null); h.gpu.push(g && x.online !== false ? g.util ?? null : null); h.temp.push(x.online !== false ? (g && g.temp != null ? g.temp : x.cpu_temp ?? null) : null);
+  for (const k in h) if (h[k].length > 60) h[k].splice(0, h[k].length - 60);
+}
+function clLine(a, col, w, dash, top) {
+  if (!a.length) return '';
+  top = top || 100;
+  const step = 300 / 59, off = (60 - a.length) * step; let d = '', pen = false;
+  a.forEach((v, i) => { if (v == null) { pen = false; return; } const x = (off + i * step).toFixed(1), y = (36 - Math.max(0, Math.min(top, v)) / top * 34).toFixed(1); d += (pen ? 'L' : 'M') + x + ' ' + y; pen = true; });
+  return d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}"${dash ? ' stroke-dasharray="3 2"' : ''} vector-effect="non-scaling-stroke"/>` : '';
+}
+function clGraph(key) {
+  const h = CLH[key]; if (!h || !h.cpu.concat(h.gpu).some(v => v != null)) return '';
+  const last = a => { for (let i = a.length - 1; i >= 0; i--) if (a[i] != null) return a[i]; return null; };
+  // v2.9.2: the load lines (GPU, CPU) scale to the busiest moment of these 5 minutes (10 / 25 / 50 / 100 %), so light work shows;
+  // the temperature line keeps its own fixed 0-100 °C scale
+  const peak = Math.max(0, ...h.cpu.concat(h.gpu).filter(v => v != null)), top = peak <= 10 ? 10 : peak <= 25 ? 25 : peak <= 50 ? 50 : 100;
+  return `<div class="clg"><svg viewBox="0 0 300 38" preserveAspectRatio="none" role="img" aria-label="Last 5 minutes: GPU load, GPU temperature and CPU load (load scale 0 to ${top}%)">
+    <line x1="0" y1="2" x2="300" y2="2" class="gl"/><line x1="0" y1="19" x2="300" y2="19" class="gl"/><line x1="0" y1="36" x2="300" y2="36" class="gl"/>
+    ${clLine(h.cpu, 'var(--dim)', 1, true, top)}${clLine(h.temp, '#cc6666', 1.2)}${clLine(h.gpu, 'var(--pc, var(--ok))', 1.8, false, top)}</svg>
+    <div class="clk"><span><i style="background:var(--pc, var(--ok))"></i>GPU ${last(h.gpu) ?? '--'}%</span><span><i style="background:#cc6666"></i>${last(h.temp) ?? '--'}°C</span><span><i class="d"></i>CPU ${last(h.cpu) != null ? Math.round(last(h.cpu)) : '--'}%</span><span class="dim" title="Top of the graph for the load lines (it changes with the busiest moment of these 5 minutes)">top ${top}% · 5 min</span></div></div>`;
+}
+function clIngest() {          // runs on every refresh, so the graphs already have history when you open the tab
+  const C = S && S.cluster; if (!C || C.at === clLastAt) return;
+  clLastAt = C.at; clPush('hub:' + (C.hub || {}).name, C.hub || {}); (C.nodes || []).forEach(n => clPush(n.pc, n));
+}
+function clTemp(t) { return t == null ? '' : t >= 80 ? 'hot' : t >= 70 ? 'warm' : ''; }
+function clGpu(g) {
+  const mem = g.mem_total ? ' · ' + (g.mem / 1024).toFixed(1) + '/' + Math.round(g.mem_total / 1024) + ' GB' : g.mem ? ' · ' + (g.mem / 1024).toFixed(1) + ' GB' : '';
+  return `<span class="${clTemp(g.temp)}" title="${esc(g.name)}">${esc(g.name.replace(/ Laptop GPU| GPU/g, ''))} <b>${g.temp ?? '--'}°</b> ${g.util ?? '--'}%${mem}${g.watts != null ? ' · ' + Math.round(g.watts) + ' W ' + amps(g.watts) : ''}</span>`;
+}
+function clCpu(x) {       // v2.6: CPU load plus its temperature when the PC reports one (~ = rough ACPI reading)
+  if (x.cpu == null) return '';
+  const t = x.cpu_temp, ap = x.temp_src === 'approx';
+  return `<span class="${clTemp(t)}" title="${t == null ? 'No CPU temperature: run LibreHardwareMonitor with its web server on' : ap ? 'Rough reading from the board (ACPI); LibreHardwareMonitor gives the real CPU temperature' : 'CPU package, from LibreHardwareMonitor'}">CPU <b>${Math.round(x.cpu)}</b>%${t != null ? ` <b>${ap ? '~' : ''}${Math.round(t)}°</b>` : ''}</span>`;
+}
+function clRam(x) { return x.ram_total ? `<span>RAM <b>${Math.round(x.ram_used)}</b>/${Math.round(x.ram_total)} GB</span>` : ''; }
+// v2.9.3: what each PC is doing right now, with how far along it is (an estimate when the tool reports no progress)
+function clWork(list) {
+  const W = {picture: 'drawing', shape: '3D shape', build: 'building', chat: 'chat', queue: 'queue', tagteam: 'tag team'};
+  return (list || []).map(w => `<div class="qj cw"><span><b>${esc(W[w.what] || w.what)}</b> ${esc(w.name || '')}</span><span class="dim">${esc(w.step || '')}${w.mins != null ? ' · ' + w.mins + ' min' : ''}</span>`
+    + (w.pct != null ? `<span title="${w.est ? 'Estimate: time so far against how long this PC took last time' : 'Progress'}">${w.est ? '~' : ''}${esc(w.pct)}%</span><span class="bar"><i style="width:${esc(w.pct)}%"></i></span>` : '<span></span><span></span>') + '</div>').join('');
+}
+function drawCluster() {
+  const C = S && S.cluster, el = $('clBody');
+  if (!C) { el.innerHTML = `<div class="card"><b>No cluster view yet.</b> <span class="dim">${S && S.hub && S.hub.state === 'linked' ? 'Local-Brain is linked but has not sent one: it needs Local-Brain v29 or newer.' : 'Neuron is not linked to Local-Brain right now (see the Node tab).'}</span></div>`; return; }
+  const h = C.hub || {}, q = C.queue || {};
+  const stale = S.cluster_age != null && S.cluster_age > 20 ? ` <span class="err">(${S.cluster_age} s old: link lost?)</span>` : '';
+  const hub = `<div class="cl pc" style="--pc:${pcColor(h.name, [h.name].concat((C.nodes || []).map(n => n.pc)))}"><h4><span class="dt up"></span>${esc(h.name || 'Local-Brain')}<small>Local-Brain hub · as of ${esc(C.at || '')}${stale}</small></h4>
+    <div class="chips">${clCpu(h)}${clRam(h)}${(h.gpus || []).map(clGpu).join('')}</div>
+    ${clWork(h.work)}
+    <div class="rl">Pictures on other PCs: <b>${esc((C.pictures || {}).done || 0)}</b> done${(C.pictures || {}).failed ? ', ' + esc(C.pictures.failed) + ' sent back' : ''}${(C.pictures || {}).last ? ' · last ' + esc(C.pictures.last) : ''}</div>
+    ${clGraph('hub:' + h.name)}
+    ${C.storage && C.storage.problems && C.storage.problems.length ? `<div class="rl err" title="${esc(C.storage.problems.join('\n'))}">Storage: ${esc(C.storage.problems[0])}${C.storage.problems.length > 1 ? ' (+' + (C.storage.problems.length - 1) + ' more)' : ''}</div>` : ''}</div>`;
+  const qrows = (q.jobs || []).slice(0, 6).map(j => `<div class="qj"><span><b>${esc(j.name)}</b></span><span class="dim">${esc(j.stage)}</span><span title="${esc(j.where || '')}">${esc(j.where || '')}</span><span class="bar" title="${esc(j.pct ?? 0)}% of the whole job"><i style="width:${esc(j.pct ?? 0)}%"></i></span></div>`).join('');
+  const queue = `<div class="cl"><h4><span class="dt ${q.now ? 'busy' : 'up'}"></span>Asset queue<small>${q.now ? esc(q.now.name) + ' · ' + esc(q.now.step) + ' · ' + esc(q.now.mins) + ' min' : 'idle'}${q.left ? ' · ' + esc(q.left) + ' to do' : ''}</small></h4>
+    ${qrows || '<div class="rl">Nothing waiting.</div>'}${(q.jobs || []).length > 6 ? `<div class="rl">+${q.jobs.length - 6} more</div>` : ''}</div>`;
+  const me = (S.name || '').toUpperCase(), allPc = [h.name].concat((C.nodes || []).map(n => n.pc));
+  const nodes = (C.nodes || []).map(n => {
+    const draw = n.drawing ? `drawing <b>${esc(n.drawing.name || '')}</b>${n.drawing.step ? ' (' + esc(n.drawing.step) + ')' : ''}${n.drawing.secs ? ' · ' + Math.round(n.drawing.secs / 60) + ' min' : ''}` : '';
+    const roles = (n.roles || []).map(r => `<b>${esc(r.role)}</b> ${esc(r.state || '')}`).join(' · ');
+    const dot = !n.online ? '' : (n.drawing || n.busy || (n.work || []).length) ? 'busy' : 'up';
+    return `<div class="cl pc${n.online ? '' : ' off'}" style="--pc:${pcColor(n.pc, allPc)}"><h4><span class="dt ${dot}"></span>${esc(n.name)}${n.pc.toUpperCase() === me ? ' <small>(this PC)</small>' : ''}<small>${esc(n.pc)} · Neuron ${esc(n.neuron || '?')}${n.online ? '' : ' · offline since ' + esc(n.last_seen)}${n.upd && n.upd !== 'up to date' ? ' · ' + esc(n.upd) : ''}</small></h4>
+      ${n.online ? `<div class="chips">${clCpu(n)}${clRam(n)}${(n.gpus || []).map(clGpu).join('')}${n.tps_now ? `<span>chat <b>${esc(n.tps_now)}</b> tok/s</span>` : ''}${n.on_battery ? '<span class="warm"><b>on battery</b></span>' : ''}</div>
+      ${(n.work || []).length ? clWork(n.work) : ''}<div class="rl">${draw && !(n.work || []).length ? draw + ' · ' : ''}${roles || 'reports status only'}</div>${clGraph(n.pc)}` : ''}</div>`;
+  }).join('');
+  el.innerHTML = clStatus(C.status) + `<div class="cl-top">${hub}${queue}</div><div class="cl-grid">${nodes || '<p class="dim">No other PCs yet.</p>'}</div>`;
+}
+// 2.13.0: "Who is doing what" - the same view as Local-Brain's Status page (sent by the hub with the cluster summary):
+// every PC's jobs with model, card, %, time so far and about how long is left ("about" / a striped bar = estimate),
+// what it paused for (a Unity build, an encode, a game) and which Claude chat holds it on the Callosum board.
+function clStatus(St) {
+  if (!St || !St.pcs) return '';
+  const mins = m => m == null ? '' : m < 1 ? 'under a minute' : m < 90 ? Math.round(m) + ' min' : (m / 60).toFixed(1) + ' h';
+  const pct = j => j.pct == null ? '' : (j.est ? 'about ' : '') + j.pct + '%';
+  const left = j => j.left_min != null ? 'about ' + mins(j.left_min) + ' left' : j.est && j.usual_min ? 'running late (usually ' + mins(j.usual_min) + ')' : '';
+  const bar = j => `<span class="bar" style="display:block;margin:2px 0" title="${esc(pct(j))}"><i style="width:${j.pct == null ? 100 : Math.max(2, j.pct)}%;${j.pct == null ? 'opacity:.35;' : j.est ? 'opacity:.7;' : ''}"></i></span>`;
+  const me = (S.name || '').toUpperCase();
+  const rows = St.pcs.map(p => {
+    const jobs = p.jobs || [], dot = !p.online ? '' : jobs.length ? 'busy' : 'up';
+    const state = !p.online ? 'offline' : p.paused ? esc(p.paused) : jobs.length ? jobs.length + ' job' + (jobs.length > 1 ? 's' : '') : 'idle';
+    const js = jobs.map(j => `<div class="rl" style="margin:3px 0"><div style="display:flex;justify-content:space-between;gap:6px"><span><b>${esc(j.kind)}</b> ${esc(j.name)}${j.model ? ' <span class="dim">' + esc(j.model) + '</span>' : ''}${j.card != null ? ' <span class="dim">card ' + j.card + '</span>' : ''}</span><b>${esc(pct(j))}</b></div>
+      ${bar(j)}<span class="dim">${[j.step, j.mins != null ? mins(j.mins) + ' so far' : '', left(j)].filter(Boolean).map(esc).join(' · ')}</span></div>`).join('');
+    const holds = (p.board || []).filter(h => !h.panel_job).map(h => `<div class="rl" style="color:var(--heat)">held by <b>${esc(h.chat)}</b>${h.doing ? ': ' + esc(h.doing) : ''}</div>`).join('');
+    // 2.16: every running item is a row above (a chat's script, a scheduled task, a registered job: "started by ..." is its step);
+    // what runs but is not work (wait loops, an open editor, things left running for days) gets one dim line
+    const more = p.more ? `<div class="rl dim">+${esc(p.more)} more</div>` : '';
+    const also = (p.also || []).length ? `<div class="rl dim" style="white-space:normal" title="Running, but not counted as work">also running: ${p.also.map(esc).join(' · ')}</div>` : '';
+    return `<div class="cl pc${p.online ? '' : ' off'}"><h4><span class="dt ${dot}"></span>${esc(p.label || p.name)}${(p.name || '').toUpperCase() === me ? ' <small>(this PC)</small>' : ''}<small>${state}${p.w != null ? ' · ' + Math.round(p.w) + ' W · ' + (p.a != null ? p.a : p.w / 120).toFixed(2) + ' A' : ''}</small></h4>${holds}${js || (p.online ? '<div class="rl dim">Nothing running.</div>' : '')}${more}${also}</div>`;
+  }).join('');
+  const w = Object.entries(St.waiting || {}).filter(([, n]) => n).map(([k, n]) => esc(k) + ' ' + n).join(' · ');
+  return `<div class="cl" style="margin-bottom:10px"><h4><span class="dt ${St.jobs ? 'busy' : 'up'}"></span>Cluster activity<small>${St.working} of ${St.online} PCs working · ${St.jobs} job${St.jobs === 1 ? '' : 's'} · waiting: ${w || 'nothing'} · as of ${esc(St.at || '')}</small></h4></div><div class="cl-grid" style="margin-bottom:12px">${rows}</div>`;
+}
+setInterval(() => { const P = PAGES[curTab]; if (P && P.refresh && !document.hidden) P.refresh(false); }, 5000);
+$('profUse').onclick = act(() => api('/api/profile', {profile: $('profPick').value}), $('profUse'));
+$('hubSet').onclick = act(() => api('/api/hub', {addr: $('hubAddr').value.trim()}), $('hubSet'));
+$('nameSet').onclick = act(() => api('/api/name', {name: $('nodeName').value.trim()}), $('nameSet'));
+$('quit').onclick = act(() => api('/api/quit', {}), $('quit'));
+refresh(); setInterval(refresh, 2000);
+</script>
+<script>
+/* LCARS colour coding (see the style block): give each button a palette colour picked from its label */
+(function(){
+  var P=['#ff9900','#cc99cc','#99ccff','#ffcc66','#cc6666','#9999ff','#56c4c9','#ff9966','#5fcf8c','#dd7788','#ffcc99','#88aaee','#f2b441','#b79bf0','#a4c8a0','#e8a060'];
+  function hs(t){var h=0; for(var i=0;i<t.length;i++)h=(h*31+t.charCodeAt(i))>>>0; return h}
+  /* neighbours never share a colour: each group of buttons walks the palette from a starting point picked by the group */
+  function col(b){
+    if(b.dataset.lc||b.classList.contains('go'))return;
+    var sib=[].filter.call(b.parentNode.children,function(x){return x.tagName==='BUTTON'&&!x.classList.contains('go')});
+    var key=b.parentNode.id||b.parentNode.className||(sib[0]&&sib[0].textContent)||'';
+    var i=sib.indexOf(b); b.dataset.lc=1; b.style.setProperty('--lc',P[(hs(key)+Math.max(i,0))%P.length]);
+  }
+  function all(root){(root.querySelectorAll?root:document).querySelectorAll('button').forEach(col)}
+  all(document);
+  new MutationObserver(function(ms){ms.forEach(function(m){m.addedNodes.forEach(function(n){if(n.nodeType!==1)return; if(n.tagName==='BUTTON')col(n); else all(n)})})}).observe(document.body,{childList:true,subtree:true});
+})();
+</script>
+</body>
+</html>

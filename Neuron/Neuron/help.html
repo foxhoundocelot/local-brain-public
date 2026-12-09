@@ -1,0 +1,87 @@
+<!-- Neuron 2.9: the PC help tab. Only someone at THIS PC can switch it on (this window answers this PC only).
+     While it is on, Local-Brain's AI may use the apps on the list below; a red bar shows on screen and Pause/Break stops it. -->
+<style>
+#pg-help .hrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0}
+#pg-help .hbtn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;color:var(--text);padding:7px 12px;cursor:pointer;font:inherit;font-size:14px}
+#pg-help .hbtn.go{background:#cc6666;border-color:#cc6666;color:#10161d;font-weight:600}
+#pg-help .hbtn.ok{background:#5fcf8c;border-color:#5fcf8c;color:#10161d;font-weight:600}
+#pg-help .hbtn.amb{background:#ff9900;border-color:#ff9900;color:#10161d;font-weight:600}
+#pg-help .hbtn.on{outline:2px solid var(--text)}
+#pg-help .state{font-family:var(--num);font-size:20px} #pg-help .state.on{color:#ef5d52} #pg-help .state.away{color:#ff9900}
+#pg-help .app{display:inline-flex;gap:6px;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:14px;padding:3px 6px 3px 10px;margin:3px 4px 3px 0;font-size:14px}
+#pg-help .app button{background:none;border:0;color:var(--dim);cursor:pointer;font-size:15px;padding:0 4px}
+#pg-help select{width:auto;min-width:220px}
+#pg-help pre{font-size:12px;max-height:260px;overflow:auto;margin:6px 0 0;white-space:pre-wrap}
+</style>
+<h2 style="margin-top:0">PC help</h2>
+<div class="card" style="max-width:860px">
+  <div class="state" id="hpState">Loading…</div>
+  <p class="dim small" id="hpWhy" style="margin:4px 0 0"></p>
+  <div class="hrow" id="hpBtns">
+    <button class="hbtn go" data-m="watch" data-min="15">Help while I watch: 15 min</button>
+    <button class="hbtn go" data-m="watch" data-min="30">30 min</button>
+    <button class="hbtn go" data-m="watch" data-min="60">60 min</button>
+    <button class="hbtn amb" data-m="away">Approved tasks, even when I'm away</button>
+    <button class="hbtn ok" id="hpOff">Switch off</button>
+  </div>
+  <p class="dim small" style="margin:6px 0 0">While it is on, a <b style="color:#ef5d52">red bar</b> at the top of the screen says so. <b>Pause/Break</b> stops it at once.
+    Moving the mouse yourself hands control back (while you watch it switches off; when you are away it pauses for 10 minutes).
+    Anything that looks like sending, deleting, installing, buying or closing asks you here first with a Yes/No box, and is never done when nobody is watching.</p>
+</div>
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">Apps the AI may use on this PC</h3>
+  <div id="hpApps"></div>
+  <div class="hrow"><select id="hpRun"><option value="">Add a program that is open now…</option></select><button class="hbtn" id="hpAdd">Add</button></div>
+  <p class="dim small" style="margin:0">Never allowed, whatever is on this list: web browsers (Local-Brain has its own browser tool), terminals, password managers, wallets, Registry Editor, Task Manager,
+    and Windows sign-in or UAC prompts. It never types into password fields. Its pictures show only the app's own window.</p>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="hpShots" style="width:auto"> Keep a picture before and after every step (logs\help\shots, last 400)</label>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="hpGrants" style="width:auto"> Allow account approvals from the Dell (an account approved there can use PC help here without anyone switching it on; red bar, Pause/Break and the no-risky-steps rule still apply)</label>
+  <p class="note" id="hpGrantNote" style="margin:4px 0 0"></p>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="hpCons" style="width:auto"> Let the AI use terminals in VS Code, Blender and Fusion while I'm away, for
+    <select id="hpConsDays" style="width:auto"><option value="1">1 day</option><option value="7">1 week</option><option value="31">1 month</option></select></label>
+  <p class="note" id="hpConsNote" style="margin:4px 0 0">Off: when nobody is watching, the AI may look at those apps but not type in them (they have a terminal or a script console inside).</p>
+</div>
+<div class="card" style="max-width:860px">
+  <h3 style="margin-top:0">What it did</h3>
+  <pre id="hpLog">Nothing yet.</pre>
+</div>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  let S = {};
+  const call = async (b) => { const r = await fetch('/api/help', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)});
+    const j = await r.json().catch(() => ({})); if (!r.ok || j.error) throw new Error(j.error || ('answered ' + r.status)); return j; };
+  const act = (b, btn) => async () => { if (btn) btn.disabled = true; try { const r = await call(b); toast(r.message || 'Done.'); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; load(); } };
+  function draw() {
+    if (!S.ready) { g('hpState').textContent = 'PC help cannot run on this PC'; g('hpWhy').textContent = S.error || ''; return; }
+    const m = S.mode || 'off';
+    g('hpState').className = 'state ' + (m === 'watch' ? 'on' : m === 'away' ? 'away' : '');
+    g('hpState').textContent = m === 'watch' ? 'ON while you watch' + (S.secs_left != null ? ' — ' + Math.ceil(S.secs_left / 60) + ' min left' : '')
+      : m === 'away' ? 'ON for approved tasks (even when nobody is here)' : 'Off';
+    g('hpWhy').textContent = (S.paused_s ? 'Paused for ' + S.paused_s + ' s (someone used the mouse). ' : '') + (S.busy ? 'Working now: ' + (S.last_op || '') + '. ' : '')
+      + (m === 'off' && S.ended ? 'Last session ended: ' + S.ended + '. ' : '') + (S.linked ? 'Linked to ' + (S.hub || 'Local-Brain') + '.' : 'Not linked to Local-Brain right now.');
+    g('hpBtns').querySelectorAll('button[data-m]').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+    g('hpApps').innerHTML = (S.apps || []).map(a => `<span class="app" title="${esc(a.path || a.exe)}">${esc(a.name)} <span class="dim small">${esc(a.exe)}</span><button data-x="${esc(a.exe)}" title="Remove">✕</button></span>`).join('') || '<span class="dim">No apps: PC help can do nothing until you add one.</span>';
+    g('hpApps').querySelectorAll('button[data-x]').forEach(b => b.onclick = act({action: 'remove_app', exe: b.dataset.x}, b));
+    const keep = g('hpRun').value;
+    g('hpRun').innerHTML = '<option value="">Add a program that is open now…</option>' + (S.running || []).map(r => `<option value="${esc(r.exe)}" data-p="${esc(r.path)}">${esc(r.exe)}</option>`).join('');
+    g('hpRun').value = keep;
+    g('hpShots').checked = !(S.keep_shots === false);
+    g('hpGrants').checked = !(S.grants_ok === false);
+    g('hpCons').checked = !!S.consoles_s;
+    g('hpConsNote').textContent = S.consoles_s ? 'On for ' + Math.ceil(S.consoles_s / 3600) + ' more hours. Everything the AI types in those apps is written to the log below; Pause/Break switches this off.'
+      : 'Off: when nobody is watching, the AI may look at those apps but not type in them (they have a terminal or a script console inside).';
+    g('hpGrantNote').textContent = S.granted_now ? 'An approved account is working on this PC right now.' : S.grant_block_s ? 'Pause/Break was pressed: approvals are blocked here for ' + Math.ceil(S.grant_block_s / 60) + ' more minutes.' : '';
+    g('hpLog').textContent = (S.log || []).join('\n') || 'Nothing yet.';
+  }
+  async function load() { try { const r = await fetch('/api/help'); S = await r.json(); } catch (e) { S = {ready: false, error: e.message}; } draw(); }
+  g('hpBtns').querySelectorAll('button[data-m]').forEach(b => b.onclick = act({action: 'start', mode: b.dataset.m, minutes: +(b.dataset.min || 15)}, b));
+  g('hpOff').onclick = act({action: 'stop'}, g('hpOff'));
+  g('hpAdd').onclick = () => { const o = g('hpRun').selectedOptions[0]; if (!o || !o.value) return toast('Pick a program first.', true); act({action: 'add_app', exe: o.value, path: o.dataset.p})(); };
+  g('hpShots').onchange = () => act({action: 'keep_shots', on: g('hpShots').checked})();
+  g('hpGrants').onchange = () => act({action: 'grants_ok', on: g('hpGrants').checked})();
+  g('hpCons').onchange = () => act({action: 'consoles', on: g('hpCons').checked, days: +g('hpConsDays').value})();
+  let tm = null;
+  window.PAGES.help = {refresh: () => { load(); if (!tm) tm = setInterval(() => { if (document.getElementById('pg-help') && document.getElementById('pg-help').classList.contains('show')) load(); }, 3000); }};
+})();
+</script>

@@ -1,0 +1,30 @@
+{
+ "error_routes": [
+  "/api/cards/png",
+  "/api/cards/spec",
+  "/api/cards/types",
+  "/api/chat_tool",
+  "/api/chats/get",
+  "/api/comfyview",
+  "/api/doc",
+  "/api/f/artifact",
+  "/api/f/artifact/raw",
+  "/api/f/coder",
+  "/api/f/project",
+  "/api/file",
+  "/api/g/browser/frame",
+  "/api/g/browser/shot",
+  "/api/g/pchelp/shot",
+  "/api/g/picreq/img",
+  "/api/made",
+  "/api/night/result",
+  "/api/x/brainstem",
+  "/api/x/code/out",
+  "/api/x/files/download",
+  "/api/x/files/list",
+  "/api/x/files/places",
+  "/api/x/mvpaint/pic",
+  "/api/x/room/file",
+  "/api/x/voxplan/sheet"
+ ]
+}

@@ -1,0 +1,4 @@
+# the public Local-Brain repo: the release files only. The embedded Python is in the release zip, not in git.
+*.zip
+__pycache__/
+*.pyc

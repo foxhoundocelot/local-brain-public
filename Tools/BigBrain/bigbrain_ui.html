@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thoth</title>
+<style>
+:root{--bg:#0e0e0f;--side:#151517;--line:#26262a;--text:#e6e6e6;--dim:#9a9aa2;--hi:#1f1f23;--acc:#c9a86a;--ok:#6fbf73;--busy:#d9824a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}
+#app{display:flex;height:100%}
+aside{width:300px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+aside header{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+aside header b{font-size:15px;flex:1}
+#status{font-size:12px;color:var(--dim);padding:8px 14px;border-bottom:1px solid var(--line);display:grid;gap:3px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:6px;vertical-align:1px}
+#filter{margin:10px 14px 4px;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+#lists{overflow:auto;flex:1;padding-bottom:20px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:10px 14px;font-weight:600;font-size:13px;list-style:none;display:flex;justify-content:space-between}
+summary::-webkit-details-marker{display:none}
+summary span{color:var(--dim);font-weight:400}
+.item{padding:7px 14px 7px 22px;cursor:pointer;border-left:2px solid transparent}
+.item:hover{background:var(--hi);border-left-color:var(--acc)}
+.item .n{font-size:13px}.item .a{font-size:12px;color:var(--dim);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .h{font-size:11px;color:var(--busy)}
+main{flex:1;position:relative;min-width:0}
+iframe{border:0;width:100%;height:100%;display:block;background:var(--bg)}
+button{font:inherit;color:var(--text);background:var(--hi);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
+button:hover{border-color:var(--acc)}
+#open{position:absolute;top:10px;left:10px;z-index:5;display:none}
+#viewer{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#viewer .box{background:var(--side);border:1px solid var(--line);border-radius:12px;width:min(820px,100%);max-height:100%;display:flex;flex-direction:column}
+#viewer .top{display:flex;gap:8px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+#viewer .top b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#viewer pre{margin:0;padding:14px;overflow:auto;white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;color:#d4d4d4}
+body.closed aside{display:none}body.closed #open{display:block}
+@media (max-width:760px){aside{position:fixed;inset:0 auto 0 0;width:86%;max-width:340px;z-index:10;box-shadow:0 0 40px #000}
+ body:not(.closed) main::after{content:"";position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9}}
+</style></head>
+<body>
+<div id="app">
+<aside>
+  <header><b>Thoth</b><button id="refresh" title="Reload the lists">&#8635;</button><button id="hide" title="Hide the sidebar">&#10094;</button></header>
+  <div id="status">loading...</div>
+  <input id="filter" placeholder="Filter skills, notes, hand-offs">
+  <div id="lists"></div>
+</aside>
+<main><button id="open" title="Show the sidebar">&#9776;</button><iframe id="chat" src="/index.html" title="Chat"></iframe></main>
+</div>
+<div id="viewer"><div class="box"><div class="top"><b id="vt"></b><button id="vuse">Use in chat</button><button id="vclose">Close</button></div><pre id="vb"></pre></div></div>
+<script>
+if (window.top !== window) location.replace('/index.html');
+const $ = s => document.querySelector(s), esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const narrow = () => matchMedia('(max-width:760px)').matches;
+if (narrow()) document.body.classList.add('closed');
+$('#hide').onclick = () => document.body.classList.add('closed');
+$('#open').onclick = () => document.body.classList.remove('closed');
+document.addEventListener('click', e => { if (narrow() && !document.body.classList.contains('closed') && e.target.closest('main') && e.target.id !== 'open') document.body.classList.add('closed'); });
+let DATA = null, CUR = null, OPEN = JSON.parse(localStorage.bbOpen || '{"skills":true,"board":true}');
+
+function putInChat(text) {
+  const f = $('#chat'), d = f.contentDocument, ta = d && d.querySelector('textarea');
+  if (!ta) { alert('Open a chat on the right first.'); return; }
+  const set = Object.getOwnPropertyDescriptor(f.contentWindow.HTMLTextAreaElement.prototype, 'value').set;
+  set.call(ta, (ta.value ? ta.value + '\n' : '') + text);
+  ta.dispatchEvent(new Event('input', {bubbles: true}));
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  if (narrow()) document.body.classList.add('closed');
+}
+function useText(kind, name) {
+  if (kind === 'skill') return 'Read the ' + name + ' skill (read_skill) and follow it for this: ';
+  if (kind === 'memory') return 'Read the memory note ' + name + ' (read_memory) and use it for this: ';
+  if (kind === 'handoff') return 'Read the hand-off C:\\LocalAI\\Handoff\\' + name + ' and continue from its next_steps.';
+  return name;
+}
+async function view(kind, name, title) {
+  CUR = {kind, name}; $('#vt').textContent = title || name; $('#vb').textContent = 'loading...'; $('#viewer').style.display = 'flex';
+  const r = await fetch('/lb/api/read?kind=' + kind + '&name=' + encodeURIComponent(name)).then(r => r.json()).catch(e => ({error: String(e)}));
+  $('#vb').textContent = r.text || ('Could not read it: ' + r.error);
+}
+$('#vclose').onclick = () => $('#viewer').style.display = 'none';
+$('#viewer').onclick = e => { if (e.target.id === 'viewer') $('#viewer').style.display = 'none'; };
+$('#vuse').onclick = () => { $('#viewer').style.display = 'none'; putInChat(useText(CUR.kind, CUR.name)); };
+
+function section(key, title, rows, render) {
+  if (!rows.length) return '';
+  return '<details data-k="' + key + '"' + (OPEN[key] ? ' open' : '') + '><summary>' + title + '<span>' + rows.length + '</span></summary>' + rows.map(render).join('') + '</details>';
+}
+function draw() {
+  if (!DATA) return;
+  const q = $('#filter').value.trim().toLowerCase(), m = x => !q || JSON.stringify(x).toLowerCase().includes(q);
+  const it = (kind, name, about, extra) => '<div class="item" data-kind="' + kind + '" data-name="' + esc(name) + '"><div class="n">' + esc(name) + '</div>' + (extra || '') + (about ? '<div class="a">' + esc(about) + '</div>' : '') + '</div>';
+  $('#lists').innerHTML =
+    section('board', 'Callosum board', DATA.board.filter(m), b => b.live
+      ? '<div class="item" data-kind="none"><div class="n"><span class="dot" style="background:var(--busy)"></span>' + esc(b.chat) + (b.until ? ' <span style="color:var(--dim)">until ' + esc(b.until) + '</span>' : '') + '</div>' + (b.holds.length ? '<div class="h">' + esc(b.holds.join(', ')) + '</div>' : '') + '<div class="a">' + esc(b.doing) + '</div></div>'
+      : '<div class="item" data-kind="none" title="' + esc(b.doing) + '"><div class="n" style="color:var(--dim)"><span class="dot" style="background:#555"></span>' + esc(b.chat) + ' &middot; free</div></div>') +
+    section('made', 'Made', (DATA.made || []).filter(m), x => '<div class="item" data-kind="' + (x.link ? 'made' : 'none') + '" data-name="' + esc(x.link) + '">' +
+      (x.kind === 'picture' && x.link ? '<img src="' + esc(x.link) + '" style="width:100%;border-radius:6px;margin-bottom:4px" loading="lazy">' : '') +
+      '<div class="n">' + esc(x.kind) + ' <span style="color:var(--dim)">' + esc(x.status === 'done' ? (x.node + ' ' + x.when) : x.status + (x.node ? ' on ' + x.node : '')) + '</span></div>' +
+      '<div class="a">' + esc(x.prompt) + '</div></div>') +
+    section('quick', 'Quick prompts', DATA.quick.filter(m), p => '<div class="item" data-kind="quick" data-name="' + esc(p) + '"><div class="a" style="-webkit-line-clamp:3">' + esc(p) + '</div></div>') +
+    section('skills', 'Skills', DATA.skills.filter(m), s => it('skill', s.name, s.about)) +
+    section('agents', 'Agent roles', DATA.agents.filter(m), s => it('skill', s.name, s.about)) +
+    section('memory', 'Memory notes', DATA.memory.filter(m), s => it('memory', s.name, s.about)) +
+    section('handoffs', 'Hand-offs', DATA.handoffs.filter(m), h => it('handoff', h.name, '', '<div class="a">' + esc(h.when) + '</div>'));
+  document.querySelectorAll('details').forEach(d => d.ontoggle = () => { OPEN[d.dataset.k] = d.open; localStorage.bbOpen = JSON.stringify(OPEN); });
+}
+$('#lists').onclick = e => {
+  const el = e.target.closest('.item'); if (!el) return;
+  const {kind, name} = el.dataset;
+  if (kind === 'quick') return putInChat(name);
+  if (kind === 'made') return window.open(name, '_blank');
+  if (kind !== 'none') view(kind, name);
+};
+$('#filter').oninput = draw;
+async function load() {
+  $('#status').textContent = 'loading...';
+  try {
+    DATA = await fetch('/lb/api/side').then(r => r.json());
+    if (DATA.error) throw new Error(DATA.error);
+    const busy = DATA.board.filter(b => b.live).length;
+    $('#status').innerHTML =
+      bbLine(DATA.bb) +
+      '<div><span class="dot" style="background:var(--ok)"></span>Web search on</div>' +
+      '<div><span class="dot" style="background:' + (DATA.claude.live ? 'var(--ok)' : 'var(--dim)') + '"></span>Ask Claude: ' + (DATA.claude.live ? DATA.claude.per_day + ' a day' : 'after the next Local-Brain restart') + '</div>' +
+      '<div><span class="dot" style="background:' + (busy ? 'var(--busy)' : 'var(--ok)') + '"></span>' + (busy ? busy + ' chat' + (busy > 1 ? 's' : '') + ' holding cluster parts' : 'Cluster free') + ' <span style="opacity:.7">(' + DATA.at + ')</span></div>';
+    draw();
+  } catch (e) { $('#status').textContent = 'Could not load the lists: ' + e.message; }
+}
+function bbLine(b) {
+  b = b || {};
+  const big = b.llama === 'running', col = big ? 'var(--acc)' : b.brain === 'small' ? 'var(--ok)' : 'var(--dim)';
+  let txt = big ? 'Thoth: gpt-oss-120b on the P40' + (b.idle_left != null ? ' <span style="opacity:.7">(back to Minerva after ' + b.idle_left + ' min idle)</span>' : '')
+    : b.brain === 'small' ? 'Minerva: ' + esc(b.small_name || 'chat AI') + ' on the M40' : 'No brain answering';
+  if (!big && b.llama === 'loading') txt += '<br><span style="color:var(--busy)">Switching to Thoth... (1-3 min)</span>';
+  else if (!big && b.away === 'away') txt += '<br><span style="color:var(--busy)">Thoth lent the P40 out: ' + esc(b.why) + '</span>';
+  else if (!big && b.away === 'coming back') txt += '<br><span style="color:var(--busy)">Thoth coming back</span>';
+  const btn = big ? '<button class="bbb" data-a="stop" title="Unload the 120B: back to Minerva, the P40 goes back to the asset queue">Minerva</button>'
+    : b.llama === 'loading' || b.away === 'coming back' ? '' : '<button class="bbb" data-a="start" title="Load gpt-oss-120b on the P40 (1-3 min)">' + (b.away === 'away' ? 'Thoth now' : 'Thoth') + '</button>';
+  return '<div style="display:flex;align-items:center;gap:6px"><span><span class="dot" style="background:' + col + '"></span>' + txt + '</span>' +
+         (btn ? '<span style="flex:1"></span>' + btn.replace('<button', '<button style="padding:2px 8px;font-size:12px;flex:none"') : '') + '</div>';
+}
+$('#status').onclick = async e => {
+  const bt = e.target.closest('.bbb'); if (!bt) return;
+  if (bt.dataset.a === 'stop' && !confirm('Back to Minerva? The 120B unloads and the P40 goes back to the asset queue.')) return;
+  bt.disabled = true;
+  const r = await fetch('/lb/api/' + bt.dataset.a, {method: 'POST'}).then(r => r.json()).catch(e => ({error: String(e)}));
+  bt.textContent = r.error || 'OK'; setTimeout(load, 3000); setTimeout(() => $('#chat').src = '/index.html', 4000);
+};
+$('#refresh').onclick = load;
+if (OPEN.made === undefined) OPEN.made = true;
+load(); setInterval(load, 30000);
+</script>
+</body></html>

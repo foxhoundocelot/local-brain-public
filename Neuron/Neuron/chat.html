@@ -1,0 +1,190 @@
+<!-- Neuron 2.4: the Chat tab. Chat with Local-Brain's AI from this PC, in your own workspace (account).
+     Everything goes through Neuron to Local-Brain's node door; your chats and memory are kept by Local-Brain and copied to
+     the Z440 (Cluster\Brain). Guest keeps nothing. -->
+<style>
+#pg-chat .cwrap{display:grid;grid-template-columns:250px 1fr;gap:14px;align-items:start}
+#pg-chat .ctop{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:10px}
+#pg-chat .ctop label{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}
+#pg-chat select,#pg-chat input[type=search],#pg-chat textarea{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit}
+#pg-chat select{min-width:220px}
+#pg-chat .tg{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--dim);margin:0}
+#pg-chat .clist{max-height:62vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+#pg-chat .clist button{background:var(--panel);border:1px solid var(--line);border-radius:5px;color:var(--text);text-align:left;padding:6px 8px;cursor:pointer;font:inherit;font-size:14px}
+#pg-chat .clist button.on{border-color:var(--dim);background:var(--panel2)}
+#pg-chat .clist small{display:block;color:var(--dim);font-size:12px}
+#pg-chat .log{background:#0f161e;border:1px solid var(--line);border-radius:6px;padding:12px;height:56vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+#pg-chat .m{max-width:88%;padding:8px 11px;border-radius:7px;white-space:pre-wrap;word-wrap:break-word;line-height:1.45}
+#pg-chat .m.u{align-self:flex-end;background:#2b3d52}
+#pg-chat .m.a{align-self:flex-start;background:var(--panel)}
+#pg-chat .m .st{display:block;font-size:12px;color:var(--dim);margin-bottom:4px}
+#pg-chat .send{display:flex;gap:8px;margin-top:8px}
+#pg-chat textarea{flex:1;min-height:60px;resize:vertical}
+#pg-chat .cbtn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;color:var(--text);padding:6px 12px;cursor:pointer;font:inherit;font-size:14px}
+#pg-chat .cbtn.go{background:#cc99cc;border-color:#cc99cc;color:#10161d;font-weight:600}
+#pg-chat .cbtn:disabled{opacity:.5;cursor:default}
+#pg-chat .wnote{font-size:13px;color:var(--dim);margin:0 0 8px}
+@media (max-width:900px){#pg-chat .cwrap{grid-template-columns:1fr}}
+</style>
+<!-- 2.10 (H2): Local-Brain's own Chat page, all of its features, shown here when the hub has the H2 update. The simple chat
+     below stays as the fallback (hub not linked, older hub, or this PC's Chat tab door could not open its port). -->
+<style>
+#pg-chat #cwFull{display:none}
+#pg-chat.full #cwFull{display:block} #pg-chat.full #cwBasic{display:none}
+#cwFrame{display:block;width:100%;border:0;border-radius:16px;background:#000;min-height:480px}
+#cwFullNote{font-size:12.5px;color:var(--dim);margin:6px 2px 0}
+main:has(#pg-chat.full.show){overflow:hidden;padding-bottom:10px}
+</style>
+<div id="cwFull"><iframe id="cwFrame" title="Chat with Local-Brain" referrerpolicy="no-referrer"></iframe>
+  <p id="cwFullNote">This is Local-Brain's own Chat page. Your workspace comes from the Users tab. <a href="#" id="cwUseBasic">Use the simple chat</a></p></div>
+<div id="cwBasic">
+<p class="wnote" id="cwWhyBasic" hidden></p>
+<h2 style="margin-top:0">Chat</h2>
+<div class="ctop">
+  <div><label for="cwKind">Who answers</label><select id="cwKind"></select></div>
+  <label class="tg"><input type="checkbox" id="cwMem" checked> Remember me</label>
+  <label class="tg"><input type="checkbox" id="cwPast" checked> Search my past chats</label>
+  <label class="tg"><input type="checkbox" id="cwWeb"> Web search when asked</label>
+</div>
+<p class="wnote" id="cwNote">Connecting to Local-Brain…</p>
+<div class="cwrap">
+  <div>
+    <button class="cbtn" id="cwNew" style="width:100%;margin-bottom:6px">New chat</button>
+    <input type="search" id="cwFind" placeholder="Search my chats" style="width:100%;margin-bottom:6px" aria-label="Search my chats">
+    <div class="clist" id="cwList" aria-label="My chats"></div>
+  </div>
+  <div>
+    <div class="log" id="cwLog" aria-live="polite"><p class="dim" id="cwIdle">Ask anything. The AI knows the cluster, and in your own workspace it remembers what you tell it ("remember that ...").</p></div>
+    <div class="send">
+      <textarea id="cwIn" placeholder="Type a message. Enter sends, Shift+Enter for a new line. /btw asks a side question (not saved)." aria-label="Message"></textarea>
+      <div style="display:flex;flex-direction:column;gap:6px"><button class="cbtn go" id="cwGo">Send</button><button class="cbtn" id="cwRen" disabled>Rename</button><button class="cbtn" id="cwDel" disabled>Delete</button></div>
+    </div>
+  </div>
+</div>
+</div>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  // shared by the Chat and Users tabs (whichever loads first makes it)
+  const N = window.NWS = window.NWS || (function () {
+    const o = {user: 'guest', pin: '', users: [], kinds: [], mode: '', subs: []};
+    try { o.user = localStorage.getItem('neuron-ws') || 'guest'; o.pin = sessionStorage.getItem('neuron-ws-pin') || ''; } catch (e) {}
+    o.ws = async (body) => {
+      const r = await fetch('/api/hubws', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({user: o.user, pin: o.pin}, body))});
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('Answered ' + r.status)); return j;
+    };
+    o.me = () => o.users.find(u => u.id === o.user) || {};
+    o.load = async () => {
+      const r = await o.ws({action: 'users'}); o.users = r.users || []; o.kinds = r.kinds || []; o.mode = r.mode || ''; o.brain = r.brain || '';
+      if (!o.users.some(u => u.id === o.user)) o.set('guest', '', true);
+      if (o.me().pin && !o.pin) o.set('guest', '', true);
+      o.loaded = true; o.subs.forEach(f => f('users')); return r;
+    };
+    o.set = (id, pin, quiet) => { o.user = id; o.pin = pin || ''; try { localStorage.setItem('neuron-ws', id); sessionStorage.setItem('neuron-ws-pin', o.pin); } catch (e) {} if (!quiet) o.subs.forEach(f => f('switch')); };
+    return o;
+  })();
+  const C = {chat: [], id: null, busy: false, rows: [], loaded: false};
+  const ws = N.ws, me = N.me;
+  function note() {
+    const u = me();
+    g('cwNote').innerHTML = `Chatting as <b>${esc(u.name || 'Guest')}</b>${u.guest ? ' (nothing is saved or remembered)' : ''}. Change it on the <a href="#" id="cwGoUsers">Users</a> tab.` + (N.mode ? ' Local-Brain is in ' + esc(N.mode) + ' mode.' : '');
+    g('cwGoUsers').onclick = e => { e.preventDefault(); showTab('users'); };
+    const gst = !!u.guest; g('cwMem').disabled = gst; g('cwPast').disabled = gst; g('cwFind').disabled = gst;
+  }
+  function kinds() {
+    const k = g('cwKind').value;
+    g('cwKind').innerHTML = N.kinds.map(x => `<option value="${esc(x.id)}">${esc(x.name)} — good at ${esc(x.good)}</option>`).join('');
+    if (k) g('cwKind').value = k;
+  }
+  async function loadChats() {
+    if (me().guest) { g('cwList').innerHTML = '<p class="dim small">Guest chats are not kept.</p>'; return; }
+    let r; try { r = await ws({action: 'chats', q: g('cwFind').value}); } catch (e) { g('cwList').innerHTML = '<p class="dim small">' + esc(e.message) + '</p>'; return; }
+    C.rows = r.chats || [];
+    g('cwList').innerHTML = C.rows.length ? C.rows.map(c => `<button data-id="${esc(c.id)}" class="${c.id === C.id ? 'on' : ''}">${esc(c.title)}<small>${esc(String(c.updated).slice(0, 16))} · ${esc(c.count)} messages</small></button>`).join('')
+                                          : '<p class="dim small">Your saved chats show here.</p>';
+    g('cwList').querySelectorAll('button').forEach(b => b.onclick = () => openChat(b.dataset.id));
+  }
+  N.subs.push(ev => { kinds(); note(); if (ev === 'switch') newChat(); else loadChats(); });
+  function add(role, text) {
+    const idle = g('cwIdle'); if (idle) idle.remove();
+    const d = document.createElement('div'); d.className = 'm ' + (role === 'user' ? 'u' : 'a'); d.textContent = text; g('cwLog').appendChild(d); g('cwLog').scrollTop = g('cwLog').scrollHeight; return d;
+  }
+  function newChat() { C.chat = []; C.id = null; g('cwLog').innerHTML = ''; g('cwRen').disabled = g('cwDel').disabled = true; loadChats(); }
+  async function openChat(id) {
+    if (C.busy) return; let c; try { c = await ws({action: 'get', id}); } catch (e) { toast(e.message, true); return; }
+    C.chat = (c.messages || []).map(m => ({role: m.role, content: m.content})); C.id = c.id; g('cwLog').innerHTML = '';
+    C.chat.forEach(m => add(m.role, m.content)); g('cwRen').disabled = g('cwDel').disabled = false; loadChats();
+  }
+  async function btw(q) {             // 2.10: /btw = a side question, not added to this chat and not saved
+    g('cwIn').value = ''; const u = add('user', 'by the way: ' + q); u.style.opacity = '.75';
+    const box = add('ai', 'Thinking…'); box.style.border = '1px dashed #99ccff';
+    try {
+      const r = await fetch('/api/hubchat', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({user: N.user, pin: N.pin, kind: g('cwKind').value, messages: C.chat.slice(-8).concat([{role: 'user', content: q + '\n\n(A quick side question: answer briefly.)'}]), chat_id: null, memory: g('cwMem').checked, past: false, web: false})});
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Answered ' + r.status)); }
+      const rd = r.body.getReader(), dec = new TextDecoder(); let raw = '';
+      for (;;) { const {value, done} = await rd.read(); if (done) break; raw += dec.decode(value, {stream: true});
+        let t = raw.replace(/\x1e([^\x1e\x1f]*)\x1f/g, ''); const cut = t.lastIndexOf('\x1e'); if (cut >= 0) t = t.slice(0, cut); box.textContent = '(not saved) ' + (t.trim() || 'Thinking…'); }
+    } catch (e) { box.textContent = 'Could not ask: ' + e.message; }
+  }
+  async function send() {
+    const text = g('cwIn').value.trim();
+    if (/^\/btw(\s|$)/i.test(text)) { const q = text.replace(/^\/btw\s*/i, '').trim(); if (q) btw(q); return; }
+    if (!text || C.busy) return;
+    C.busy = true; g('cwGo').disabled = true; g('cwIn').value = '';
+    C.chat.push({role: 'user', content: text}); add('user', text);
+    const box = add('ai', ''), st = document.createElement('span'), body = document.createElement('span'); st.className = 'st'; st.textContent = 'Starting…'; box.textContent = ''; box.append(st, body);
+    let raw = '', t0 = Date.now();
+    try {
+      const r = await fetch('/api/hubchat', {method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({user: N.user, pin: N.pin, kind: g('cwKind').value, messages: C.chat, chat_id: C.id, memory: g('cwMem').checked, past: g('cwPast').checked, web: g('cwWeb').checked})});
+      if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || ('Answered ' + r.status)); }
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      for (;;) {
+        const {value, done} = await rd.read(); if (done) break;
+        raw += dec.decode(value, {stream: true});
+        let last = ''; const txt = raw.replace(/\x1e([^\x1e\x1f]*)\x1f/g, (a, s) => { if (!s.startsWith('ctx:') && !s.startsWith('doc:')) last = s; return ''; });
+        const cut = txt.lastIndexOf('\x1e'); body.textContent = cut >= 0 ? txt.slice(0, cut) : txt;
+        st.textContent = body.textContent.trim() ? 'Writing… ' + ((Date.now() - t0) / 1000).toFixed(0) + ' s' : (last || 'Thinking') + '…';
+        g('cwLog').scrollTop = g('cwLog').scrollHeight;
+      }
+      const ans = body.textContent.trim(); st.textContent = 'Answered in ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s';
+      if (ans) {
+        C.chat.push({role: 'assistant', content: ans});
+        if (!me().guest) { try { const sv = await ws({action: 'save', id: C.id, messages: C.chat, kind: g('cwKind').value}); if (sv.id) { C.id = sv.id; g('cwRen').disabled = g('cwDel').disabled = false; } loadChats(); } catch (e) { toast('Not saved: ' + e.message, true); } }
+      }
+    } catch (e) { st.textContent = 'Failed'; body.textContent = e.message; C.chat.pop(); }
+    finally { C.busy = false; g('cwGo').disabled = false; g('cwIn').focus(); }
+  }
+  g('cwGo').onclick = send;
+  g('cwIn').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
+  g('cwNew').onclick = () => { if (!C.busy) newChat(); };
+  let ft; g('cwFind').oninput = () => { clearTimeout(ft); ft = setTimeout(loadChats, 300); };
+  g('cwRen').onclick = async () => { const c = C.rows.find(x => x.id === C.id); const t = prompt('New name for this chat', c ? c.title : ''); if (!t) return; try { await ws({action: 'rename', id: C.id, title: t}); loadChats(); } catch (e) { toast(e.message, true); } };
+  g('cwDel').onclick = async () => { if (!confirm('Delete this chat?')) return; try { await ws({action: 'delete', id: C.id}); newChat(); } catch (e) { toast(e.message, true); } };
+  // ---- 2.10: the full chat (Local-Brain's own page) in a frame, fed this window's workspace
+  const F = {port: 0, on: false, basic: false, sent: ''};
+  try { F.basic = localStorage.getItem('neuron-chat-basic') === '1'; } catch (e) {}
+  const fr = g('cwFrame'), sec = g('pg-chat') || fr.closest('section');
+  function wsToFrame(force) {
+    if (!F.on || !fr.contentWindow) return; const k = N.user + '|' + N.pin; if (!force && k === F.sent) return; F.sent = k;
+    fr.contentWindow.postMessage({lbWs: {user: N.user, pin: N.pin}}, 'http://127.0.0.1:' + F.port);
+  }
+  function fit() { if (!F.on) return; const m = fr.closest('main') || document.body, n = g('cwFullNote'); const h = m.getBoundingClientRect().bottom - fr.getBoundingClientRect().top - (n ? n.offsetHeight + 8 : 0) - 12; fr.style.height = Math.max(320, Math.floor(h)) + 'px'; }
+  addEventListener('resize', fit);
+  addEventListener('message', e => { if (F.on && e.source === fr.contentWindow && e.data && e.data.lbReady) wsToFrame(true); });
+  N.subs.push(() => wsToFrame(false));
+  async function full() {
+    if (F.basic) { sec.classList.remove('full'); return; }
+    let st; try { st = await fetch('/api/fullchat').then(r => r.json()); } catch (e) { st = {ok: false, why: e.message}; }
+    if (st.ok) {
+      if (!F.on) { F.on = true; F.port = st.port; fr.onload = () => { F.sent = ''; wsToFrame(true); fit(); }; fr.src = 'http://127.0.0.1:' + st.port + '/?embed=chat&node=1'; }
+      sec.classList.add('full'); setTimeout(fit, 50);
+    } else if (!F.on) { sec.classList.remove('full'); const w = g('cwWhyBasic'); w.hidden = false; w.textContent = 'Simple chat: ' + (st.why || 'the full chat is not available') + '.'; }
+  }
+  g('cwUseBasic').onclick = e => { e.preventDefault(); F.basic = true; try { localStorage.setItem('neuron-chat-basic', '1'); } catch (x) {} sec.classList.remove('full');
+    const w = g('cwWhyBasic'); w.hidden = false; w.innerHTML = 'Simple chat (you picked it). <a href="#" id="cwUseFull">Show Local-Brain\'s full Chat page</a>';
+    g('cwUseFull').onclick = ev => { ev.preventDefault(); F.basic = false; try { localStorage.removeItem('neuron-chat-basic'); } catch (x) {} w.hidden = true; full(); }; };
+  full();
+  window.PAGES.chat = {refresh: async () => { full();  if (!N.loaded) { try { await N.load(); } catch (e) { g('cwNote').textContent = 'Local-Brain is not answering: ' + e.message; } } else { note(); kinds(); } }};
+})();
+</script>

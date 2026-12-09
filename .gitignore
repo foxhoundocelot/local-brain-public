@@ -1,0 +1,105 @@
+# Local-Brain repo: only the code and docs. Everything else in C:\LocalAI is ignored.
+/*
+!/.gitignore
+!/Panel/
+!/Neuron/
+!/Tools/
+!/Agents/
+!/README.md
+!/Android/
+!/Brainstem/
+/Brainstem/python/
+!/CLAUDE.md
+!/AGENTS.md
+!/.claude/
+/.claude/*
+!/.claude/skills/
+# repo split (Nov 27, audit A94): the installer, the plugin guide + example and the 3 shipped workflows, so this private
+# backup can rebuild a release on a new PC (Tools\Cut-Release.ps1). Nothing else in Plugins\ or Queue\.
+!/Local-Brain-Setup/
+!/Plugins/
+/Plugins/*
+!/Plugins/README.md
+!/Plugins/_example-plugin/
+!/Queue/
+/Queue/*
+!/Queue/wf_picture.json
+!/Queue/wf_picture_fast.json
+!/Queue/wf_shape.json
+
+# secrets and per-PC state: NEVER in the repo
+/Keys/
+*.p12
+*.jks
+*.keystore
+keypass.txt
+Panel/panel-config.json
+Panel/remote.json
+Panel/nodes.json
+Panel/backup-target.txt
+Panel/backup-status.json
+Panel/usage*.json
+Panel/tokens-log.json
+Panel/selftest.json
+Panel/scorecards.json
+Panel/dispatch-test.json
+Panel/power-sweep.json
+Panel/admin-helpers.json
+Panel/output/
+Panel/_next/
+Panel/Old/
+**/neuron.ini
+**/logs/
+**/*Log.txt
+**/*-Log.txt
+**/__pycache__/
+**/Old/
+
+# big or downloaded things
+Android/*.apk
+Android/src/lib/
+Android/src/out/
+Android/src/*.apk
+Neuron/Neuron/python/
+Neuron/**/*.zip
+Tools/Ghidra/
+Tools/LibreHardwareMonitor/
+Tools/7zip/
+Tools/*.png
+Agents/Tasks/
+*.gguf
+*.safetensors
+*.zim
+
+# added 2026-11-22 (pipeline audit baseline): big downloaded binaries + per-PC private state
+Tools/whisper/
+Tools/ffmpeg/
+Tools/aria2/
+Panel/phone.json
+Panel/transcripts.json
+Panel/nav-use.json
+Panel/lan-sessions.json
+# audit A94 (Nov 23): private per-PC files. site.json, inventory.json, harness.json, make-jobs.json and model-watch.json are
+# still tracked from before - untrack them by hand (git rm --cached) when nothing else is merging.
+Panel/site.json
+Panel/site.json.before-*
+Panel/inventory.json
+Panel/harness.json
+Panel/make-jobs.json
+Panel/model-watch.json
+Panel/users.json
+Brain/users.json
+Panel/tokens-log.json
+
+# Nov 27 (A94): Owner's own site.json maker - bio, PC names, share paths
+Tools/Make-Site-Json.py
+
+# Nov 27 (repo split): download logs and status files
+Panel/downloads/
+
+# Dec 1 2026: the KC game's Unity tools (Tools/Unity) are their own git repo now (Move-KC-Out-Of-Repo.bat).
+# The folder stays where it is: the game scripts, h3d_pbr (prop_fix.txt) and unity-delivery (LocalAIInbox.cs) use that path.
+/Tools/Unity/
+# Dec 6: the hub calendar (work shifts, sleep plan, schedule photos) is personal
+Panel/schedule/
+Panel/voice-cache/

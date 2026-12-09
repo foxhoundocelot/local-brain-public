@@ -1,0 +1,27 @@
+{
+ "id": "game-playtest",
+ "name": "Game playtest",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Board Room playtest doorway (PULL / LIST shots, video frames, notes), the Eyes seat, the Bug Fix preset, the Unity test loop and build stop.",
+ "api": 2,
+ "app": "hub",
+ "default_on": "legacy",
+ "parts": [
+  "89l_unityloop.py",
+  "90q_unitystop.py",
+  "90w_room_pull.py"
+ ],
+ "needs": {
+  "vram_gb": 0,
+  "engines": [],
+  "files": [],
+  "helpers": []
+ },
+ "permissions": [
+  "reads playtest shots, videos and notes folders",
+  "runs Unity test builds on a helper PC",
+  "uses a vision model on a helper PC (Eyes)"
+ ],
+ "style": "studio"
+}

@@ -1,0 +1,44 @@
+{
+ "id": "doc-digest",
+ "name": "Folder digest to notes",
+ "version": 1,
+ "about": "Reads the text files in a folder, has the local AI write a short digest, asks you, then saves it in Library > Project-Notes (so search and the Board Rooms find it).",
+ "inputs": {
+  "folder": {
+   "type": "folder",
+   "required": true,
+   "label": "Folder with .md / .txt files"
+  },
+  "topic": {
+   "type": "text",
+   "default": "",
+   "label": "What to look for (optional)"
+  }
+ },
+ "steps": [
+  {
+   "id": "read",
+   "kind": "read_files",
+   "path": "{{inputs.folder}}",
+   "max_chars": 30000
+  },
+  {
+   "id": "sum",
+   "kind": "llm",
+   "system": "You write short, plain digests. No filler.",
+   "prompt": "Write a digest of these files: the main points, decisions and open questions, as short bullet lists. Focus: {{inputs.topic}}\n\n{{read.out}}"
+  },
+  {
+   "id": "ok",
+   "kind": "approve",
+   "text": "Save this digest in Library > Project-Notes?"
+  },
+  {
+   "id": "save",
+   "kind": "save_md",
+   "folder": "notes",
+   "name": "digest-{{date}}",
+   "text": "# Digest ({{date}})\n\nFrom: {{inputs.folder}}\n\n{{sum.out}}\n"
+  }
+ ]
+}

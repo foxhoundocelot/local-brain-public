@@ -1,0 +1,93 @@
+{
+ "title": "Cortex - HP Z440 storage keeper (12 bays on two H240 cards) + Tesla M40 12 GB chat (llama.cpp, Qwen3 14B)",
+ "match_hostname": "storage-pc",
+ "app": {
+  "name": "CORTEX",
+  "title": "Cortex",
+  "icon": "cortex.ico"
+ },
+ "run_as_admin": false,
+ "work_on_battery": false,
+ "pages": [
+  {
+   "id": "drives",
+   "title": "Drives",
+   "file": "drives.html"
+  },
+  {
+   "id": "health",
+   "title": "Health",
+   "file": "health.html"
+  },
+  {
+   "id": "volumes",
+   "title": "Volumes",
+   "file": "volumes.html"
+  }
+ ],
+ "read_every_s": 300,
+ "ssacli": "C:\\Program Files\\Smart Storage Administrator\\ssacli\\bin\\ssacli.exe",
+ "lhm_url": "http://127.0.0.1:8085/data.json",
+ "ignore_volumes": [
+  "D"
+ ],
+ "limits": {
+  "drive_temp_warn": 45,
+  "drive_temp_bad": 55,
+  "vol_used_warn": 85,
+  "vol_used_bad": 95,
+  "ctrl_temp_warn": 75,
+  "ctrl_temp_bad": 85,
+  "stale_warn_min": 15,
+  "stale_bad_min": 60
+ },
+ "pause_when": [
+  "ffmpeg.exe",
+  "Unity.exe",
+  "blender.exe",
+  "steam.exe"
+ ],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "llamacpp",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {
+     "id": "qwen/qwen3-14b",
+     "good_for": [
+      "medium",
+      "hard",
+      "code"
+     ]
+    }
+   ],
+   "start": [
+    "powershell.exe",
+    "-NoProfile",
+    "-Command",
+    "Start-Process -WindowStyle Hidden -WorkingDirectory 'E:\\LocalAI\\llama.cpp' -FilePath 'E:\\LocalAI\\llama.cpp\\llama-server.exe' -ArgumentList '-m','E:\\LocalAI\\models\\Qwen3-14B-Q4_K_M.gguf','--alias','qwen/qwen3-14b','-ngl','99','-c','8192','--host','0.0.0.0','--port','1234','--jinja','--reasoning-budget','0'"
+   ],
+   "stop": [
+    "taskkill.exe",
+    "/F",
+    "/IM",
+    "llama-server.exe"
+   ],
+   "free_when_paused": true,
+   "resume_after_min": 5
+  }
+ ],
+ "hub_actions": [
+  "read_drives_now",
+  "pick_intranet_drives",
+  "restart_engine",
+  "start_engine",
+  "stop_engine"
+ ],
+ "notes": "Cortex = Neuron plus the Z440's storage pages (CORTEX-SPEC.md). Reads the drives every 5 minutes with HP ssacli, smartmontools and Windows' own counters (read-only); runs as the normal user since Nov 27 (audit A40/A41): the three readings that need admin (ssacli, the drive counters, smartctl) are done by the Local-Brain admin helper (SYSTEM, cortex-drives.ps1) every 5 minutes, and Cortex reads its answers. Fix-Cortex.bat switches an old admin install over. D: (the old RECOVERY partition on the F: drive) is ignored. Chat: llama.cpp (CUDA 12.4 build, E:\\LocalAI\\llama.cpp) runs Qwen3 14B Q4_K_M fully on the M40 (about 9 GB of its 12). Unity, Steam, Blender and ffmpeg (Magma) come first: while one runs, this PC takes no chat work and the chat model is unloaded so the M40 is free (Neuron 2.3 free_when_paused); it loads again 5 minutes after the last one closes."
+}

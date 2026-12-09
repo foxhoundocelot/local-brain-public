@@ -1,0 +1,41 @@
+BRAINSTEM - control Local-Brain from your laptop, at home or away
+==================================================================
+
+Brainstem is a remote control for the Local-Brain hub. It is not a Neuron: it does no work for the cluster.
+It shows the cluster, lets you chat, use the Board Rooms and the asset queue, and above all ANSWER THE HUB'S
+QUESTIONS: when a Board Room seat (Claude, GPT, Gemini) asks to edit a file or run a command, when an agent task
+waits for Allow, or when the Local Coder has a code change ready, it shows up on Brainstem's Approvals page.
+What you press there runs on the hub.
+
+ONCE, AT HOME
+1. Run Brainstem-Setup.exe on the laptop (or Brainstem-Install.bat from the unzipped folder). No admin needed.
+2. On the hub: Neurons page > Phone app (switch it on if it is off) > Add a phone. It shows an 8-character code.
+3. In Brainstem: Settings > Pair with the hub. Type the hub PC's name, the code, and a name for the laptop.
+   Check the 6-digit hub code Brainstem shows matches the one on the hub.
+4. New pairings can LOOK only. To let this laptop answer questions too: on the hub PC double-click
+   C:\LocalAI\Tools\Brainstem-Approvals.bat, set an approve PIN (P) and allow the laptop (its number).
+   Brainstem asks for that PIN for every Allow / Apply; a right PIN unlocks the laptop for 10 minutes.
+   5 wrong PINs take the laptop off the list; only the hub can put it back.
+
+Windows SmartScreen may warn about Brainstem-Setup.exe (it is not code-signed). Choose "More info > Run anyway",
+or use Brainstem-Setup.zip instead (unzip, double-click Brainstem-Install.bat).
+
+AWAY FROM HOME
+- Install Tailscale on the laptop and sign in with the same account as the hub.
+- On the hub, Neurons page > Phone app: away access "Tailscale" (the same switch the phone app uses).
+- Brainstem finds the hub by itself (the addresses it learned when pairing). If not: Settings > Extra hub
+  addresses, add the hub's Tailscale name or 100.x address.
+
+SAFETY
+- The laptop's key is made on the laptop and locked to your Windows account. The hub keeps only its public half.
+- Everything between Brainstem and the hub is encrypted and signed; nothing listens on the internet.
+- Lost the laptop? On the hub: Neurons page > Phone app > Revoke it. It is cut off at once.
+- "Allow for this session" and switching Tools ON are OFF for Brainstem unless you turn them on in
+  Brainstem-Approvals.bat (S and T). Tools OFF always works.
+- Something too long to show in full can only be refused from Brainstem; allow it on the hub itself.
+
+CLAUDE (AND OTHER PAID SEATS) FROM BRAINSTEM
+- Brainstem follows the phone's rule: a paid seat (Claude, GPT, Gemini through agy) answers a remote device only when
+  the hub allows paid answers for phones (Neurons page > Remote door > allow paid) and Local-Brain is in Hybrid mode.
+- For the Board Room seat to edit a project, set the room's work folder and Tools ON once on the hub's Board Room
+  page. Brainstem can switch Tools on and off, but cannot change the folder.

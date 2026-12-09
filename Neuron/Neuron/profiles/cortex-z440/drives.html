@@ -1,0 +1,140 @@
+<!-- Cortex: Drives page (loaded into Neuron's window as a tab). Data: GET /api/x/drives (plugin.py api). -->
+<style>
+#cxD .top{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+#cxD .top .meta{font-size:13px;color:var(--dim);flex:1 1 320px}
+#cxD .top .meta b{color:var(--text);font-weight:600}
+#cxD .probs .p{display:grid;grid-template-columns:12px 1fr;gap:10px;align-items:baseline;padding:5px 0;border-top:1px solid var(--line)}
+#cxD .probs .p:first-of-type{border-top:0}
+#cxD .probs .p i{width:10px;height:10px;border-radius:50%;background:var(--heat);display:block}
+#cxD .probs .p.bad i{background:var(--bad)} #cxD .probs .p.bad span{color:var(--bad)}
+#cxD .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(430px,1fr));gap:12px;align-items:start}
+#cxD .card.hba{padding:10px 12px}
+#cxD .hba h3{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+#cxD .hba h3 small{font-family:var(--body);font-weight:400;font-size:13px;color:var(--dim)}
+#cxD .cage{margin-top:6px}
+#cxD .cage .cn{font-size:12.5px;color:var(--dim);margin-bottom:5px;letter-spacing:.03em}
+#cxD .bays{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+#cxD .bay{background:#0f161e;border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:5px;padding:4px 7px 5px;cursor:pointer;text-align:left;color:inherit;font:inherit;min-width:0}
+#cxD .bay:hover{border-color:var(--dim)} #cxD .bay.sel{box-shadow:0 0 0 2px var(--heat)}
+#cxD .bay.warn{border-left-color:var(--heat)} #cxD .bay.bad{border-left-color:var(--bad)} #cxD .bay.grey{border-left-color:#55667a}
+#cxD .bay.miss{border-left-color:var(--bad);border-style:dashed;opacity:.85}
+#cxD .bay .bn{font-family:var(--num);font-size:11.5px;color:var(--dim);display:flex;justify-content:space-between;gap:4px;white-space:nowrap}
+#cxD .bay .bn span{overflow:hidden;text-overflow:ellipsis}
+#cxD .bay .bt{font-family:var(--num);font-size:20px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+#cxD .bay .bt small{font-size:13px;font-weight:400;color:var(--dim);margin-left:1px}
+#cxD .bay.warn .bt{color:var(--heat)} #cxD .bay.bad .bt{color:var(--bad)}
+#cxD .bay .bm{font-size:11px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cxD .bay .bv{font-size:11.5px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cxD .vb{height:5px;background:var(--line);border-radius:3px;margin-top:3px;overflow:hidden} #cxD .vb i{display:block;height:5px;background:var(--load);border-radius:3px}
+#cxD .vb i.warn{background:var(--heat)} #cxD .vb i.bad{background:var(--bad)}
+#cxD .det dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0;font-size:14px}
+#cxD .det dt{color:var(--dim)} #cxD .det dd{margin:0;font-variant-numeric:tabular-nums}
+#cxD .det .why{color:var(--bad)}
+#cxD .spark{height:70px;margin-top:10px;border:1px solid #2a3a4b;border-radius:2px;background:#0b1118}
+#cxD .spark svg{width:100%;height:100%;display:block}
+@media (max-width:700px){#cxD .bays{grid-template-columns:repeat(2,1fr)}}
+</style>
+<div id="cxD">
+  <div class="top">
+    <div class="meta" id="cxDmeta">Reading the drives…</div>
+    <button class="btn" id="cxDread">Read the drives now</button>
+    <button class="btn quiet" id="cxDforget" style="display:none" title="For a drive you took out on purpose">Forget missing drives</button>
+  </div>
+  <div class="card probs" id="cxDprobs" style="display:none"></div>
+  <div class="cols" style="grid-template-columns:1fr minmax(260px,320px);gap:12px">
+    <div class="cards" id="cxDcards"></div>
+    <div class="card det" id="cxDdet"><h3>Drive details</h3><p class="dim">Click a bay to see its details.</p></div>
+  </div>
+</div>
+<script>
+(function () {
+  const ID = 'drives';
+  let D = null, sel = null, busy = false;
+  const lvl = d => d.missing ? 'miss' : d.level === 'bad' ? 'bad' : d.level === 'warn' ? 'warn' : (!d.volume || !d.volume.length) ? 'grey' : '';
+  const hrs = h => h == null ? '--' : h.toLocaleString() + ' h (' + (h / 8766).toFixed(1) + ' years)';
+  const ago = t => { if (!t) return 'never'; const m = Math.round((D.now - t) / 60); return m < 1 ? 'just now' : m === 1 ? '1 min ago' : m + ' min ago'; };
+  const volOf = L => (D.volumes || []).find(v => v.letter === L + ':');
+  function tile(d) {
+    const v = (d.volume || []).map(volOf).filter(Boolean)[0];
+    const vtxt = d.missing ? 'not seen since ' + esc(d.last_seen || '?') : v ? `<b>${esc(v.letter)}</b> ${esc(v.label || '')} · ${Math.round(v.used_pct)}%` : '<span class="dim">' + esc(d.note || 'no volume') + '</span>';
+    const bar = v ? `<div class="vb"><i class="${v.level === 'ok' ? '' : v.level}" style="width:${Math.max(2, v.used_pct || 0)}%"></i></div>` : '';
+    const title = d.missing ? 'Missing drive' : `${d.slot} · ${d.model} · ${d.serial}`;
+    return `<button class="bay ${lvl(d)} ${sel === (d.serial || d.id) ? 'sel' : ''}" data-k="${esc(d.serial || d.id)}" title="${esc(title)}">
+      <div class="bn"><span>${d.bay != null ? 'Bay ' + d.bay : d.enclosure === 'board' ? 'Motherboard' : d.missing ? 'Bay ?' : 'HBA'}</span><span>${esc(d.size_txt || (d.size_gb ? Math.round(d.size_gb) + ' GB' : ''))}${d.bus ? ' ' + esc(d.bus) : ''}</span></div>
+      <div class="bt">${d.missing ? '—' : (d.temp_c == null ? '--' : Math.round(d.temp_c))}<small>${d.missing ? '' : '°C'}</small></div>
+      <div class="bm">${esc(d.model || '')}${d.poh != null ? ' · ' + (d.poh / 8766).toFixed(1) + ' y' : ''}</div><div class="bv">${vtxt}</div>${bar}</button>`;
+  }
+  function draw() {
+    if (!D) return;
+    const src = D.sources || {}, s = D.summary || {};
+    const srcTxt = Object.entries(src).map(([k, v]) => `${k === 'lhm' ? 'LibreHardwareMonitor' : k === 'windows' ? 'Windows' : k} <b class="${v === 'ok' ? 'good' : k === 'lhm' ? '' : 'err'}">${v === 'ok' ? 'ok' : k === 'lhm' ? 'off' : 'failed'}</b>`).join(' · ');
+    $('cxDmeta').innerHTML = (D.reading ? '<b>Reading the drives…</b> ' : '') + `Last read <b>${ago(D.read_at)}</b>${D.took_s != null ? ' (took ' + D.took_s + ' s)' : ''} · every ${Math.round((D.every_s || 300) / 60)} min · ${srcTxt}`
+      + (D.admin === false ? '<br><b class="err">No drive readings from the admin helper yet: ssacli, the drive counters and smartctl need admin, and Cortex runs as you. Run Fix-Cortex.bat in Cortex's folder once (it asks for admin).</b>' : '')
+      + (D.error ? '<br><span class="dim">' + esc(D.error) + '</span>' : '');
+    const P = D.problems || [];
+    $('cxDprobs').style.display = P.length ? '' : 'none';
+    $('cxDprobs').innerHTML = '<h3>' + (P.some(p => p.level === 'bad') ? '<span class="err">Problems</span>' : 'Worth a look') + '</h3>' + P.map(p => `<div class="p ${p.level}"><i></i><span>${esc(p.text)}</span></div>`).join('');
+    $('cxDforget').style.display = (D.missing || []).length ? '' : 'none';
+    // one card per HBA, one row per cage (port + box), as ssacli reports them
+    const drives = D.drives || [], missing = (D.missing || []).map(m => Object.assign({missing: true, serial: m.serial, model: m.model, slot: m.slot, last_seen: m.last_seen,
+                      bay: (/bay (\d+)/.exec(m.slot || '') || [])[1], ctrl_slot: (/Card (\S+)/.exec(m.slot || '') || [])[1] || '?', port: (/· (\S+) box/.exec(m.slot || '') || [])[1] || '?', box: (/box (\S+)/.exec(m.slot || '') || [])[1] || '?', enclosure: 'x'}));
+    let h = '';
+    (D.controllers || []).forEach(c => {
+      const mine = drives.concat(missing).filter(d => d.ctrl_slot === c.slot);
+      const cages = {}; mine.forEach(d => { (cages[d.port + ' box ' + d.box] = cages[d.port + ' box ' + d.box] || []).push(d); });
+      h += `<div class="card hba"><h3>${esc(c.model)} · slot ${esc(c.slot)} <small><b class="${c.level === 'bad' ? 'err' : c.level === 'warn' ? '' : 'good'}">${esc(c.status || '?')}</b>
+            · <b style="color:${c.level === 'bad' ? 'var(--bad)' : c.level === 'warn' ? 'var(--heat)' : 'var(--text)'}">${c.temp_c == null ? '--' : Math.round(c.temp_c)} °C</b> · firmware ${esc(c.firmware || '?')} · ${esc(c.mode || '?')} mode · ${mine.filter(d => !d.missing).length} drives</small></h3>`;
+      Object.keys(cages).sort().forEach(k => {
+        const list = cages[k].sort((a, b) => (+a.bay || 0) - (+b.bay || 0));
+        h += `<div class="cage"><div class="cn">Port ${esc(k)}</div><div class="bays">${list.map(tile).join('')}</div></div>`;
+      });
+      h += '</div>';
+    });
+    const other = drives.filter(d => d.enclosure === 'board' || d.enclosure === 'hba');
+    if (other.length) h += `<div class="card hba"><h3>Other drives <small>${other.some(d => d.enclosure === 'hba') ? 'behind the HP cards, but ssacli did not report their bays' : 'on the motherboard'}</small></h3><div class="bays">${other.map(tile).join('')}</div></div>`;
+    const orphans = missing.filter(m => !(D.controllers || []).some(c => c.slot === m.ctrl_slot));
+    if (orphans.length) h += `<div class="card hba"><h3 class="err">Missing drives</h3><div class="bays">${orphans.map(tile).join('')}</div></div>`;
+    if (!h) h = `<div class="card"><p class="dim">${D.read_at ? 'No drives found.' : 'Waiting for the first read of the drives (up to a minute)…'}</p></div>`;
+    $('cxDcards').innerHTML = h;
+    $('cxDcards').querySelectorAll('.bay').forEach(b => b.onclick = () => { sel = b.dataset.k; draw(); });
+    drawDetail(drives.concat(missing).find(d => (d.serial || d.id) === sel));
+  }
+  function spark(hist, lim) {
+    const pts = (hist || []).filter(r => r[1] != null);
+    if (pts.length < 2) return '<p class="note">The temperature graph fills in day by day (one reading per day is kept).</p>';
+    const max = Math.max(lim.drive_temp_bad + 5, ...pts.map(r => r[1])), n = pts.length;
+    const xy = pts.map((r, i) => `${(i / (n - 1) * 100).toFixed(1)},${(40 - r[1] / max * 38).toFixed(1)}`).join(' ');
+    const yl = v => (40 - v / max * 38).toFixed(1);
+    return `<div class="spark" title="Temperature, last ${n} days"><svg viewBox="0 0 100 40" preserveAspectRatio="none">
+      <line x1="0" x2="100" y1="${yl(lim.drive_temp_warn)}" y2="${yl(lim.drive_temp_warn)}" stroke="var(--heat)" stroke-width=".4" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>
+      <line x1="0" x2="100" y1="${yl(lim.drive_temp_bad)}" y2="${yl(lim.drive_temp_bad)}" stroke="var(--bad)" stroke-width=".4" stroke-dasharray="2 2" vector-effect="non-scaling-stroke"/>
+      <polyline points="${xy}" fill="none" stroke="var(--load)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg></div>
+      <div class="key"><span><i style="background:var(--load)"></i>Temperature, last ${n} days</span><span><i style="background:var(--heat)"></i>${lim.drive_temp_warn} °C</span><span><i style="background:var(--bad)"></i>${lim.drive_temp_bad} °C</span></div>`;
+  }
+  function drawDetail(d) {
+    const el = $('cxDdet');
+    if (!d) { el.innerHTML = '<h3>Drive details</h3><p class="dim">Click a bay to see its details.</p>'; return; }
+    if (d.missing) { el.innerHTML = `<h3 class="err">Missing drive</h3><dl><dt>Model</dt><dd>${esc(d.model)}</dd><dt>Serial</dt><dd>${esc(d.serial)}</dd><dt>Was in</dt><dd>${esc(d.slot)}</dd><dt>Last seen</dt><dd>${esc(d.last_seen)}</dd></dl>
+      <p class="note">Not seen in the last read. If you took it out on purpose, press "Forget missing drives".</p>`; return; }
+    const vols = (d.volume || []).map(volOf).filter(Boolean);
+    const row = (k, v) => `<dt>${k}</dt><dd>${v}</dd>`;
+    el.innerHTML = `<h3>${esc(d.slot)}</h3>${(d.why || []).length ? '<p class="why">' + d.why.map(esc).join('<br>') + '</p>' : ''}<dl>`
+      + row('Model', esc(d.model)) + row('Serial', esc(d.serial)) + row('Size', esc(d.size_txt || (d.size_gb + ' GB')) + (d.bus ? ' · ' + esc(d.bus) : '') + (d.rpm ? ' · ' + d.rpm.toLocaleString() + ' rpm' : '') + (d.smr ? ' · <span title="Shingled: slows down on long writes">SMR</span>' : ''))
+      + row('Status', `<b class="${(d.health || '').toUpperCase() === 'OK' || d.health === 'Healthy' ? 'good' : 'err'}">${esc(d.health)}</b>${d.win_health ? ' · Windows: ' + esc(d.win_health) : ''}`)
+      + row('Temperature', `${d.temp_c == null ? '--' : Math.round(d.temp_c) + ' °C'}${d.temp_max_c != null ? ' · highest ever ' + Math.round(d.temp_max_c) + ' °C' : ''}`)
+      + row('Power-on time', hrs(d.poh)) + row('Uncorrected errors', d.uncorrected == null ? '<span class="dim">not reported</span>' : `<b class="${d.uncorrected ? 'err' : ''}">${d.uncorrected}</b>`)
+      + row('Volume', vols.length ? vols.map(v => `${esc(v.letter)} ${esc(v.label || '')} · ${v.used_gb} of ${v.size_gb} GB used${v.shares.length ? ' · shared as ' + v.shares.map(esc).join(', ') : ''}`).join('<br>') : '<span class="dim">' + esc(d.note || 'none') + '</span>')
+      + row('Firmware', esc(d.firmware || '--')) + row('Windows disk', d.disk_no == null ? '--' : 'Disk ' + d.disk_no) + row('Read from', esc(d.source))
+      + '</dl>' + spark((D.drive_history || {})[d.serial], D.limits);
+  }
+  async function refresh(force) {
+    if (busy) return; busy = true;
+    try { D = await api('/api/x/drives'); draw(); }
+    catch (e) { $('cxDmeta').innerHTML = '<span class="err">Could not get drive data: ' + esc(e.message) + '</span>'; }
+    finally { busy = false; }
+  }
+  $('cxDread').onclick = act(() => api('/api/x/read_now', {}).then(r => { setTimeout(refresh, 1500); return r; }), $('cxDread'));
+  $('cxDforget').onclick = act(() => api('/api/action', {action: 'forget_missing_drives'}).then(r => { refresh(); return r; }), $('cxDforget'));
+  PAGES[ID] = {refresh};
+})();
+</script>

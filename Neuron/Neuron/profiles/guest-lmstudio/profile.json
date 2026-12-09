@@ -1,0 +1,61 @@
+{
+ "title": "Guest PC (a PC that is not one of Owner's own) - LM Studio chat, one small model",
+ "match_hostname": "",
+ "work_on_battery": false,
+ "run_as_admin": false,
+ "pause_when": [],
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "lmstudio",
+   "port": 1234,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": true,
+   "models": [
+    {
+     "id": "google/gemma-4-e4b",
+     "good_for": [
+      "light",
+      "vision"
+     ]
+    }
+   ],
+   "before_start": [
+    [
+     "%USERPROFILE%\\.lmstudio\bin\\lms.exe",
+     "daemon",
+     "up"
+    ]
+   ],
+   "start": [
+    "%USERPROFILE%\\.lmstudio\bin\\lms.exe",
+    "server",
+    "start",
+    "--bind",
+    "0.0.0.0",
+    "--port",
+    "1234"
+   ],
+   "stop": [
+    "%USERPROFILE%\\.lmstudio\bin\\lms.exe",
+    "server",
+    "stop"
+   ],
+   "load": [
+    "%USERPROFILE%\\.lmstudio\bin\\lms.exe",
+    "load",
+    "{model}",
+    "--yes",
+    "--context-length",
+    "8192"
+   ]
+  }
+ ],
+ "hub_actions": [
+  "restart_engine",
+  "load_model"
+ ],
+ "notes": "Used by LocalBrain-Setup.exe for a PC that has no profile of its own (for example a family member's PC). One small chat model (Gemma 4 E4B, about 6 GB) so it fits most PCs. Make a real profile later if the PC has a good GPU."
+}

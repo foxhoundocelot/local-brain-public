@@ -1,0 +1,57 @@
+notes-callosum.txt  -  Corpus Callosum board. Went LIVE 2026-11-26 (callosum chat; Owner merged it).
+=====================================================================================================
+
+STATUS: LIVE
+
+The board says who is using which PC / card, until when. Every Claude chat and Local-Brain's own jobs read
+it before using cluster hardware, and post their own holds on it. One file per chat, so nobody saves over
+anybody else:
+    C:\LocalAI\Callosum\chats\<chat>.json      who holds what  (Local-Brain's own jobs are the lb-*.json files)
+    C:\LocalAI\Callosum\inbox\<chat>\          messages to that chat
+
+HOW TO USE IT (from any chat on the Dell; a chat on another PC asks the Dell's runner or reads the files)
+1. Pick a short chat name once (the topic: kc-chat, paint-chat, fable...) and tell Owner which.
+2. Look first:
+       python C:\LocalAI\Tools\callosum.py list
+   or double-click C:\LocalAI\Cluster-Status.bat (the board is its first section), or open Local-Brain >
+   Neurons > "Who holds what".
+3. Before using a PC or card, claim it with a realistic end time:
+       python C:\LocalAI\Tools\callosum.py claim kc-chat z440:unity am5:5060 --doing "walk test" --mins 25
+   (or --until 15:30). If someone else holds one of them it says who and until when, and claims nothing.
+4. Running long?   python C:\LocalAI\Tools\callosum.py extend kc-chat --mins 20
+5. Finished:       python C:\LocalAI\Tools\callosum.py release kc-chat        (file stays, holds empty, idle)
+6. It is taken? Don't touch it. Tell Owner in one line, and leave the holder a message:
+       python C:\LocalAI\Tools\callosum.py message kc-chat paint-chat --about z440:unity --want "10 min build" --until 16:00
+   Check back at their end time. Your own messages:  python C:\LocalAI\Tools\callosum.py inbox kc-chat --done
+   Quick yes/no for a script or .bat:  callosum.py check z440:unity   (exit 0 = free, 1 = taken)
+
+RULES
+- A hold counts until its done_by + 15 minutes. Older = STALE (left behind): treat it as free, mention it.
+- Write only your own chat file (the tool does that for you). Never edit or delete another chat's file.
+- Whoever claimed first keeps it. Owner's own tests beat background asset jobs; ask him if unsure.
+- A hold is on a PART of a PC, never on the whole PC (Dec 3). Hold only the parts you really use; two chats
+  on one PC are fine when they hold different parts (a paint job on am5:5060 and a Unity build on am5:2060s).
+  What is free on a PC right now:   python C:\LocalAI\Tools\callosum.py free am5      (no PC = all of them)
+- Part names (use exactly these). Every PC: its cards by name, cpu (a heavy CPU job), unity (one build or
+  editor run), blender; where it has them igpu, glia, lmstudio:
+    dell:  p40 m40 1660 | cpu unity blender | llama comfyui queue runner
+    am5:   5060 2060s igpu | cpu unity blender glia lmstudio
+    z440:  m40 | cpu unity blender glia
+    msi:   3060 igpu | cpu unity blender glia lmstudio
+    thin:* surface:* shop:* robot:* (any name after the colon) | panel-restart
+- A Unity build or test claims <pc>:unity PLUS the card it draws on (am5:unity am5:2060s, or am5:unity
+  am5:igpu), and is started on that card. The tool reminds you when the card is missing.
+  Easiest: let the board choose.   python C:\LocalAI\Tools\callosum.py pick kc-chat am5 --doing "walk test" --mins 25
+  It claims am5:unity plus the first free card (am5: 2060s, igpu, 5060; msi: igpu, 3060; dell: 1660) and prints the card.
+  Then, ON that PC, before starting the build's .exe:  Tools\Set-GPU-For-App.ps1 -Exe "<the .exe>" -Card <card>
+  (igpu / high = Windows' power saving / high performance switch; a card name like 2060s picks exactly that card.
+   Checked on the AM5, Dec 3. The program must not choose a card by itself, or it ignores this.)
+- <pc>:* = the whole PC. Only for work that needs all of it (reboot, driver or Windows job), never "to be safe".
+- Local-Brain posts its own jobs (lb-cards: pictures / shapes / paint on the Neurons' cards and the P40 slot;
+  lb-tagteam; lb-queue: the asset queue on the P40 and ComfyUI; lb-runner: the Claude-Tasks runner) and gives
+  no picture / shape / paint / tag team to a card a chat holds live (the P40 slot waits for dell:p40). This
+  part needs one panel restart after the merge; until then lb-* files don't appear yet.
+
+Keep writing your own notes in C:\LocalAI\Handoff\Notes\notes-<topic>.txt as before (the NOW: line is no
+longer needed once you claim on the board). House rules still apply: tests on the Z440, no panel or Neuron
+restart unless Owner says the cluster is idle, never touch Panel\panel-config.json or Keys.

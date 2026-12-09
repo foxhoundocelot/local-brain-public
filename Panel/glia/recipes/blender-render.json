@@ -1,0 +1,40 @@
+{
+  "kind": "blender-render",
+  "title": "Blender render: animation / music video",
+  "about": "Renders the frames of a .blend in chunks, one chunk per free PC (fast PCs take more chunks), then the Z440 stitches an mp4 (with the music if given). One Blender version and one device (CPU or GPU) per job. The .blend must be self-contained: File > External Data > Pack Resources, then save.",
+  "runner": "blender-render",
+  "needs": [
+    "blender"
+  ],
+  "heat": "cpu",
+  "params": {
+    "scene": {
+      "type": "file",
+      "ext": [".blend"],
+      "allow": ["test"],
+      "default": "test",
+      "label": ".blend (inside C:\\LocalAI, in N:\\Glia\\inputs, or test)"
+    },
+    "start": {"type": "int", "min": 0, "max": 9999, "default": 1, "label": "First frame"},
+    "end": {"type": "int", "min": 0, "max": 9999, "default": 48, "label": "Last frame"},
+    "chunk": {"type": "int", "min": 1, "max": 500, "default": 10, "label": "Frames per chunk"},
+    "device": {"type": "choice", "choices": ["cpu", "gpu"], "default": "cpu", "label": "CPU or GPU (Cycles)"},
+    "samples": {"type": "int", "min": 0, "max": 20000, "default": 0, "label": "Samples (0 = from the file)"},
+    "version": {"type": "text", "default": "auto", "pattern": "^(auto|\\d+\\.\\d+)$", "label": "Blender version (auto or e.g. 5.2)"},
+    "fps": {"type": "choice", "choices": ["24", "25", "30", "50", "60"], "default": "24", "label": "Video fps"},
+    "audio": {
+      "type": "file",
+      "ext": [".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac"],
+      "optional": true,
+      "default": "",
+      "use": "join",
+      "label": "Music (optional, same places)"
+    },
+    "stitch": {"type": "choice", "choices": ["yes", "no"], "default": "yes", "label": "Stitch a video"}
+  },
+  "split": {"by": "frames", "start": "start", "end": "end", "chunk": "chunk"},
+  "inputs": {"max_files": 0, "max_mb": 400},
+  "join": {"runner": "ffmpeg-stitch", "needs": ["ffmpeg"], "heat": "cpu", "name": "video", "param": "stitch", "timeout_min": 60},
+  "timeout_min": 120,
+  "note": "Output: N:\\Glia\\<job>\\frames\\frame_####.png, each chunk's log in its own folder, the video in <job>\\video\\. Over 400 MB: put the .blend in N:\\Glia\\inputs (only PCs that reach the share take it; the AM5 can't)."
+}

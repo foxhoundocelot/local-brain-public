@@ -1,0 +1,11 @@
+{
+  "telemetry.telemetryLevel": "off",
+  "continue.telemetryEnabled": false,
+  "continue.enableTabAutocomplete": false,
+  "update.mode": "none",
+  "extensions.autoUpdate": false,
+  "workbench.startupEditor": "none",
+  "security.workspace.trust.enabled": false,
+  "window.title": "Local-Brain Code - ${rootName}",
+  "chat.disableAIFeatures": true
+}

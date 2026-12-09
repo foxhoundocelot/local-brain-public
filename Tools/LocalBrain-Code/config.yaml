@@ -1,0 +1,38 @@
+# Local-Brain Code: Continue's config (copied to D:\LocalAI-Tools\lb-code\continue\config.yaml by Install-LB-Code.bat).
+# The model is Local-Brain's chat AI on this PC (llama.cpp, port 8080). Nothing goes online.
+# The Python path and this folder are filled in by the installer. contextLength must match the panel's chat AI context size (Models page).
+name: Local-Brain
+version: 1.0.0
+schema: v1
+models:
+  - name: Local-Brain chat AI
+    provider: openai
+    model: local
+    apiBase: http://127.0.0.1:8080/v1
+    apiKey: none
+    roles: [chat, edit, apply]
+    capabilities: [tool_use]
+    defaultCompletionOptions:
+      contextLength: 131072
+      maxTokens: 16384
+      temperature: 0.3
+mcpServers:
+  - name: Local-Brain pins
+    command: '{PY}'
+    args: ['-I', '{HERE}\pins_mcp.py']
+rules:
+  - name: Local-Brain house style
+    rule: >-
+      You are Local-Brain's coder working for Owner. Keep answers short and plain.
+      Read a file before you change it. Make small, exact edits. After a change, run the
+      project's tests or the file itself if you can, and say what passed or failed.
+      Never push to git, never delete folders, never open Keys or *config*.json secrets.
+  - name: PlatformIO (ESP32 / Arduino)
+    rule: >-
+      For microcontroller code (ESP32, Arduino) make a PlatformIO project: platformio.ini with board,
+      framework = arduino and lib_deps, the code in src/main.cpp. Check it compiles with the command
+      pio run   and fix errors until it builds. Never run   pio run -t upload   unless Owner asks
+      (a board must be plugged in). ESP32-S3 N16R8: board = esp32-s3-devkitc-1,
+      board_build.arduino.memory_type = qio_opi, board_upload.flash_size = 16MB.
+      Before picking pins or an I2C address, look them up with pin_search / pin_page (the offline pin library)
+      instead of guessing, and say which page you used.

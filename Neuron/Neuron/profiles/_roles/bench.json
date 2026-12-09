@@ -1,0 +1,6 @@
+{
+ "about": "The Bench (decision 7): shop tools on this PC as an ordinary Neuron job. Local-Brain lists what is plugged in (COM ports, programmers) and can back up a chip's flash read-only. Writing a chip always needs Allow on this PC. esptool: pip install esptool.",
+ "tags": ["bench"],
+ "roles": [],
+ "hub_actions": []
+}

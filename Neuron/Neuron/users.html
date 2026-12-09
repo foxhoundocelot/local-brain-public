@@ -1,0 +1,74 @@
+<!-- Neuron 2.4: the Users tab. Pick who is chatting on this PC, make an account, or use Guest.
+     Accounts live in Local-Brain (copied to the Z440's Cluster\Brain); each one has its own chats and memory. -->
+<style>
+#pg-users .ul{display:flex;flex-direction:column;gap:6px;max-width:720px}
+#pg-users .ur{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 12px}
+#pg-users .ur.on{border-color:#cc99cc}
+#pg-users .ur .n{font-family:var(--num);font-size:18px} #pg-users .ur .d{font-size:13px;color:var(--dim)}
+#pg-users .ubtn{background:var(--panel2);border:1px solid var(--line);border-radius:5px;color:var(--text);padding:6px 12px;cursor:pointer;font:inherit;font-size:14px}
+#pg-users .ubtn.go{background:#cc99cc;border-color:#cc99cc;color:#10161d;font-weight:600}
+#pg-users input{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:5px;padding:6px 8px;font:inherit}
+#pg-users label{display:block;font-size:13px;color:var(--dim);margin-bottom:3px}
+#pg-users .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}
+</style>
+<h2 style="margin-top:0">Users</h2>
+<p class="dim" id="uwNow">Connecting to Local-Brain…</p>
+<div class="card" style="max-width:760px">
+  <h3 style="margin-top:0">Accounts</h3>
+  <div class="ul" id="uwList"></div>
+</div>
+<div class="card" style="max-width:760px">
+  <h3 style="margin-top:0">New account</h3>
+  <div class="row">
+    <div><label for="uwName">Name</label><input id="uwName" maxlength="30" placeholder="Your name"></div>
+    <div><label for="uwPin">PIN (optional)</label><input id="uwPin" inputmode="numeric" maxlength="12" placeholder="4 to 12 digits"></div>
+    <button class="ubtn go" id="uwMake">Make account</button>
+  </div>
+  <p class="dim small">Your chats and what the AI remembers about you stay in your account, on every PC in the house. Without a PIN, anyone on the network can open it.</p>
+</div>
+<script>
+(function () {
+  const g = id => document.getElementById(id);
+  // shared by the Chat and Users tabs (whichever loads first makes it)
+  const N = window.NWS = window.NWS || (function () {
+    const o = {user: 'guest', pin: '', users: [], kinds: [], mode: '', subs: []};
+    try { o.user = localStorage.getItem('neuron-ws') || 'guest'; o.pin = sessionStorage.getItem('neuron-ws-pin') || ''; } catch (e) {}
+    o.ws = async (body) => {
+      const r = await fetch('/api/hubws', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(Object.assign({user: o.user, pin: o.pin}, body))});
+      const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('Answered ' + r.status)); return j;
+    };
+    o.me = () => o.users.find(u => u.id === o.user) || {};
+    o.load = async () => {
+      const r = await o.ws({action: 'users'}); o.users = r.users || []; o.kinds = r.kinds || []; o.mode = r.mode || ''; o.brain = r.brain || '';
+      if (!o.users.some(u => u.id === o.user)) o.set('guest', '', true);
+      if (o.me().pin && !o.pin) o.set('guest', '', true);
+      o.loaded = true; o.subs.forEach(f => f('users')); return r;
+    };
+    o.set = (id, pin, quiet) => { o.user = id; o.pin = pin || ''; try { localStorage.setItem('neuron-ws', id); sessionStorage.setItem('neuron-ws-pin', o.pin); } catch (e) {} if (!quiet) o.subs.forEach(f => f('switch')); };
+    return o;
+  })();
+
+  function draw() {
+    const u = N.me();
+    g('uwNow').innerHTML = `Chatting as <b>${esc(u.name || 'Guest')}</b> on this PC.` + (N.brain ? ' Accounts are kept on the Z440 (' + esc(N.brain) + ').' : '');
+    g('uwList').innerHTML = N.users.map(x => `<div class="ur ${x.id === N.user ? 'on' : ''}"><div><div class="n">${esc(x.name)}${x.pin ? ' \u{1F512}' : ''}</div>
+        <div class="d">${x.guest ? 'Nothing is saved or remembered' : x.chats + ' chat' + (x.chats === 1 ? '' : 's') + (x.owner ? ' · ' + esc(x.name) + '’s own workspace (the owner)' : '')}</div></div>
+        ${x.id === N.user ? '<span class="d">In use</span>' : `<button class="ubtn" data-id="${esc(x.id)}">Use this one</button>`}</div>`).join('');
+    g('uwList').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => use(b.dataset.id));
+  }
+  async function use(id) {
+    const u = N.users.find(x => x.id === id) || {}; let pin = '';
+    if (u.pin) { pin = prompt('PIN for ' + u.name); if (pin === null) return; }
+    const keep = [N.user, N.pin]; N.user = id; N.pin = pin;
+    try { if (!u.guest) await N.ws({action: 'chats'}); } catch (e) { [N.user, N.pin] = keep; toast(e.message, true); return; }
+    N.set(id, pin); toast('Now chatting as ' + u.name + '.'); draw();
+  }
+  g('uwMake').onclick = async () => {
+    const name = g('uwName').value.trim(), pin = g('uwPin').value.trim();
+    try { const r = await N.ws({action: 'create', name, pin}); g('uwName').value = ''; g('uwPin').value = ''; toast(r.message); await N.load(); N.set(r.id, pin); draw(); }
+    catch (e) { toast(e.message, true); }
+  };
+  N.subs.push(() => draw());
+  window.PAGES.users = {refresh: async () => { if (!N.loaded) { try { await N.load(); } catch (e) { g('uwNow').textContent = 'Local-Brain is not answering: ' + e.message; } } else draw(); }};
+})();
+</script>

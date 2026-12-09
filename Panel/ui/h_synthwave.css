@@ -1,0 +1,172 @@
+/* Synthwave look for Local-Brain (h_synthwave.css, Dec 4 2026).
+   A fourth look next to New, Redoubt and Classic: black and deep purple, neon pink / cyan / violet / sunset orange, and angled
+   shapes (cut corners, slanted switches, diamond markers) instead of the rounded Star Trek pills. Same layout, same behaviour.
+   Active only while <html> has BOTH lb-shell and lb-synth (set by h_shell.js when lbLook = 'synthwave').
+   Pick another look (link at the bottom of the page list) and Local-Brain is exactly as before.
+   Text colours keep at least 4.5:1 against their background (bright neon fills carry near-black text). */
+
+html.lb-shell.lb-synth{
+  --bg:#06020D; --panel:#110621; --panel2:#1B0B33; --line:#3A1A63; --text:#F4ECFF; --dim:#BBA8DC;
+  --heat:#FF2BD6; --load:#00E5FF; --online:#C77DFF; --bad:#FF4F7B; --warn:#FFB03D; --ok:#2DFFB3;
+  --sw-pink:#FF2BD6; --sw-cyan:#00E5FF; --sw-violet:#C77DFF; --sw-orange:#FF9E3D; --sw-yellow:#FFE66D; --sw-mint:#2DFFB3;
+  --sw-ink:#0A0014;                                   /* text on neon fills */
+  --sw-sun:linear-gradient(90deg,#FFB03D,#FF2BD6 55%,#C77DFF);
+  --sw-cut:8px;   /* the cut-corner shape is written out where used, so a smaller --sw-cut on an element really takes */
+  --sw-slant:polygon(7px 0,100% 0,calc(100% - 7px) 100%,0 100%);
+}
+/* the floor: a faint neon grid fading up from the bottom, on near-black purple */
+html.lb-shell.lb-synth body{background:#06020D}
+html.lb-shell.lb-synth main{
+  background:
+    linear-gradient(to top, rgba(255,43,214,.10), transparent 38%),
+    linear-gradient(rgba(199,125,255,.055) 1px, transparent 1px) 0 0/100% 44px,
+    linear-gradient(90deg, rgba(199,125,255,.055) 1px, transparent 1px) 0 0/44px 100%,
+    #06020D;
+  background-attachment:fixed;
+}
+
+/* headings: sunset gradient text and a slanted bar instead of the pill */
+html.lb-shell.lb-synth section>h2{text-transform:uppercase;font-style:italic;letter-spacing:.06em;
+  background:var(--sw-sun);-webkit-background-clip:text;background-clip:text;color:transparent}
+html.lb-shell.lb-synth section>h2::before{width:46px;height:12px;border-radius:0;background:var(--sw-sun);clip-path:var(--sw-slant)}
+html.lb-shell.lb-synth #lbBrand b{font-style:italic;letter-spacing:.08em;background:var(--sw-sun);-webkit-background-clip:text;background-clip:text;color:transparent;
+  filter:drop-shadow(0 0 6px rgba(255,43,214,.55))}
+html.lb-shell.lb-synth #lbBrand .ic{background:linear-gradient(135deg,#00E5FF,#FF2BD6)!important;border-radius:0!important;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+html.lb-shell.lb-synth #lbBrand small{color:var(--sw-violet)}
+
+/* cards: square-cut panels with a thin neon edge */
+html.lb-shell.lb-synth .card{border-radius:4px;border-color:#3A1A63;box-shadow:0 0 0 1px rgba(255,43,214,.06),0 0 22px rgba(199,125,255,.07)}
+html.lb-shell.lb-synth .card:hover{border-color:#57279A}
+
+/* side list */
+html.lb-shell.lb-synth nav{background:#0B0418;border-right:1px solid #3A1A63;box-shadow:1px 0 0 rgba(255,43,214,.18)}
+html.lb-shell.lb-synth .lbGrp{font-style:italic}
+html.lb-shell.lb-synth .lbGrp::before{border-radius:0;clip-path:var(--sw-slant);width:24px}
+html.lb-shell.lb-synth .lbGrp[data-g="0"]{--gc:#FF2BD6!important}
+html.lb-shell.lb-synth .lbGrp[data-g="1"]{--gc:#00E5FF!important}
+html.lb-shell.lb-synth .lbGrp[data-g="2"]{--gc:#C77DFF!important}
+html.lb-shell.lb-synth .lbGrp[data-g="3"]{--gc:#FF9E3D!important}
+html.lb-shell.lb-synth .lbGrp[data-g="4"]{--gc:#2DFFB3!important}
+html.lb-shell.lb-synth .lbGrp[data-g="5"]{--gc:#9D8CFF!important}
+/* page buttons: a diamond marker, a slanted neon bar when open */
+html.lb-shell.lb-synth nav button[data-page]{border-radius:0}
+html.lb-shell.lb-synth nav button[data-page]::before{flex:0 0 9px;width:9px;height:9px;border-radius:0;transform:rotate(45deg);margin:0 2px}
+html.lb-shell.lb-synth nav button[data-page]:hover{background:#1B0B33;box-shadow:inset 2px 0 0 var(--lc)}
+html.lb-shell.lb-synth nav button[data-page][aria-current=page]{clip-path:var(--sw-slant);padding-left:12px;color:var(--sw-ink)!important;box-shadow:0 0 14px var(--lc)}
+html.lb-shell.lb-synth nav button[data-page][aria-current=page]::before{background:var(--sw-ink)}
+html.lb-shell.lb-synth nav button[data-page]{--lc:#2DFFB3!important}
+html.lb-shell.lb-synth nav button[data-page="make"],html.lb-shell.lb-synth nav button[data-page="queue"],html.lb-shell.lb-synth nav button[data-page="engines3d"],
+html.lb-shell.lb-synth nav button[data-page="cards"],html.lb-shell.lb-synth nav button[data-page="projects"],html.lb-shell.lb-synth nav button[data-page="code"],
+html.lb-shell.lb-synth nav button[data-page="studio"],html.lb-shell.lb-synth nav button[data-page="pictures"]{--lc:#FF2BD6!important}
+html.lb-shell.lb-synth nav button[data-page="chat"],html.lb-shell.lb-synth nav button[data-page="room"],html.lb-shell.lb-synth nav button[data-page="handoffs"],
+html.lb-shell.lb-synth nav button[data-page="agents"],html.lb-shell.lb-synth nav button[data-page="memory"],html.lb-shell.lb-synth nav button[data-page="skills"]{--lc:#00E5FF!important}
+html.lb-shell.lb-synth nav button[data-page="neurons"],html.lb-shell.lb-synth nav button[data-page="status"],html.lb-shell.lb-synth nav button[data-page="services"],
+html.lb-shell.lb-synth nav button[data-page="jobs"],html.lb-shell.lb-synth nav button[data-page="files"],html.lb-shell.lb-synth nav button[data-page="pchelp"],
+html.lb-shell.lb-synth nav button[data-page="models"],html.lb-shell.lb-synth nav button[data-page="browser"]{--lc:#C77DFF!important}
+html.lb-shell.lb-synth nav button[data-page="tokens"],html.lb-shell.lb-synth nav button[data-page="usage"],html.lb-shell.lb-synth nav button[data-page="aitools"]{--lc:#FF9E3D!important}
+html.lb-shell.lb-synth nav button[data-page="library"],html.lb-shell.lb-synth nav button[data-page="night"],html.lb-shell.lb-synth nav button[data-page="comfyui"],
+html.lb-shell.lb-synth nav button[data-page="lmstudio"],html.lb-shell.lb-synth nav button[data-page="features"],html.lb-shell.lb-synth nav button[data-page="plugins"],
+html.lb-shell.lb-synth nav button[data-page="about"],html.lb-shell.lb-synth nav button[data-page="paid"],html.lb-shell.lb-synth nav button[data-page="users"]{--lc:#9D8CFF!important}
+html.lb-shell.lb-synth nav button[data-page="firstrun"]{--lc:#FFE66D!important}
+html.lb-shell.lb-synth nav button[data-page]:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+html.lb-shell.lb-synth nav button[data-page][aria-current=page]:focus-visible{box-shadow:inset 0 0 0 2px var(--sw-ink),0 0 14px var(--lc)}
+
+/* counters and mode switch: cut-corner blocks (a slant would cut the first / last letter: these labels fill the button) */
+html.lb-shell.lb-synth #lbCount button{border-radius:0!important;--sw-cut:5px;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut));color:var(--sw-ink)}
+html.lb-shell.lb-synth #lbCount button:nth-child(1){background:#FF2BD6}
+html.lb-shell.lb-synth #lbCount button:nth-child(2){background:#00E5FF}
+html.lb-shell.lb-synth #lbCount button:nth-child(3){background:#C77DFF}
+html.lb-shell.lb-synth #lbMode button{border-radius:0!important;text-align:center;--sw-cut:5px;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut));background:#241043;color:var(--text)}
+html.lb-shell.lb-synth #lbMode button.cur{background:#2DFFB3;color:var(--sw-ink);box-shadow:0 0 12px #2DFFB3}
+html.lb-shell.lb-synth #lbMode button.cur[data-m=free]{background:#00E5FF}
+html.lb-shell.lb-synth #lbMode button.cur[data-m=hybrid]{background:#FF2BD6}
+html.lb-shell.lb-synth #lbCount button:focus-visible,html.lb-shell.lb-synth #lbMode button:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #fff}
+html.lb-shell.lb-synth #lbMe i{background:#FF9E3D;border-radius:0;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%);width:28px;height:28px}
+
+/* rail: a sunset wedge instead of the elbow, cut-corner node tiles (status dots keep their meaning) */
+html.lb-shell.lb-synth #lbRail{background:#06020D;border-right:1px solid #3A1A63}
+html.lb-shell.lb-synth #lbRail .elbow{background:var(--sw-sun);border-radius:0;clip-path:polygon(0 0,100% 0,100% 62%,78% 100%,0 100%);color:var(--sw-ink);font-style:italic}
+html.lb-shell.lb-synth #lbRail .tile{border-radius:0;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut));--tc:#00E5FF!important}
+html.lb-shell.lb-synth #lbRail .tile:nth-of-type(3n+2){--tc:#FF2BD6!important}
+html.lb-shell.lb-synth #lbRail .tile:nth-of-type(3n){--tc:#C77DFF!important}
+html.lb-shell.lb-synth #lbRail .tile[data-n=""]{--tc:#FF9E3D!important}
+html.lb-shell.lb-synth #lbRail .tile i{box-shadow:0 0 0 2px var(--sw-ink)}
+html.lb-shell.lb-synth #lbRail .add{border-radius:0;border-color:#57279A;color:#FF2BD6}
+html.lb-shell.lb-synth #lbRail .foot{background:linear-gradient(#C77DFF,#FF2BD6);border-radius:0;clip-path:polygon(0 12%,100% 0,100% 100%,0 100%)}
+
+/* hardware strip boxes (panel.html colours each box inline) */
+html.lb-shell.lb-synth #strip{background:#06020D;border-bottom:1px solid #3A1A63}
+html.lb-shell.lb-synth #strip .unit{border-radius:3px;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut))}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n+1){--uc:#FF2BD6!important;--uc2:#00E5FF!important}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n+2){--uc:#00E5FF!important;--uc2:#C77DFF!important}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n+3){--uc:#C77DFF!important;--uc2:#FF9E3D!important}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n+4){--uc:#FF9E3D!important;--uc2:#FF2BD6!important}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n+5){--uc:#FFE66D!important;--uc2:#00E5FF!important}
+html.lb-shell.lb-synth #strip .unit:nth-child(6n){--uc:#2DFFB3!important;--uc2:#FF2BD6!important}
+html.lb-shell.lb-synth .graph{border-radius:0;border-color:#3A1A63;background:#08030F linear-gradient(rgba(199,125,255,.12) 1px,transparent 1px) 0 -1px/100% 25%}
+html.lb-shell.lb-synth .graph::before{background:linear-gradient(90deg,rgba(199,125,255,.12) 1px,transparent 1px) 0 0/10% 100%}
+
+/* buttons: cut corners; the focus ring sits inside the cut so it still shows */
+html.lb-shell.lb-synth .btn{border-radius:0!important;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut));background:#1B0B33;border-color:#57279A}
+html.lb-shell.lb-synth .btn.sm{--sw-cut:6px}
+html.lb-shell.lb-synth .btn:hover{border-color:#C77DFF;box-shadow:inset 0 0 12px rgba(199,125,255,.25)}
+html.lb-shell.lb-synth .btn.go{background:#FF2BD6;border-color:#FF2BD6;color:var(--sw-ink);font-weight:700}
+html.lb-shell.lb-synth .btn.quiet{background:transparent}
+html.lb-shell.lb-synth .btn[data-lc]{--lc:#FF2BD6!important;background:var(--lc);border-color:var(--lc);color:var(--sw-ink)}
+html.lb-shell.lb-synth .btn.quiet[data-lc]{--lc:#00E5FF!important;background:transparent;color:var(--lc)}
+html.lb-shell.lb-synth .tabs button[data-lc],html.lb-shell.lb-synth #mode button[data-lc]{--lc:#C77DFF!important}
+html.lb-shell.lb-synth .btn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #fff,inset 0 0 0 4px var(--sw-ink)}
+html.lb-shell.lb-synth .tabs button{border-radius:0!important;clip-path:var(--sw-slant);padding-left:12px;padding-right:12px}
+html.lb-shell.lb-synth .tabs button[aria-pressed=true]{background:#00E5FF;color:var(--sw-ink);border-color:#00E5FF}
+
+/* fields and switches */
+html.lb-shell.lb-synth input[type=text],html.lb-shell.lb-synth input[type=number],html.lb-shell.lb-synth input[type=password],
+html.lb-shell.lb-synth input[type=search],html.lb-shell.lb-synth select,html.lb-shell.lb-synth textarea{background:#08030F;border-color:#3A1A63;border-radius:2px}
+html.lb-shell.lb-synth input:focus,html.lb-shell.lb-synth select:focus,html.lb-shell.lb-synth textarea:focus{border-color:#00E5FF;box-shadow:0 0 0 1px #00E5FF,0 0 12px rgba(0,229,255,.35);outline:none}
+html.lb-shell.lb-synth input[type=checkbox]{background:#2A1450;border-color:#57279A;border-radius:2px}
+html.lb-shell.lb-synth input[type=checkbox]::before{background:#BBA8DC;border-radius:1px}
+html.lb-shell.lb-synth input[type=checkbox]:checked{background:#FF2BD6;border-color:#FF2BD6;box-shadow:0 0 10px rgba(255,43,214,.6)}
+html.lb-shell.lb-synth input[type=checkbox]:checked::before{background:#fff}
+html.lb-shell.lb-synth #signBar{background:#110621}
+html.lb-shell.lb-synth .cxbar{border-color:#3A1A63;background:#08030F}
+html.lb-shell.lb-synth .bar,html.lb-shell.lb-synth .prog,html.lb-shell.lb-synth .steps i{background:#08030F}
+html.lb-shell.lb-synth pre.out{background:#08030F;border-radius:2px}
+html.lb-shell.lb-synth a{color:#00E5FF}
+
+/* chat */
+html.lb-shell.lb-synth #lbChat{border-radius:4px;border-color:#3A1A63}
+html.lb-shell.lb-synth #lbWho{background:#06020D}
+html.lb-shell.lb-synth #lbWho button{--tc:#C77DFF!important}
+html.lb-shell.lb-synth #lbWho button[data-v="local"]{--tc:#FF2BD6!important}
+html.lb-shell.lb-synth #lbWho button[data-v="auto"],html.lb-shell.lb-synth #lbWho button[data-v="cerebras"]{--tc:#00E5FF!important}
+html.lb-shell.lb-synth #lbWho button[data-v="escalate"],html.lb-shell.lb-synth #lbWho button[data-v="claude"]{--tc:#FF9E3D!important}
+html.lb-shell.lb-synth #lbWho button[data-v="switchyard"],html.lb-shell.lb-synth #lbWho button[data-v="deepseek"]{--tc:#9D8CFF!important}
+html.lb-shell.lb-synth #lbWho button[data-v="groq"],html.lb-shell.lb-synth #lbWho button[data-v="nvidia"]{--tc:#2DFFB3!important}
+html.lb-shell.lb-synth #lbWho button.cur{outline-color:#00E5FF}
+html.lb-shell.lb-synth #lbSide,html.lb-shell.lb-synth #lbList{background:#08030F}
+html.lb-shell.lb-synth #lbConvs .cItem{border-radius:2px}
+html.lb-shell.lb-synth #lbConvs .cItem.on{border-left-color:#FF2BD6;box-shadow:inset 3px 0 12px rgba(255,43,214,.18)}
+html.lb-shell.lb-synth #lbSide #lbWho button{border-radius:2px}
+html.lb-shell.lb-synth #lbListBtn{background:#FF2BD6;color:var(--sw-ink);border-radius:0;clip-path:var(--sw-slant)}
+html.lb-shell.lb-synth #lbSideIc{background:linear-gradient(135deg,#00E5FF,#FF2BD6)!important;border-radius:0;clip-path:polygon(var(--sw-cut) 0,100% 0,100% calc(100% - var(--sw-cut)),calc(100% - var(--sw-cut)) 100%,0 100%,0 var(--sw-cut))}
+html.lb-shell.lb-synth .msg.user{background:#FF2BD6;color:var(--sw-ink);border-radius:2px;clip-path:polygon(0 0,100% 0,100% 100%,10px 100%,0 calc(100% - 10px))}
+html.lb-shell.lb-synth .msg.ai{background:#1B0B33;border-radius:2px;border-left:2px solid #00E5FF}
+html.lb-shell.lb-synth #lbTabs button{border-radius:0!important;clip-path:var(--sw-slant)}
+html.lb-shell.lb-synth #lbTabs button[aria-selected=true]{background:#00E5FF;color:var(--sw-ink)}
+html.lb-shell.lb-synth .lbBlkH{color:#00E5FF} html.lb-shell.lb-synth .lbBlkH::before{background:#00E5FF;border-radius:0;clip-path:var(--sw-slant)}
+html.lb-shell.lb-synth #chatLog .msg.lbHit{box-shadow:0 0 0 2px #FFE66D}
+html.lb-shell.lb-synth #chatLog .msg.lbCur{box-shadow:0 0 0 3px #00E5FF}
+html.lb-shell.lb-synth #lbCcView{background:#110621;border-color:#FF2BD6}
+html.lb-shell.lb-synth #lbSideBtn{background:#C77DFF;color:var(--sw-ink);border-radius:0;clip-path:var(--sw-slant)}
+html.lb-shell.lb-synth #chatLog .msg.lbBtw{border-color:#00E5FF!important;background:#110621!important}
+html.lb-shell.lb-synth #chatLog .msg.user.lbBtw{color:#00E5FF;background:#110621!important}
+html.lb-shell.lb-synth .lbBtwH{color:#00E5FF}
+
+/* Board Rooms */
+html.lb-shell.lb-synth #rmWrap .rmRoom{border-radius:2px}
+html.lb-shell.lb-synth #rmWrap .rmRoom.cur{border-left-color:#FF2BD6;box-shadow:inset 3px 0 12px rgba(255,43,214,.18)}
+html.lb-shell.lb-synth #rmWrap .rmSeat,html.lb-shell.lb-synth #rmWrap .rmChip{border-radius:2px}
+html.lb-shell.lb-synth #rmWrap .rmDot{border-radius:0;transform:rotate(45deg);width:8px;height:8px}
+html.lb-shell.lb-synth #rmWrap .rmAsk{border-radius:2px;border-color:#FFB03D;border-left-color:#FFB03D;background:rgba(255,176,61,.07)}
+html.lb-shell.lb-synth #rmWrap .rmTag,html.lb-shell.lb-synth #rmWrap .rmBadge{border-radius:0}
+html.lb-shell.lb-synth .lbSplit:hover::after,html.lb-shell.lb-synth .lbSplit.drag::after{background:#00E5FF;box-shadow:0 0 8px #00E5FF}

@@ -1,0 +1,27 @@
+{
+  "kind": "blender-script",
+  "title": "Blender script on many PCs",
+  "about": "Runs one approved Tools\\h3d_*.py script headless, one part per item (each item: name, input files, args). Same rules as the Blender script jobs.",
+  "runner": "blender-script",
+  "needs": [
+    "blender"
+  ],
+  "heat": "cpu",
+  "params": {
+    "script": {
+      "type": "script",
+      "pattern": "^h3d_[A-Za-z0-9_]+\\.py$",
+      "label": "Script (Tools\\h3d_*.py)"
+    }
+  },
+  "split": {
+    "by": "items"
+  },
+  "inputs": {
+    "max_files": 20,
+    "max_mb": 400
+  },
+  "join": "none",
+  "timeout_min": 60,
+  "note": "Output: one folder per item with what the script wrote to out\\ and _job.log."
+}

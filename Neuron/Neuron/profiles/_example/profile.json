@@ -1,0 +1,20 @@
+{
+ "title": "Example profile (copy this folder to make one for a new PC)",
+ "match_hostname": "PUT-THE-PC-NAME-HERE",
+ "work_on_battery": false,
+ "roles": [
+  {
+   "role": "chat",
+   "engine": "llama.cpp",
+   "port": 8080,
+   "path": "/v1",
+   "health": "/v1/models",
+   "ctx": 8192,
+   "autostart": false,
+   "start": ["C:\\llama\\llama-server.exe", "-m", "C:\\models\\{model}", "--host", "0.0.0.0", "--port", "8080", "-c", "8192"],
+   "default_model": "model.gguf"
+  }
+ ],
+ "hub_actions": [],
+ "notes": "Role names: chat (built), vision, picture, rpc, runner (reserved for later). Commands are lists, no shell; %ENVVARS% and {model} are filled in. hub_actions = what Local-Brain may ask for. Delete the _ in the folder name to use it."
+}

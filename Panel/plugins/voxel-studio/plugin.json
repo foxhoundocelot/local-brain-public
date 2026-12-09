@@ -1,0 +1,25 @@
+{
+ "id": "voxel-studio",
+ "name": "Voxel studio",
+ "version": "1.0",
+ "author": "Local-Brain",
+ "what": "Voxel parts-and-plans kit: Voxel Plans, the parts kit, voxel finish and the voxel_* MCP tools.",
+ "api": 2,
+ "app": "hub",
+ "default_on": "legacy",
+ "parts": [
+  "89zt_voxplan.py",
+  "89zu_voxplan_page.py"
+ ],
+ "needs": {
+  "vram_gb": 0,
+  "engines": [],
+  "files": [],
+  "helpers": []
+ },
+ "permissions": [
+  "builds voxel models on a helper PC",
+  "writes to the Assets folder"
+ ],
+ "style": "studio"
+}
