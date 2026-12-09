@@ -1,6 +1,6 @@
 # 94c_schedule.py - Dec 6: work schedule from a photo, and the sleep plan that follows from it.
 # The phone app (Shifts tab) takes a photo of a printed work schedule; the hub reads it with its own vision checker (Qwen3-VL on the
-# small card, vision_ask in 10_hardware_services), keeps only the rows of the name set below, and the owner checks/fixes the shifts on
+# vision_ask in 10_hardware_services: the vision PC since Dec 8, never the 1660), keeps only the rows of the name set below, and the owner checks/fixes the shifts on
 # the phone before they are saved. Status panels get the next 8 days of shifts and tonight's sleep plan inside their own 15 s poll
 # (panel_poll), so nothing new listens anywhere and nothing leaves the house.
 # Sleep plan: wake = shift start - wake_before_min, bedtime = wake - sleep_h. The panel warns warn_min before bedtime and rings at wake.
@@ -31,6 +31,8 @@ def sched_time(s):
     if not m: return ''
     h, mi, ap = int(m.group(1)), int(m.group(2) or 0), m.group(3) or ''
     if s.isdigit() and len(s) in (3, 4): h, mi = int(s[:-2]), int(s[-2:])
+    if ap and not 1 <= h <= 12: return ''                     # Codex review Dec 8: "24:30AM" / "0PM" are not times
+    if h > 23 and not (h == 24 and mi == 0): return ''
     if ap.startswith('p') and h < 12: h += 12
     if ap.startswith('a') and h == 12: h = 0
     if h > 24 or mi > 59: return ''
@@ -70,22 +72,36 @@ def sched_clean(items, today=None):
         seen.add((dt, st)); out.append({'date': dt, 'start': st, 'end': en})
     return sorted(out, key=lambda x: (x['date'], x['start']))
 
-# ----------------------------------------------------------------------------- the reading itself (one at a time: the small card)
-SCHED_PROMPT = '''This is a photo of a work schedule. Find the row (or the entries) for the person named "{name}". Ignore everyone else.
+# ----------------------------------------------------------------------------- the reading itself (one at a time)
+# Dec 8 (report card row 30): the whole photo read at once got 1 of 7 shifts right (the model made times up). Now "crop the row":
+#   1. the vision model points at the name (a box around "<name>" on every page of the photo)
+#   2. the hub finds that page's header band (the blue / grey bar with the dates) above the name, straightens the page by the
+#      header's bottom edge, finds the row's grid lines, and cuts header + row out of the FULL photo into one strip, blown up 2x
+#   3. the strip is read with a tight prompt (each day column: date and shift), then checked: the name on the row is the set name,
+#      the weekday matches the date, times parse, end after start, all dates in one week. A strip that fails a check is read again
+#      and only shifts both reads agree on are kept.
+#   4. nothing found this way -> the old whole-photo read, as before.
+# The vision model is the vision checker (vision_ask: the vision PC, Qwen3-VL 8B on the MSI Thin, since Dec 8; never the 1660).
+SCHED_PROMPT = """This is a photo of a work schedule. Find the row (or the entries) for the person named "{name}". Ignore everyone else.
 Today is {today} ({wd}). For every day that {name} works, give the date and the start and end time.
 If the schedule shows weekdays with no dates, work out the dates from the column headers or the week shown, nearest to today.
 A cell that is empty or says OFF, X, RDO, PTO, VAC or similar is a day off.
 Answer with ONLY this JSON and nothing else:
 {{"found_name": true, "week": "the dates the schedule covers", "shifts": [{{"date": "YYYY-MM-DD", "start": "HH:MM", "end": "HH:MM"}}], "off": ["YYYY-MM-DD"]}}
-Use 24-hour times. If you cannot find {name} on the schedule, answer {{"found_name": false, "shifts": [], "off": []}}.'''
+Use 24-hour times. If you cannot find {name} on the schedule, answer {{"found_name": false, "shifts": [], "off": []}}."""
+SCHED_FIND_PROMPT = """This photo shows a printed work schedule table (maybe several pages). Locate every table row whose employee name contains "{name}" (there can be one per page). Output the bbox of the name text in JSON format: [{{"bbox_2d": [x1, y1, x2, y2], "label": "the full name as printed"}}]. If the name is not in the photo, output []."""
+SCHED_STRIP_PROMPT = """This strip is cut from a printed weekly work schedule: the top part is the table header (each day with its date, and under each day a "Shift" and an "Hours" column), the bottom part is ONE employee's row.
+For each day in the header, from left to right, copy exactly what the bottom row shows in that day's Shift column (or "" when that cell is empty). Ignore the Hours columns.
+Answer with ONLY this JSON:
+{"name": "the name at the left of the row", "days": [{"day": "Sun 12/6/2026", "shift": "9:30AM - 6:30PM"}]}"""
+SCHED_FIND_SIDE = 1600          # the photo is shrunk to this for finding the name (the strips come from the full photo)
 def _sched_json(txt):
     t = re.sub(r'^```(?:json)?|```$', '', (txt or '').strip(), flags=re.M).strip()
     a, b = t.find('{'), t.rfind('}')
     if a < 0 or b <= a: raise ValueError('no JSON in the answer')
     return _json.loads(t[a:b + 1])
-def sched_read(path, name, today=None):
-    """reads one schedule picture -> {shifts, off, found_name, week, raw}"""
-    today = today or _dt.date.today()
+def _sched_one(path, name, today):
+    """the old way: the whole photo in one question"""
     q = SCHED_PROMPT.format(name=name, today=today.isoformat(), wd=today.strftime('%A'))
     last = ''
     for attempt in range(2):
@@ -94,20 +110,200 @@ def sched_read(path, name, today=None):
         try: j = _sched_json(last)
         except ValueError: continue
         return {'shifts': sched_clean(j.get('shifts'), today), 'off': sorted({x for x in (sched_date(o, today) for o in (j.get('off') or [])) if x}),
-                'found_name': bool(j.get('found_name', True)), 'week': str(j.get('week') or '')[:80], 'raw': last[:1500], 'seconds': r.get('seconds')}
+                'found_name': bool(j.get('found_name', True)), 'week': str(j.get('week') or '')[:80], 'raw': last[:1500], 'seconds': r.get('seconds'), 'how': 'whole photo'}
     raise RuntimeError('The vision model did not give a usable answer: %s' % last[:200])
+
+# --- finding the header band and the row (Pillow only)
+def _sc_mask(im):
+    """header colour: saturated blue, or dark grey (both print styles seen on the board)"""
+    from PIL import ImageChops
+    r, g, b = im.convert('RGB').split()
+    blue = ImageChops.multiply(ImageChops.subtract(b, r).point(lambda v: 255 if v > 40 else 0), b.point(lambda v: 255 if v > 60 else 0))
+    sat = ImageChops.subtract(ImageChops.lighter(ImageChops.lighter(r, g), b), ImageChops.darker(ImageChops.darker(r, g), b))
+    gray = ImageChops.multiply(im.convert('L').point(lambda v: 255 if v < 120 else 0), sat.point(lambda v: 255 if v < 40 else 0))
+    return ImageChops.lighter(blue, gray)
+def _sc_rows(m):
+    from PIL import Image
+    return [v / 255 for v in m.resize((1, m.size[1]), Image.BOX).getdata()]
+def _sc_cols(m):
+    from PIL import Image
+    return [v / 255 for v in m.resize((m.size[0], 1), Image.BOX).getdata()]
+def sched_headers(im, m=None):
+    """header bands of every page in the photo: [{y0, y1, x0, x1}] top to bottom"""
+    m = m or _sc_mask(im); W, H = m.size; frac = _sc_rows(m); bands = []; y = 0
+    while y < H:
+        if frac[y] > 0.35:
+            s0 = y
+            while y < H and frac[y] > 0.35: y += 1
+            if bands and s0 - bands[-1][1] <= max(6, H // 250): bands[-1][1] = y
+            else: bands.append([s0, y])
+        y += 1
+    out = []
+    for y0, y1 in bands:
+        if y1 - y0 < max(8, H // 80): continue
+        runs = []
+        for x, v in enumerate(_sc_cols(m.crop((0, y0, W, y1)))):        # the longest stretch of header colour (a neighbouring page is another)
+            if v <= 0.5: continue
+            if runs and x - runs[-1][1] <= max(12, W // 100): runs[-1][1] = x
+            else: runs.append([x, x])
+        if not runs: continue
+        x0, x1 = max(runs, key=lambda r: r[1] - r[0])
+        if x1 - x0 >= W * 0.3: out.append({'y0': y0, 'y1': y1, 'x0': x0, 'x1': x1})
+    return out, m
+def _sc_skew(m, h):
+    """angle in degrees of the header band's bottom edge (the photo is rarely straight)"""
+    import math
+    px = m.load(); xs, ys = [], []
+    step = max(2, (h['x1'] - h['x0']) // 250)
+    for x in range(h['x0'] + 5, h['x1'] - 5, step):
+        last = None
+        for y in range(h['y0'], min(m.size[1], h['y1'] + max(15, (h['y1'] - h['y0']) // 5))):
+            if px[x, y]: last = y
+        if last is not None: xs.append(x); ys.append(last)
+    def fit(xs, ys):
+        n = len(xs); mx = sum(xs) / n; my = sum(ys) / n; sxx = sum((x - mx) ** 2 for x in xs) or 1
+        k = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / sxx; return k, my - k * mx
+    if len(xs) < 10: return 0.0
+    k, c = fit(xs, ys)
+    keep = [(x, y) for x, y in zip(xs, ys) if abs(y - (k * x + c)) < max(4, (h['y1'] - h['y0']) / 20)]
+    if len(keep) > 10: k, c = fit([a for a, _ in keep], [b for _, b in keep])
+    ang = math.degrees(math.atan(k))
+    return ang if abs(ang) < 8 else 0.0
+def sched_strip(im, cx, cy, scale=2.0):
+    """(cx, cy) = centre of the name in the photo -> (strip picture, info): the page's header band with the name's row under it,
+    straightened, cut from the full photo and blown up. (None, {'error'}) when there is no header above the name."""
+    from PIL import Image
+    pick = lambda hs: [h for h in hs if h['y0'] + 0.5 * (h['y1'] - h['y0']) <= cy]     # the name box can be a little high
+    hs, m = sched_headers(im); above = pick(hs)
+    if not above: return None, {'error': 'no header above the name'}
+    h = above[-1]; ang = _sc_skew(m, h)
+    if abs(ang) > 0.15:
+        im = im.rotate(ang, resample=Image.BICUBIC, center=(cx, cy), fillcolor=(255, 255, 255))
+        hs, m = sched_headers(im); above = pick(hs)
+        if not above: return None, {'error': 'no header after straightening'}
+        h = above[-1]
+    x0, x1 = h['x0'], h['x1']
+    rh = max(12, (h['y1'] - h['y0']) // 2)                   # a row is about half the (two-line) header high
+    cy = max(cy, h['y1'] + rh * 0.45)                        # a name box that overlaps the header: its row is the first one under it
+    frac = _sc_rows(im.convert('L').crop((x0, 0, x1 + 1, im.size[1])).point(lambda v: 255 if v < 165 else 0))
+    up = [y for y in range(int(cy) - 3, max(h['y1'], int(cy) - 2 * rh), -1) if frac[y] > 0.35]     # grid lines across the table
+    dn = [y for y in range(int(cy) + 3, min(im.size[1], int(cy) + 2 * rh)) if frac[y] > 0.35]
+    top = up[0] if up else int(cy - rh * 0.5)
+    bot = dn[0] if dn else int(cy + rh * 0.9)
+    if bot - top < 0.5 * rh: bot = top + rh
+    pad = max(3, rh // 12)
+    hdr = im.crop((x0, max(0, h['y0'] - pad), x1 + 1, h['y1'] + pad)); row = im.crop((x0, max(0, top - pad), x1 + 1, min(im.size[1], bot + pad)))
+    out = Image.new('RGB', (hdr.size[0], hdr.size[1] + row.size[1] + 6), (255, 255, 255))
+    out.paste(hdr, (0, 0)); out.paste(row, (0, hdr.size[1] + 6))
+    if out.size[0] * scale > 3000: scale = max(1.0, 3000 / out.size[0])
+    out = out.resize((int(out.size[0] * scale), int(out.size[1] * scale)), Image.LANCZOS)
+    return out, {'angle': round(ang, 2), 'header': h, 'row': [top, bot]}
+
+# --- the reading
+def _sc_boxes(txt, w, h, sent_w, sent_h):
+    """the model's boxes -> [(cx, cy)] in photo pixels. Qwen3-VL gives 0-1000; a model that gives pixels of the picture it saw also works."""
+    t = re.sub(r'^```(?:json)?|```$', '', (txt or '').strip(), flags=re.M).strip()
+    a, b = t.find('['), t.rfind(']')
+    try: items = _json.loads(t[a:b + 1]) if a >= 0 and b > a else []
+    except ValueError: items = [{'bbox_2d': [float(x) for x in m]} for m in re.findall(r'\[\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*\]', t)]
+    out = []
+    for it in items if isinstance(items, list) else []:
+        bb = it.get('bbox_2d') if isinstance(it, dict) else it
+        if not isinstance(bb, (list, tuple)) or len(bb) != 4: continue
+        try: x1, y1, x2, y2 = (float(v) for v in bb)
+        except (TypeError, ValueError): continue
+        if max(x1, y1, x2, y2) <= 1000: sx, sy = w / 1000.0, h / 1000.0
+        else: sx, sy = w / float(sent_w), h / float(sent_h)
+        cx, cy = (x1 + x2) / 2 * sx, (y1 + y2) / 2 * sy
+        if 0 <= cx < w and 0 <= cy < h and not any(abs(cy - c[1]) < h * 0.02 for c in out): out.append((cx, cy))
+    return sorted(out, key=lambda c: c[1])
+SHIFT_RE = re.compile(r'(\d{1,2}(?::\d{2})?\s*[ap]\.?\s*m?\.?)\s*(?:-|–|—|to)\s*(\d{1,2}(?::\d{2})?\s*[ap]\.?\s*m?\.?)', re.I)
+def sched_check_strip(j, name, today):
+    """one strip answer -> (shifts, off, problems). problems = what failed the checks (empty = clean)"""
+    probs, shifts, off, dates = [], [], [], []
+    got = set(re.findall(r'[^\W\d_]+', str(j.get('name') or '').lower()))          # Codex review Dec 8: whole words, every word of the set name
+    want = re.findall(r'[^\W\d_]+', name.lower())
+    if want and not all(w in got for w in want): probs.append('the row says %r, not %r' % (j.get('name'), name))
+    wds = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+    for d in j.get('days') or []:
+        if not isinstance(d, dict): continue
+        day = str(d.get('day') or ''); dt = sched_date(day, today); cell = str(d.get('shift') or '').strip()
+        if not dt: probs.append('no date in %r' % day); continue
+        dates.append(dt)
+        m = re.match(r'\s*([a-z]{3})', day.lower())
+        if m and m.group(1) in wds and wds.index(m.group(1)) != _dt.date.fromisoformat(dt).weekday(): probs.append('%s is not a %s' % (dt, m.group(1)))
+        if not cell or cell.upper() in ('OFF', 'X', 'RDO', 'PTO', 'VAC', '-'): off.append(dt); continue
+        sm = SHIFT_RE.search(cell)
+        st, en = (sched_time(sm.group(1)), sched_time(sm.group(2))) if sm else ('', '')
+        if not st or not en: probs.append('%s: %r is not a shift' % (dt, cell)); continue
+        if en <= st and en > '06:00': probs.append('%s: ends %s before it starts %s' % (dt, en, st)); continue
+        shifts.append({'date': dt, 'start': st, 'end': en})
+    if dates:
+        ds = sorted(_dt.date.fromisoformat(x) for x in dates)
+        if (ds[-1] - ds[0]).days > 6: probs.append('dates span more than a week (%s to %s)' % (ds[0], ds[-1]))
+        if len(set(dates)) != len(dates): probs.append('a date shows twice')
+    else: probs.append('no days read')
+    return shifts, sorted(set(off)), probs
+SCHED_READS = 2                           # reads of a strip that failed a check (2 = read once more and keep what both agree on)
+def sched_read(path, name, today=None, log=None):
+    """reads one schedule photo -> {shifts, off, found_name, week, raw, seconds, how, pages, problems}"""
+    from PIL import Image, ImageOps
+    today = today or _dt.date.today(); t0 = time.time(); log = log or (lambda m: None)
+    im = ImageOps.exif_transpose(Image.open(path)).convert('RGB'); W, H = im.size
+    small = im.copy(); small.thumbnail((SCHED_FIND_SIDE, SCHED_FIND_SIDE), Image.LANCZOS)
+    work = J(SCHED_SCANS, 'strips'); os.makedirs(work, exist_ok=True)
+    base = os.path.splitext(os.path.basename(path))[0]
+    for x in os.listdir(work):                             # strips older than a day go
+        try:
+            if os.path.getmtime(J(work, x)) < time.time() - 86400: os.remove(J(work, x))
+        except OSError: pass
+    fp = J(work, base + '-find.jpg'); small.save(fp, quality=92)
+    found = vision_ask(fp, SCHED_FIND_PROMPT.format(name=name), max_tokens=300, wait=180)
+    spots = _sc_boxes(found.get('answer'), W, H, small.size[0], small.size[1])
+    log('name found at %s (%ss)' % ([(int(x), int(y)) for x, y in spots], found.get('seconds')))
+    shifts, off, pages, probs, raws = [], set(), [], [], [found.get('answer', '')[:300]]
+    for i, (cx, cy) in enumerate(spots):
+        strip, info = sched_strip(im, cx, cy)
+        if strip is None: probs.append('page %d: %s' % (i + 1, info['error'])); continue
+        sp = J(work, '%s-strip%d.jpg' % (base, i + 1)); strip.save(sp, quality=92)
+        reads = []
+        for n in range(SCHED_READS):
+            r = vision_ask(sp, SCHED_STRIP_PROMPT, max_tokens=600, wait=180); raws.append(r.get('answer', '')[:600])
+            try: j = _sched_json(r.get('answer'))
+            except ValueError: reads.append(([], [], ['not JSON'])); log('page %d read %d: not JSON' % (i + 1, n + 1)); continue
+            reads.append(sched_check_strip(j, name, today))
+            log('page %d read %d (%ss): %d shifts, problems: %s' % (i + 1, n + 1, r.get('seconds'), len(reads[-1][0]), reads[-1][2] or 'none'))
+            if not reads[-1][2]: break                    # a clean read is kept as it is
+        clean = [x for x in reads if not x[2]]
+        if clean: got, gotoff = clean[0][0], clean[0][1]
+        elif len(reads) >= 2:                             # no clean read: only what two reads agree on
+            key = lambda s: (s['date'], s['start'], s['end'])
+            both = set(map(key, reads[0][0])) & set(map(key, reads[1][0]))
+            got = [s for s in reads[0][0] if key(s) in both]; gotoff = sorted(set(reads[0][1]) & set(reads[1][1]))
+            probs.append('page %d: %s (kept only what two reads agree on)' % (i + 1, '; '.join(reads[0][2])[:200]))
+        else:
+            got, gotoff = [], []; probs.append('page %d: %s' % (i + 1, '; '.join(reads[0][2] if reads else ['no answer'])[:200]))
+        shifts += got; off |= set(gotoff); pages.append({'strip': os.path.basename(sp), 'angle': info['angle'], 'shifts': len(got)})
+    if not pages:                                           # the name was not found (or no table header): the old whole-photo read
+        log('crop reader found no row (%s): whole photo instead' % ('; '.join(probs) or 'name not found'))
+        res = _sched_one(path, name, today); res['seconds'] = round(time.time() - t0, 1); res['problems'] = probs
+        return res
+    shifts = sched_clean(shifts, today); off = sorted(off - {s['date'] for s in shifts})
+    week = '%s to %s' % (min(x['date'] for x in shifts), max(x['date'] for x in shifts)) if shifts else ''
+    return {'shifts': shifts, 'off': off, 'found_name': True, 'week': week, 'raw': '\n'.join(raws)[:1500], 'seconds': round(time.time() - t0, 1),
+            'how': 'crop the row (%d page%s)' % (len(pages), '' if len(pages) == 1 else 's'), 'pages': pages, 'problems': probs}
 def _sched_job(jid, path, name):
     try:
         with SCHED_READ:
             SCHED_JOBS[jid]['state'] = 'reading'
-            res = sched_read(path, name)
+            res = sched_read(path, name, log=lambda m: plog('schedule: ' + m))
         SCHED_JOBS[jid].update(state='done', **res)
-        plog('schedule: read %s, %d shifts for %s' % (os.path.basename(path), len(res['shifts']), 'the set name' if res['found_name'] else 'NO name match'))
+        plog('schedule: read %s, %d shifts for %s, %s in %ss%s' % (os.path.basename(path), len(res['shifts']), 'the set name' if res['found_name'] else 'NO name match', res.get('how'), res.get('seconds'), ('; ' + '; '.join(res['problems'])) if res.get('problems') else ''))
     except Exception as e:
         SCHED_JOBS[jid].update(state='failed', error=str(e)[:300]); plog('schedule: reading failed: %r' % e)
 def _sched_prune():
     try:
-        f = sorted((x for x in os.listdir(SCHED_SCANS) if x.endswith('.jpg')), reverse=True)
+        f = sorted((x for x in os.listdir(SCHED_SCANS) if x.endswith('.jpg')), reverse=True)      # (strips live in scans\strips, cleared after a day)
         for x in f[SCHED_KEEP_SCANS:]: os.remove(J(SCHED_SCANS, x))
     except OSError: pass
     for k in [k for k, v in SCHED_JOBS.items() if v['t'] < time.time() - 3600]: SCHED_JOBS.pop(k, None)
@@ -170,7 +366,7 @@ SCHED_CHANGES = ('sched_scan', 'sched_save', 'sched_add', 'sched_del', 'sched_cf
 def sched_op(did, op, a):
     if op == 'sched_list':
         d = sched_data()
-        return {'cfg': d['cfg'], 'shifts': sched_upcoming(60), 'sleep': sched_sleep(), 'vision': bool(vision_files())}
+        return {'cfg': d['cfg'], 'shifts': sched_upcoming(60), 'sleep': sched_sleep(), 'vision': bool(vision_available())}
     if op == 'sched_cfg':
         with SCHED_LOCK:
             d = sched_data(); c = d['cfg']
@@ -185,7 +381,7 @@ def sched_op(did, op, a):
     if op == 'sched_scan':
         name = sched_data()['cfg']['name']
         if not name: return {'error': 'Set the name to look for on the schedule first.'}
-        if not vision_files(): return {'error': 'The vision checker is not downloaded on the hub yet (Models page).'}
+        if not vision_available(): return {'error': 'No vision checker: set the vision PC on the hub (Services page).'}
         if not phone_count(did): return {'error': 'Daily limit for this phone reached.'}
         try: raw = base64.b64decode(str(a.get('img') or ''), validate=True)
         except Exception: return {'error': 'That picture did not arrive in one piece.'}
@@ -196,7 +392,7 @@ def sched_op(did, op, a):
         _sched_prune()
         SCHED_JOBS[jid] = {'state': 'waiting', 't': time.time(), 'shifts': [], 'off': []}
         threading.Thread(target=_sched_job, args=(jid, path, name), daemon=True).start()
-        return {'job': jid, 'message': 'Reading the schedule (about a minute).'}
+        return {'job': jid, 'message': 'Reading the schedule (a few minutes: it finds your row on every page, then reads it).'}
     if op == 'sched_job':
         j = SCHED_JOBS.get(str(a.get('job') or ''))
         if not j: return {'error': 'That reading is gone (the hub restarted?). Take the photo again.'}

@@ -106,7 +106,7 @@ def _swap_service_what(name):
     if name == 'llama':
         cards = '+'.join(LIVE.get('llm_on') or []) or 'system RAM'
         return 'Chat AI: loading %s on %s (context %s)' % (CFG.get('llm_model') or 'the default model', cards, LIVE.get('ctx') or '?')
-    if name == 'vision': return _sn('Vision checker: loading Qwen3-VL on the ⟨SMALL⟩')
+    if name == 'vision': return 'Vision checker: loading Qwen3-VL on the %s' % role_label(vision_local_role() or 'small')
     if name == 'comfy': return _sn('ComfyUI: starting on the ⟨PIC⟩ (pictures and 3D)')
     return ''
 def _swap_ready(name):
@@ -136,7 +136,7 @@ def swap_service_stopping(name):
     except Exception: up = False
     if not up: return
     what = {'llama': 'Chat AI: unloading %s from %s' % (CFG.get('llm_model') or 'its model', '+'.join(LIVE.get('llm_on') or []) or 'the cards'),
-            'vision': _sn('Vision checker: unloading from the ⟨SMALL⟩'), 'comfy': _sn('ComfyUI: stopping (the ⟨PIC⟩ is freed)')}[name]
+            'vision': 'Vision checker: unloading from the %s' % role_label(vision_local_role() or 'small'), 'comfy': _sn('ComfyUI: stopping (the ⟨PIC⟩ is freed)')}[name]
     swap_event(what, swap_reason(name, 'stopped from the panel'))
 STEP_MODEL = {'picture': 'Qwen-Image (pictures)', 'cut': 'BiRefNet (cut-outs)', 'views': 'Qwen-Image-Edit (back and side views)', 'shape': 'Hunyuan3D 2.1 (3D shapes)'}
 _SWAP_SEEN = {'queue_model': None, 'roles': {}}
@@ -848,8 +848,7 @@ def hub_run(req, tag=''):
         ps1 = J(d, re.sub(r'[^\w-]', '', cid) + '.ps1')
         with open(ps1, 'w', encoding='utf-8-sig') as fh:
             fh.write("$ProgressPreference='SilentlyContinue'; try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch { }\r\n" + script)
-        env = dict(os.environ)
-        if not p40: env['CUDA_VISIBLE_DEVICES'] = '-1'
+        env = cuda_env(want=None if p40 else '-1')      # Dec 8: a hub script never sees a blocked card
         try:
             pr = subprocess.Popen(['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1], stdout=subprocess.PIPE,
                                   stderr=subprocess.PIPE, creationflags=NOWIN, cwd=os.path.expanduser('~'), encoding='utf-8', errors='replace',

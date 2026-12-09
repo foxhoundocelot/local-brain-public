@@ -123,6 +123,65 @@ def role_mem_gb(role, default=0):
 def old_tesla(name):
     """Tesla P- / M- / K-series: compute-only cards that need full precision and no async allocator in ComfyUI"""
     return bool(re.search(r'Tesla [KMP]\d', str(name or '')))
+# Dec 8 (crash-check chat): BLOCKED CARDS. The Dell's GTX 1660 SUPER sits on a bad riser: compute on it has blue-screened the Dell
+# (0x116 on Nov 20, Nov 24 and Dec 8, the last one from the vision checker). A blocked card is hidden from every program the panel
+# starts: CUDA_VISIBLE_DEVICES then lists only the other cards, by UUID (so it survives cards moving slots), whatever a caller asked
+# for. The list = LB_BLOCKED_CARDS in the machine environment (Panel\Block-1660.bat sets it; read from the registry, so a panel
+# restart sees it without a reboot) + this process's environment + site.json hub.blocked_cards. Entries are parts of a card's
+# name, e.g. "1660". Nothing blocked = the old behaviour (every card visible).
+_CARDS_CACHE = {'at': 0.0, 'cards': []}
+_ENV_KEY = r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment'
+def machine_env(name):
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, _ENV_KEY) as k: return str(winreg.QueryValueEx(k, name)[0] or '')
+    except Exception: return ''
+def blocked_tokens():
+    toks = machine_env('LB_BLOCKED_CARDS').split(',') + str(os.environ.get('LB_BLOCKED_CARDS', '')).split(',')
+    v = site('hub.blocked_cards', None)
+    toks += v if isinstance(v, list) else str(v or '').split(',')
+    return sorted({str(t).strip().lower() for t in toks if str(t).strip()})
+def card_blocked(name, toks=None):
+    n = str(name or '').lower()
+    return any(re.search(r'(?<![\w])%s(?![\w])' % re.escape(t), n) for t in (blocked_tokens() if toks is None else toks))
+def cuda_cards(max_age=60):
+    """[{'index', 'name', 'uuid'}] in PCI order (nvidia-smi's own order), cached a minute"""
+    if time.time() - _CARDS_CACHE['at'] < max_age and _CARDS_CACHE['cards']: return _CARDS_CACHE['cards']
+    cards = []
+    if DEMO: cards = [{'index': i, 'name': n, 'uuid': 'GPU-demo-%d' % i} for i, n in enumerate(('GeForce GTX 1660 SUPER', 'Tesla P40', 'Tesla M40'))]
+    elif SMI:
+        for line in run([SMI, '--query-gpu=index,name,uuid', '--format=csv,noheader'], 10).splitlines():
+            p = [x.strip() for x in line.split(',')]
+            if len(p) >= 3 and p[0].isdigit() and p[2].startswith('GPU-'): cards.append({'index': int(p[0]), 'name': p[1], 'uuid': p[2]})
+    _CARDS_CACHE.update(at=time.time(), cards=cards)
+    return cards
+def index_blocked(idx):
+    """is the card with this nvidia-smi index a blocked one? (unknown index on a PC with blocks -> True, to be safe)"""
+    toks = blocked_tokens()
+    if not toks: return False
+    c = next((c for c in cuda_cards() if str(c['index']) == str(idx).strip()), None)
+    return True if c is None else card_blocked(c['name'], toks)
+def cuda_env(env=None, want=None):
+    """the environment for a CUDA program: want None = every allowed card, '-1' = none, or nvidia-smi index(es) to allow.
+    Never shows a blocked card. Use this instead of popping CUDA_VISIBLE_DEVICES / CUDA_DEVICE_ORDER."""
+    env = dict(os.environ if env is None else env)
+    toks = blocked_tokens()
+    if want is not None and str(want).strip() == '-1':
+        env['CUDA_VISIBLE_DEVICES'] = '-1'; return env
+    if not toks:
+        if want is None: env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+        else: env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'; env['CUDA_VISIBLE_DEVICES'] = ','.join(str(x).strip() for x in (want if isinstance(want, (list, tuple)) else [want]))
+        return env
+    cards = cuda_cards()
+    env['CUDA_DEVICE_ORDER'] = 'PCI_BUS_ID'
+    if not cards:                                     # nvidia-smi did not answer: keep the machine-wide mask Block-1660.bat set, else no cards
+        env['CUDA_VISIBLE_DEVICES'] = machine_env('CUDA_VISIBLE_DEVICES') or '-1'; return env
+    ok = [c for c in cards if not card_blocked(c['name'], toks)]
+    if want is not None:
+        w = {str(x).strip() for x in (want if isinstance(want, (list, tuple)) else str(want).split(','))}
+        ok = [c for c in ok if str(c['index']) in w]
+    env['CUDA_VISIBLE_DEVICES'] = ','.join(c['uuid'] for c in ok) or '-1'
+    return env
 if not site("gpu_roles"):
     try: gpu_roles_scan()
     except Exception as e: plog('card roles: scan failed: %r' % e)
@@ -135,9 +194,9 @@ def comfy_cmd():
     card = gpu_role('pictures')                                     # E2: the pictures card, whatever it is
     if not card: return None, 'There is no graphics card for pictures on this PC (Services page: Scan again). Pictures go to the Neurons.'
     idx = card['index']
-    env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID', PYTHONUNBUFFERED='1')
+    if index_blocked(idx): return None, 'The pictures card (%s) is a blocked card (Block-1660.bat / site.json hub.blocked_cards): ComfyUI does not start on it.' % card.get('name')
+    env = cuda_env(dict(os.environ, PYTHONUNBUFFERED='1'), [idx])      # Dec 8: never a blocked card
     args = [py, 'main.py', '--listen', '127.0.0.1', '--port', '8188']
-    env['CUDA_VISIBLE_DEVICES'] = str(idx)
     if old_tesla(card.get('name')): args += ['--force-fp32', '--disable-cuda-malloc']   # Tesla P40 / M40: full precision, TCC mode
     return (args, COMFY_DIR, env), None
 
@@ -287,7 +346,7 @@ def gpu_loop():
 
 def llama_devices(exe):
     """v46d: llama.cpp's card list. Newer builds print it to stderr, so read both, with no CUDA_VISIBLE_DEVICES mask in the way."""
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: the same mask the launches use, so CUDAn names match (blocked cards hidden)
     try:
         r = subprocess.run([exe, '--list-devices'], capture_output=True, text=True, timeout=30, env=env, creationflags=NOWIN)
         listing = (r.stdout or '') + (r.stderr or '')
@@ -307,7 +366,7 @@ def llama_cmd():
     if shared: p40 = None                                # one card: "both" means the chat AI has the whole card
     args = [exe, '-m', J(LLM_DIR, model), '-c', 'CTX', '--host', '127.0.0.1', '--port', '8080', '-ngl', '99', '--jinja', '--metrics']
     env = dict(os.environ, DISABLE_TELEMETRY='true', BLENDER_MCP_DISABLE_TELEMETRY='true', MCP_DISABLE_TELEMETRY='true', UV_OFFLINE='1')
-    env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env(env)                               # Dec 8: blocked cards hidden (was: mask popped)
     if os.path.isfile(J(ROOT, 'mcp.json')): args += ['--mcp-servers-config', J(ROOT, 'mcp.json')]
     dev = llm_device(); dev = GPU['target'] if dev == 'auto' else dev
     both = dev == 'both' and p40 and m40 and not port_open(8188)
@@ -367,10 +426,15 @@ def lhm_stop():
 # lhm_tidy(): see 90b_speed.py (keeps the last hour; this first copy was never called; removed Dec 2)
 SERVICES['hwmon'] = {'title': 'Hardware monitor', 'what': 'LibreHardwareMonitor: CPU temperatures, load and power for the tiles at the top',
                      'alive': lhm_alive, 'start': lhm_start, 'stop': lhm_stop, 'log': J(PLOGS, 'panel.log')}
-# ----------------------------------------------------------------------------- vision checker on the GTX 1660
-# A small picture-reading model (Qwen3-VL 4B, about 3.3 GB) on the display card, so the Teslas stay on their own work.
-# The 1660 is also the card Unity, Blender and the screen use, so the vision checker steps aside by itself:
-#   - unloads when the 1660 has less than VISION_LOW_MB free for 10 s (Unity or Blender want the memory)
+# ----------------------------------------------------------------------------- vision checker (Dec 8: on the vision PC, not the 1660)
+# Picture questions (picture checks, the schedule reader, PC help, board pictures...) go to the VISION PC first: a Neuron with
+# LM Studio (CFG vision_pc, default site.json cluster.vision_pc or cluster.eyes_pc = the MSI Thin) and its model vision_pc_model
+# (Qwen3-VL 8B). While it answers, Local-Brain holds <pc>:lmstudio on the Callosum board (lb-vision); a chat that holds it makes
+# the request wait for it (plain error), it is never pushed aside.
+# This PC's own small vision server (Qwen3-VL 4B, llama.cpp, port 8081) is only a fallback, and only on the card set in
+# vision_card ('off' by default; 'pictures' or 'chat' to allow the P40 / M40). A blocked card (cuda_env above) is refused.
+# On its card it steps aside by itself:
+#   - unloads when the card has less than VISION_LOW_MB free for 10 s (Unity or Blender want the memory)
 #   - steps aside before the task runner starts Unity, if memory is tight
 #   - loads again once there is room for it plus a margin for a full minute (and not within 2 min of an unload)
 # Stopping it on the Services page switches the automatic loading off; starting it there switches it back on.
@@ -380,32 +444,53 @@ VISION_PACK = [
      'url': 'https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/Qwen3VL-4B-Instruct-Q4_K_M.gguf'},
     {'name': 'mmproj-Qwen3VL-4B-Instruct-F16.gguf', 'gb': 0.8, 'what': 'its picture reader',
      'url': 'https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/main/mmproj-Qwen3VL-4B-Instruct-F16.gguf'}]
-VISION = {'state': 'off', 'note': '', 'low_since': None, 'room_since': None, 'unloaded_at': 0.0, 'hold': False, 'dev': None, 'checks': 0, 'last': ''}
+VISION = {'state': 'off', 'note': '', 'low_since': None, 'room_since': None, 'unloaded_at': 0.0, 'hold': False, 'dev': None, 'checks': 0, 'last': '',
+          'pc_busy': 0, 'pc_error': '', 'pc_last_ok': 0.0}
+CFG.setdefault('vision_pc', site('cluster.vision_pc', '') or site('cluster.eyes_pc', '') or '')
+CFG.setdefault('vision_pc_model', 'qwen/qwen3-vl-8b')
+CFG.setdefault('vision_card', 'off')                 # this PC's own vision server: 'off' | 'pictures' | 'chat' | 'small' (never a blocked card)
+VISION_PC_SIDE = 2048                                # longest side sent to the vision PC (a schedule strip or a contact sheet stays readable)
 def vision_files():
     m, mm = (J(VISION_DIR, f['name']) for f in VISION_PACK)
     return (m, mm) if os.path.isfile(m) and os.path.isfile(mm) else None
+def vision_local_role():
+    """the card role this PC's own vision server may use, or None (off, unknown, or the blocked small card)"""
+    r = str(CFG.get('vision_card') or 'off').lower()
+    r = ROLE_OF_TOKEN.get(r.upper(), r) if r.upper() in ROLE_OF_TOKEN else r
+    if r not in ('pictures', 'chat', 'small'): return None
+    if r == 'small' and not CFG.get('vision_small_ok'): return None      # Codex review Dec 8: the small card only when the owner opts in, even unblocked
+    e = _role_entry(r) or {}
+    if card_blocked(e.get('name')): return None          # a blocked card (Block-1660.bat / site.json hub.blocked_cards): never
+    return r
+def vision_available():
+    """True when a picture question has somewhere to go: the vision PC is set, or a local card + the files"""
+    return bool(DEMO or CFG.get('vision_pc') or (vision_local_role() and vision_files()))
 def vision_need_mb():
     f = vision_files()
     return (sum(os.path.getsize(x) for x in f) / 2**20 + 700) if f else 4100
 def gpu_1660():
-    """E2: the small card (vision checker, embeddings, whisper), whatever it is"""
-    return gpu_role('small')
+    """the card this PC's own vision server uses (name kept from before E2), or None when there is none"""
+    r = vision_local_role()
+    return gpu_role(r) if r else None
 def vision_free_mb():
     g = gpu_1660()
     return None if not g or g.get('mem') is None or not g.get('mem_total') else g['mem_total'] - g['mem']
 def vision_cmd():
-    exe = J(LLAMA_DIR, 'llama-server.exe'); f = vision_files()
+    exe = J(LLAMA_DIR, 'llama-server.exe'); f = vision_files(); r = vision_local_role()
+    if not r: return None, ('This PC\'s own vision checker is off (vision_card); pictures go to the vision PC %s.' % (CFG.get('vision_pc') or '(none set)'))
     if not os.path.isfile(exe): return None, 'llama.cpp is not installed in %s.' % LLAMA_DIR
     if not f: return None, 'The vision checker is not downloaded yet (Models page, or ask Claude).'
-    if not VISION['dev']:
-        devs = llama_devices(exe)
-        VISION['dev'] = next((d for d, nm in devs.items() if card_is(nm, 'small')), None)
-    if not VISION['dev']: return None, _sn('llama.cpp does not see the ⟨SMALL⟩.')
+    if r == 'pictures':
+        why = hub_p40_why('lb-vision') if 'hub_p40_why' in globals() else ''
+        if why: return None, 'The pictures card is taken: ' + why
+    devs = llama_devices(exe)
+    VISION['dev'] = next((d for d, nm in devs.items() if card_is(nm, r) and not card_blocked(nm)), None)
+    if not VISION['dev']: return None, 'llama.cpp does not see the %s (or it is the blocked small card).' % role_label(r)
     args = [exe, '-m', f[0], '--mmproj', f[1], '-c', '4096', '-np', '1', '-ngl', '99', '--device', VISION['dev'],
             '--host', '127.0.0.1', '--port', str(VISION_PORT), '--jinja']
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: blocked cards hidden
     return (args, LLAMA_DIR, env), None
-SERVICES['vision'] = {'title': 'Vision checker', 'what': _sn('Qwen3-VL 4B on the ⟨SMALL⟩: looks at pictures and test-room shots. Steps aside by itself when Unity or Blender need the card'),
+SERVICES['vision'] = {'title': 'Vision checker (this PC)', 'what': 'Fallback only: Qwen3-VL 4B on the card set in vision_card (off by default). Picture questions go to the vision PC first. Never on the small card',
                       'port': VISION_PORT, 'cmd': vision_cmd, 'log': J(PLOGS, 'vision-console.log')}
 SY_DIR, SY_PORT = J(ROOT, 'Switchyard'), 4100        # Switchyard router service (code further down, near chat_once)
 SERVICES['switchyard'] = {'title': 'Switchyard router (test)', 'what': "NVIDIA's open-source model router, used by the chat choice of the same name. Off unless you use it",
@@ -437,7 +522,7 @@ def embed_cmd():
     # 'chat' (default) | 'small' (the 1660 - only once the riser is fixed) | 'cpu'. A card with less than EMBED_NEED_MIB free -> the CPU.
     args = [exe, '-m', f[0], '--embedding', '--pooling', 'last', '--host', '127.0.0.1', '--port', str(EMBED_PORT),
             '-c', '4096', '-b', '1024', '-ub', '1024', '--parallel', '2']
-    env = dict(os.environ); env.pop('CUDA_VISIBLE_DEVICES', None); env.pop('CUDA_DEVICE_ORDER', None)
+    env = cuda_env()                                  # Dec 8: blocked cards hidden
     try:      # the device list goes to stderr in newer llama.cpp builds, so read both
         r = subprocess.run([exe, '--list-devices'], capture_output=True, text=True, timeout=30, env=env, creationflags=NOWIN)
         listing = (r.stdout or '') + (r.stderr or '')
@@ -463,11 +548,17 @@ def vision_loop():
     while True:
         time.sleep(5)
         try:
-            if DEMO or not vision_files(): VISION['state'] = 'not installed' if not vision_files() else VISION['state']; continue
+            if DEMO: continue
+            if not vision_local_role():                  # Dec 8: no local card allowed: never load here, and unload one that is running
+                if svc_running('vision') or (PROCS.get('vision') is not None and PROCS['vision'].poll() is None):
+                    vision_unload('this PC\'s own vision checker is off (vision_card), and never on the small card')
+                VISION.update(state='on the vision PC' if CFG.get('vision_pc') else 'off', note=VISION.get('pc_error') or '')
+                continue
+            if not vision_files(): VISION['state'] = 'not installed'; continue
             free = vision_free_mb(); up = svc_running('vision'); t = time.time()
             if free is None: continue
             if VISION['hold']:
-                if up: vision_unload(_sn('the task runner is using Unity on the ⟨SMALL⟩'))
+                if up: vision_unload('the task runner is using Unity on the %s' % role_label(vision_local_role()))
                 continue
             if up:
                 VISION['room_since'] = None
@@ -475,19 +566,20 @@ def vision_loop():
                 if free < VISION_LOW_MB:
                     VISION['low_since'] = VISION['low_since'] or t
                     if t - VISION['low_since'] >= 10:
-                        vision_unload(_sn('the ⟨SMALL⟩ ran short of memory (%d MB free) - Unity, Blender or a game needed it') % free)
+                        vision_unload('the %s ran short of memory (%d MB free) - something else needed it' % (role_label(vision_local_role()), free))
                 else: VISION['low_since'] = None
                 continue
             if not CFG.get('vision_auto', True): VISION.update(state='off', note='switched off on the Services page'); continue
             if PROCS.get('vision') is not None and PROCS['vision'].poll() is None: VISION['state'] = 'loading'; continue
+            if CFG.get('vision_pc'): VISION.update(state='on the vision PC', note=''); continue    # the local one loads only when a question needs it
             if free >= vision_need_mb() + VISION_MARGIN_MB and t - VISION['unloaded_at'] >= 120:
                 VISION['room_since'] = VISION['room_since'] or t
                 if t - VISION['room_since'] >= 60:
-                    swap_why('vision', _sn('the ⟨SMALL⟩ has room again: ready for picture checks'))
+                    swap_why('vision', 'the %s has room again: ready for picture checks' % role_label(vision_local_role()))
                     msg = svc_start('vision'); VISION.update(state='loading', note='', room_since=None); plog('vision checker: ' + msg)
             else:
                 VISION['room_since'] = None
-                if VISION['state'] not in ('stepped aside',): VISION.update(state='waiting for room', note=_sn('%d MB free on the ⟨SMALL⟩, needs about %d') % (free, vision_need_mb() + VISION_MARGIN_MB))
+                if VISION['state'] not in ('stepped aside',): VISION.update(state='waiting for room', note='%d MB free on the %s, needs about %d' % (free, role_label(vision_local_role()), vision_need_mb() + VISION_MARGIN_MB))
         except Exception as e:
             plog('vision checker watch failed: %r' % e)
 def vision_hold(on):
@@ -502,7 +594,9 @@ def vision_state():
               'done': (DOWNLOADS.get(x['name']) or {}).get('done', 0), 'total': (DOWNLOADS.get(x['name']) or {}).get('total', 0),
               'error': (DOWNLOADS.get(x['name']) or {}).get('error', '')} for x in VISION_PACK]
     return {'installed': bool(f), 'up': svc_running('vision'), 'auto': CFG.get('vision_auto', True), 'state': VISION['state'], 'note': VISION['note'],
-            'free_mb': vision_free_mb(), 'need_mb': round(vision_need_mb()), 'card': g and g.get('name'), 'checks': VISION['checks'], 'last': VISION['last'], 'files': files}
+            'free_mb': vision_free_mb(), 'need_mb': round(vision_need_mb()), 'card': g and g.get('name'), 'checks': VISION['checks'], 'last': VISION['last'], 'files': files,
+            'pc': CFG.get('vision_pc') or '', 'pc_model': CFG.get('vision_pc_model') or '', 'pc_ready': bool(vision_pc_node()), 'pc_error': VISION.get('pc_error') or '',
+            'local_card': vision_local_role() or 'off', 'blocked_cards': blocked_tokens()}
 def vision_install():
     if vision_files(): return {'message': 'The vision checker is already downloaded.'}
     n = 0
@@ -510,15 +604,92 @@ def vision_install():
         if os.path.isfile(J(VISION_DIR, x['name'])) or (DOWNLOADS.get(x['name']) or {}).get('status') == 'downloading': continue
         download_start({'url': x['url'], 'folder': _sn('Vision checker (⟨SMALL⟩)')}); n += 1
     return {'message': _sn('Downloading %d file%s (about 3.3 GB). It loads onto the ⟨SMALL⟩ by itself once done.') % (n, '' if n == 1 else 's')}
+def vision_pc_res():
+    """the Callosum name of the vision PC's LM Studio, e.g. thin:lmstudio"""
+    pc = CFG.get('vision_pc') or ''
+    f = globals().get('cb_pc')
+    return '%s:lmstudio' % (f(pc) if f else re.sub(r'^desktop-', '', str(pc).lower()))
+def vision_pc_node():
+    """(node id, chat role, PC name) of the vision PC when it is online and its LM Studio answers, else None"""
+    want = str(CFG.get('vision_pc') or '').lower()
+    if not want or 'NODES' not in globals(): return None
+    with NODE_LOCK:
+        for nid, live in NODES.items():
+            b = (live or {}).get('beat') or {}
+            if str(b.get('name', '')).lower() == want and node_online(live):
+                role = node_chat_role(live)
+                if role: return nid, role, b.get('name', '')
+    return None
+def _vision_img(p, side=VISION_PC_SIDE):
+    """one picture as a data URL; bigger than side px -> shrunk (sharp enough for printed text at 2048)"""
+    try:
+        from PIL import Image
+        import io as _vio
+        im = Image.open(p)
+        if max(im.size) > side or im.mode not in ('RGB', 'L'):
+            im = im.convert('RGB'); im.thumbnail((side, side), Image.LANCZOS); b = _vio.BytesIO(); im.save(b, 'JPEG', quality=92)
+            return {'type': 'image_url', 'image_url': {'url': 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()}}
+    except Exception: pass
+    with open(p, 'rb') as f: b64 = base64.b64encode(f.read()).decode()
+    return {'type': 'image_url', 'image_url': {'url': 'data:%s;base64,%s' % ('image/jpeg' if p.lower().endswith(('.jpg', '.jpeg')) else 'image/png', b64)}}
+def vision_pc_ask(pics, question, max_tokens=500, timeout=600):
+    """one answer from the vision PC (LM Studio) -> {'answer', 'seconds', 'by'}. Raises RuntimeError in plain words."""
+    pc = CFG.get('vision_pc') or ''
+    if not pc: raise RuntimeError('No vision PC is set (vision_pc).')
+    f = globals().get('cb_chat_holder')
+    e = f(vision_pc_res()) if f else None
+    if e: raise RuntimeError('%s holds %s on the Callosum board (%s, until %s): the picture question waits for it.' % (e.get('chat'), vision_pc_res(), e.get('doing') or 'no note', e.get('done_by') or '?'))
+    n = vision_pc_node()
+    if not n: raise RuntimeError('The vision PC %s is off, asleep or its LM Studio is not ready (Neurons page).' % pc)
+    nid, role, name = n
+    model = str(CFG.get('vision_pc_model') or '')
+    if model and role.get('models') and model not in role['models']:
+        raise RuntimeError('%s does not have the vision model %s in LM Studio.' % (name, model))
+    body = {'model': model, 'messages': [{'role': 'user', 'content': [_vision_img(p) for p in pics] + [{'type': 'text', 'text': question}]}],
+            'max_tokens': int(max_tokens), 'temperature': 0.1, 'stream': False, 'chat_template_kwargs': {'enable_thinking': False}}
+    with NODE_LOCK: NODE_BUSY[nid] = NODE_BUSY.get(nid, 0) + 1; NODE_GIVEN[nid] = time.time()
+    VISION['pc_busy'] = VISION.get('pc_busy', 0) + 1
+    t0 = time.time()
+    try:
+        node_probe(nid, role)
+        req = urllib.request.Request(node_url(nid, role), headers={'Content-Type': 'application/json', 'User-Agent': 'Local-Brain'}, data=json.dumps(body).encode())
+        with NODE_OPENER.open(req, timeout=timeout) as r: d = json.loads(r.read().decode('utf-8', 'replace'))
+        ans = ((d.get('choices') or [{}])[0].get('message') or {}).get('content') or ''
+        if not isinstance(ans, str) or not ans.strip(): raise ValueError('empty answer')
+    except Exception as e:
+        node_done(nid, False)
+        if node_conn_failed(e): node_unreach(nid, e); VISION['pc_error'] = '%s could not be reached: %s' % (name, clean_err(e))
+        else: VISION['pc_error'] = '%s could not answer: %s' % (name, clean_err(e))
+        raise RuntimeError(VISION['pc_error'])
+    finally: VISION['pc_busy'] = max(0, VISION.get('pc_busy', 1) - 1)
+    u = d.get('usage') or {}
+    node_done(nid, True, u.get('completion_tokens') or len(ans) // 4, time.time() - t0, u.get('prompt_tokens') or 0, model)
+    VISION['pc_error'] = ''; VISION['pc_last_ok'] = time.time()
+    return {'answer': ans.strip(), 'seconds': round(time.time() - t0, 1), 'by': '%s (%s)' % (name, model)}
 def vision_ask(path, question, max_tokens=500, wait=150, extra=None):
-    """asks the vision checker about one picture (a file inside C:\\LocalAI). Loads it first if there is room."""
-    if not vision_files(): raise RuntimeError('The vision checker is not downloaded yet.')
+    """asks about one picture (a file inside C:\\LocalAI): the vision PC first, then this PC's own vision server only on an allowed
+    card (vision_card; never the small card). Plain-words error when neither can answer."""
     if not inside(path, ROOT) or not os.path.isfile(path): raise RuntimeError('Picture not found inside %s: %s' % (ROOT, path))
+    pics = [p for p in (extra or []) if p and os.path.isfile(p)] + [path]
+    tried = []
+    if CFG.get('vision_pc'):
+        try:
+            r = vision_pc_ask(pics, question, max_tokens)
+            VISION['checks'] += 1; VISION['last'] = '%s: %s' % (os.path.basename(path), r['answer'][:120])
+            try: usage_add('local', 'vision_checks', r['seconds'])
+            except Exception: pass
+            return dict(r, picture=path)
+        except RuntimeError as e: tried.append(str(e))
+    r = vision_local_role()
+    if not r: raise RuntimeError(' '.join(tried) or 'No vision checker: set the vision PC (vision_pc) or a card for this PC\'s own one (vision_card).')
+    if not vision_files(): raise RuntimeError(' '.join(tried + ['This PC\'s own vision checker is not downloaded.']))
     if not svc_running('vision'):
         free = vision_free_mb()
         if VISION['hold'] or (free is not None and free < vision_need_mb() + 300):
-            raise RuntimeError(_sn('The ⟨SMALL⟩ is busy right now (%s MB free, needs about %d). Close Unity/Blender or try again later.') % (free, vision_need_mb()))
-        if not (PROCS.get('vision') is not None and PROCS['vision'].poll() is None): swap_why('vision', 'a picture check'); svc_start('vision')
+            raise RuntimeError(' '.join(tried + ['The %s is busy right now (%s MB free, needs about %d).' % (role_label(r), free, vision_need_mb())]))
+        if not (PROCS.get('vision') is not None and PROCS['vision'].poll() is None):
+            swap_why('vision', 'a picture check'); msg = svc_start('vision')
+            if PROCS.get('vision') is None or PROCS['vision'].poll() is not None: raise RuntimeError(' '.join(tried + [str(msg)]))
         t0 = time.time()
         while time.time() - t0 < wait and not svc_running('vision'): time.sleep(2)
     for _ in range(60):                       # the port opens before the model has finished loading
@@ -529,16 +700,15 @@ def vision_ask(path, question, max_tokens=500, wait=150, extra=None):
     def img(p):                                # v34b: more than one picture (a reference first, then the one to check)
         with open(p, 'rb') as f: b64 = base64.b64encode(f.read()).decode()
         return {'type': 'image_url', 'image_url': {'url': 'data:%s;base64,%s' % ('image/jpeg' if p.lower().endswith(('.jpg', '.jpeg')) else 'image/png', b64)}}
-    pics = [img(p) for p in (extra or []) if p and os.path.isfile(p)] + [img(path)]
     t0 = time.time()
     r = http_json('http://127.0.0.1:%d/v1/chat/completions' % VISION_PORT,
-                  {'messages': [{'role': 'user', 'content': pics + [{'type': 'text', 'text': question}]}],
+                  {'messages': [{'role': 'user', 'content': [img(p) for p in pics] + [{'type': 'text', 'text': question}]}],
                    'temperature': 0.2, 'max_tokens': int(max_tokens)}, timeout=300)
     ans = ((r.get('choices') or [{}])[0].get('message') or {}).get('content') or ''
     VISION['checks'] += 1; VISION['last'] = '%s: %s' % (os.path.basename(path), ans.strip()[:120])
     try: usage_add('local', 'vision_checks', time.time() - t0)
     except Exception: pass
-    return {'answer': ans.strip(), 'seconds': round(time.time() - t0, 1), 'picture': path}
+    return {'answer': ans.strip(), 'seconds': round(time.time() - t0, 1), 'picture': path, 'by': 'this PC (%s)' % role_label(r)}
 
 def start_everything():
     # while the chat AI holds both Teslas, ComfyUI stays off (the switch starts it again when pictures are waiting)

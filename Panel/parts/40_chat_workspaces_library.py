@@ -1052,10 +1052,10 @@ def trans_one(job):
     r = subprocess.run([ffmpeg_exe(), '-y', '-v', 'error', '-i', src, '-vn', '-ar', '16000', '-ac', '1', '-c:a', 'pcm_s16le', tmp], capture_output=True, text=True, timeout=3600, creationflags=NOWIN)
     if r.returncode != 0 or not os.path.isfile(tmp): raise RuntimeError('ffmpeg could not read it: %s' % (r.stderr or '')[-200:])
     secs = max(1, (os.path.getsize(tmp) - 44) // 32000)
-    idx, free = _gpu_1660(); env = dict(os.environ, CUDA_DEVICE_ORDER='PCI_BUS_ID')
+    idx, free = _gpu_1660(); env = cuda_env(want='-1')
     args = [whisper_exe(), '-m', whisper_model(), '-f', tmp, '-l', 'auto', '-osrt', '-of', base, '-t', '8', '-np']
-    if idx is not None and free >= 2500: env['CUDA_VISIBLE_DEVICES'] = idx; where = _sn('⟨SMALL⟩')
-    else: args.append('-ng'); where = 'CPU'
+    if idx is not None and free >= 2500 and not index_blocked(idx): env = cuda_env(want=[idx]); where = _sn('⟨SMALL⟩')
+    else: args.append('-ng'); where = 'CPU'          # Dec 8: a blocked small card (the Dell's 1660) -> the CPU
     job['where'] = where
     r = subprocess.run(args, capture_output=True, text=True, timeout=max(1800, secs * 6), env=env, cwd=os.path.dirname(whisper_exe()), creationflags=NOWIN)
     srt = base + '.srt'

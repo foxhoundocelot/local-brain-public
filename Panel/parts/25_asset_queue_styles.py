@@ -666,9 +666,9 @@ def match_check(ref, cand, label='', view_words='', allowed=''):
         r = vision_ask(pp, q.replace('Picture 1', 'The left picture').replace('picture 1', 'the left picture').replace('Picture 2', 'The right picture').replace('picture 2', 'the right picture'), 300)
         v = find_json(r.get('answer') or '', '{')
         if match_same(v) is not None:
-            return {'checked': True, 'same': match_same(v), 'why': str(v.get('why') or '')[:200], 'by': _sn('vision checker (⟨SMALL⟩)')}
-        if isinstance(v, dict): tried.append('1660: unclear answer %r' % str(v.get('same'))[:30])
-    except Exception as e: tried.append('1660: %s' % str(e)[:100])
+            return {'checked': True, 'same': match_same(v), 'why': str(v.get('why') or '')[:200], 'by': 'vision checker, ' + str(r.get('by') or 'local')}
+        if isinstance(v, dict): tried.append('vision checker: unclear answer %r' % str(v.get('same'))[:30])
+    except Exception as e: tried.append('vision checker: %s' % str(e)[:100])
     return {'checked': False, 'why': '; '.join(tried)[:300] or 'no checker available'}
 CONCEPT_EXTS = ('.png', '.jpg', '.jpeg', '.webp')
 def view_ref(d, front, cand):
